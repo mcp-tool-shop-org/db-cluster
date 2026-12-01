@@ -2,7 +2,7 @@
 
 All notable user-facing changes to db-cluster. This project follows [semantic versioning](https://semver.org).
 
-## [3.0.1] - 2026-12-01
+## 3.0.1
 
 - fix(deps): resolve critical and high npm audit advisories (cross-spawn, proxy-addr, mcp-sdk) (#66)
 - fix(deps): resolve all 8 npm audit vulnerabilities in site/ (lockfile-only) (#67)
