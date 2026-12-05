@@ -70,44 +70,32 @@
   "changes": {
     "fileCounts": {
       "added": 0,
-      "changed": 8,
+      "assigned": 0,
+      "changed": 1,
       "moved": 0,
-      "parts": 3,
-      "removed": 0
+      "parts": 1,
+      "removed": 0,
+      "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "Release Gate's push trigger now also names `**/*.md`, `.gitignore` and `LICENSE`.",
-        "subjects": [
-          ".github/workflows/release-gate.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also starts by hand.",
-        "subjects": [
-          ".github/workflows/release.yml"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "8 files changed content, across 3 parts.",
+        "sentence": "Nothing structural changed since 2026-12-05; 1 file changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "0ae53ee4dcc9e908b83f0184a8777b3857cb8403",
-      "generatedAt": "2026-11-11T22:15:05.580Z"
+      "commit": "dcced8b92a7f9451939d5fd15cde6fa83e364366",
+      "generatedAt": "2026-12-05T18:40:48.651Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [],
   "changesTogetherNote": [
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "dcced8b92a7f9451939d5fd15cde6fa83e364366",
+  "commit": "f1d70e16d862ab683a47216db7f96cb7b06c77f2",
   "defaultBranch": "main",
   "derived": "13 parts, mostly TypeScript (291 files), JavaScript (17), CSS (2), Astro (1) and HTML (1). Work enters through 9 doors; CI and Release each reach 5 parts, and CI is followed because a pull request goes through it. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
@@ -984,9 +972,9 @@
       "to": "src"
     }
   ],
-  "engine": "1.26.0",
+  "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-05T18:40:48.651Z",
+  "generatedAt": "2026-12-05T19:44:41.594Z",
   "limits": [
     "17 imports could not be resolved: `dashboard/lib/apply-redaction.d.ts` imports `../../dist/dashboard/dashboard-model.js`, which a build generates; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/policy`, which a build generates, twice; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/sdk`, which a build generates; and 13 more.",
     "5 writes and 14 reads use paths built at run time and are not named here.",
