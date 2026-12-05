@@ -41,3 +41,37 @@ export class ImportSnapshotNotSupportedError extends Error {
         this.remediationHint = hint;
     }
 }
+
+/**
+ * Raised when a backup payload handed to `restore()` is not a well-formed
+ * backup envelope (Wave B2).
+ *
+ * `restore()` used to read `data.version` (and later `data.entities`,
+ * `data.events`, …) off whatever `JSON.parse` returned. A file containing the
+ * literal token `null` — or any non-object JSON (a bare number, string, array,
+ * boolean) — parses WITHOUT throwing, so the value sailed past the JSON-parse
+ * guard and `restore()` crashed with a generic
+ * `TypeError: Cannot read properties of null (reading 'version')`. That is an
+ * unstructured, un-actionable failure: no `code`, no remediation, and (via the
+ * CLI) it even took an auto-snapshot before dying.
+ *
+ * The new contract: `restore()` validates the envelope shape up-front and
+ * throws THIS typed error (code `INVALID_BACKUP`) when `data` is null /
+ * non-object / missing the `version: 1` discriminant, so every surface
+ * (CLI exit code, MCP envelope, SDK caller) gets a structured, actionable
+ * rejection instead of a raw TypeError.
+ */
+export class InvalidBackupError extends Error {
+    public readonly code = 'INVALID_BACKUP';
+    public readonly retryable = false;
+    public readonly remediationHint: string;
+    constructor(public readonly reason: string) {
+        const hint =
+            'Supply a backup file produced by `db-cluster backup` (a JSON object ' +
+            'with a `version: 1` field plus entities, artifacts, events and receipts arrays). ' +
+            'A file containing `null`, a bare value, or an array is not a valid backup envelope.';
+        super(`Invalid backup: ${reason}. Recovery: ${hint}`);
+        this.name = 'InvalidBackupError';
+        this.remediationHint = hint;
+    }
+}

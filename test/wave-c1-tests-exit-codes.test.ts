@@ -436,6 +436,43 @@ describe('TESTS-C-004 — CLI live exit-code assertions per typed-error code', (
         }
     });
 
+    // ─── INVALID_BACKUP → 65 EX_DATAERR (Wave B2) ─────────────────────────
+    // A file containing the literal `null` (or any non-object JSON) parses
+    // without throwing, so restore() used to read `data.version` off it and
+    // crash with a generic `TypeError: Cannot read properties of null`
+    // (exit 1, no structured code / hint). Now the envelope is shape-guarded
+    // and restore rejects it with the typed InvalidBackupError → exit 65.
+    it('INVALID_BACKUP exits 65 (EX_DATAERR) for a restore of a `null`-JSON file, with a structured message + `→ try:` (not a raw TypeError)', () => {
+        const { dir } = initCluster('invalid-backup');
+        try {
+            const nullBackup = join(dir, 'null-backup.json');
+            writeFileSync(nullBackup, 'null', 'utf-8');
+            const result = runCli(['restore', nullBackup, '--yes'], { cwd: dir });
+            expect(result.status).toBe(65);
+            // Structured message — NOT a raw TypeError / stack.
+            expect(result.stderr).toMatch(/Invalid backup: expected a backup object, got null/);
+            expect(result.stderr).toMatch(/→\s*try:/);
+            expect(result.stderr).not.toMatch(/Cannot read properties of null/);
+            expect(result.stderr).not.toMatch(/TypeError/);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('INVALID_BACKUP exits 65 for a restore --dry-run of a `null`-JSON file too', () => {
+        const { dir } = initCluster('invalid-backup-dry');
+        try {
+            const nullBackup = join(dir, 'null-backup.json');
+            writeFileSync(nullBackup, 'null', 'utf-8');
+            const result = runCli(['restore', nullBackup, '--dry-run'], { cwd: dir });
+            expect(result.status).toBe(65);
+            expect(result.stderr).toMatch(/Invalid backup: expected a backup object, got null/);
+            expect(result.stderr).not.toMatch(/TypeError/);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     // FAMILY-PROBE: scan typedErrorToExitCode source and confirm every code in
     // the map either has a live spawn test above OR is unreachable from CLI.
     it('FAMILY-PROBE: every typedErrorToExitCode code is either live-asserted or documented unreachable', () => {
@@ -458,6 +495,7 @@ describe('TESTS-C-004 — CLI live exit-code assertions per typed-error code', (
             'RESOLVE_NOT_FOUND',
             'COMMAND_VALIDATION_FAILED',
             'BACKUP_TARGET_EXISTS',
+            'INVALID_BACKUP',
         ]);
         // Codes that cannot be triggered from CLI through normal user paths
         // (kernel-internal failure modes only reachable via embedded SDK use,

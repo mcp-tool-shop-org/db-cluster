@@ -279,10 +279,14 @@ describe('CLI against a fake Postgres wire server', { timeout: 90_000 }, () => {
         });
     });
 
-    it('migration-status reports missing tables', async () => {
+    it('migration-status reports missing tables AND exits 1 (Wave B2)', async () => {
+        // Wave B2: an unmigrated database (`migrated: false`) must exit
+        // non-zero so CI pipelines gating on `migration-status` fail closed.
+        // Pre-fix this printed `Migrated: false` and still exited 0. The
+        // success path above (migrated: true) still exits 0.
         st.tables = [];
         const r = await runCli(cwd, ['migration-status'], { DB_CLUSTER_POSTGRES_URL: url });
-        expect(r.status, r.stderr).toBe(0);
+        expect(r.status).toBe(1);
         expect(r.stdout).toContain('Migrated: false');
         expect(r.stdout).toContain('Tables: (none)');
         expect(r.stdout).toContain('Missing tables: canonical_entities');
@@ -297,16 +301,21 @@ describe('CLI against a fake Postgres wire server', { timeout: 90_000 }, () => {
         expect(JSON.parse(json.stdout)).toEqual({ valid: true, issues: [] });
     });
 
-    it('verify-schema lists each missing column', async () => {
+    it('verify-schema lists each missing column AND exits 1 (Wave B2)', async () => {
+        // Wave B2: an invalid schema (`valid: false`) must exit non-zero.
+        // Pre-fix this printed the issues and still exited 0. The success
+        // path above (valid: true) still exits 0.
         st.columns = ['id', 'kind', 'name'];
         const text = await runCli(cwd, ['verify-schema'], { DB_CLUSTER_POSTGRES_URL: url });
-        expect(text.status, text.stderr).toBe(0);
+        expect(text.status).toBe(1);
         expect(text.stdout).toContain('Schema valid: false');
         expect(text.stdout).toContain("✗ canonical_entities: missing column 'attributes'");
         expect(text.stdout).toContain("✗ canonical_entities: missing column 'created_at'");
         expect(text.stdout).toContain("✗ canonical_entities: missing column 'updated_at'");
         expect(text.stdout).not.toContain("missing column 'id'");
-        const json = JSON.parse((await runCli(cwd, ['verify-schema', '--json'], { DB_CLUSTER_POSTGRES_URL: url })).stdout);
+        const missing = await runCli(cwd, ['verify-schema', '--json'], { DB_CLUSTER_POSTGRES_URL: url });
+        expect(missing.status).toBe(1);
+        const json = JSON.parse(missing.stdout);
         expect(json.valid).toBe(false);
         expect(json.issues).toHaveLength(3);
     });

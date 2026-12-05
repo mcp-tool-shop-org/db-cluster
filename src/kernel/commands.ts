@@ -3,6 +3,42 @@ import type { Command, CommandVerb, CommandStatus, ValidationResult, ValidationC
 import { InvalidContentShapeError, InvalidStateTransitionError } from './errors.js';
 
 /**
+ * The exhaustive set of verbs the kernel knows how to commit. Single source
+ * of truth, mirrored by the `CommandVerb` union in `src/types/command.ts`
+ * (the union enforces the set at compile time; this const enforces it at
+ * runtime for strings that cross an untyped boundary — a JSON CLI argument,
+ * an MCP tool call, an SDK caller using `as any`).
+ *
+ * SURFACE (Wave B2): pre-fix an unknown verb slipped past `propose` AND
+ * `validate` (the `validatePayloadForVerb` switch has a permissive `default`
+ * arm) and only blew up at commit-time in the kernel's commit switch. The
+ * early guards in {@link proposeCommand}/{@link validateCommand} that consult
+ * this set reject the unknown verb up-front instead, so the failure surfaces
+ * where the operator issued the command, not three lifecycle steps later. The
+ * commit-switch `default` arm remains as defense-in-depth for a command that
+ * reaches commit with an unrecognised verb by any other route.
+ */
+export const KNOWN_VERBS: ReadonlySet<CommandVerb> = new Set<CommandVerb>([
+    'ingest_artifact',
+    'create_entity',
+    'update_entity',
+    'link_evidence',
+    'propose_mutation',
+    'reindex',
+    'compensate',
+]);
+
+/**
+ * Runtime guard: is `verb` one of the kernel's {@link KNOWN_VERBS}? Narrows
+ * an untrusted string to the `CommandVerb` union so callers that receive a
+ * verb across an untyped boundary (CLI JSON, MCP tool input) can reject it
+ * early with a structured error instead of deferring to commit-time.
+ */
+export function isKnownVerb(verb: unknown): verb is CommandVerb {
+    return typeof verb === 'string' && KNOWN_VERBS.has(verb as CommandVerb);
+}
+
+/**
  * SHA-KERNEL-C-001 helper: build a typed `Error` carrying validation
  * failure detail. Used by {@link validateCommand} to throw a typed
  * shape instead of the bare `new Error(...)` (should-have-been-A from
@@ -64,6 +100,20 @@ export function validateCommand(command: Command): Command {
         name: 'verb_present',
         passed: !!command.verb,
         message: command.verb ? undefined : 'Command missing verb',
+    });
+
+    // Check 1b (Wave B2): verb is one the kernel can actually commit. Pre-fix
+    // the `validatePayloadForVerb` switch below had a permissive `default` arm,
+    // so an unknown verb PASSED validation and only failed at commit-time in
+    // the kernel's commit switch. Reject it here so `validate` surfaces the
+    // problem immediately (and the thrown CommandValidationFailedError carries
+    // the actionable hint). The known set lives in {@link KNOWN_VERBS}.
+    checks.push({
+        name: 'verb_known',
+        passed: isKnownVerb(command.verb),
+        message: isKnownVerb(command.verb)
+            ? undefined
+            : `Unknown verb: ${command.verb}. Known verbs: ${[...KNOWN_VERBS].join(', ')}`,
     });
 
     // Check 2: targetStore valid

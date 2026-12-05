@@ -19,7 +19,7 @@ import type { Command } from '../types/command.js';
 import type { Receipt } from '../types/receipt.js';
 import type { EvidenceBundle } from '../types/evidence-bundle.js';
 import type { ProvenanceGraph, TraceOptions, TraceSummary } from '../types/provenance-graph.js';
-import { proposeCommand, validateCommand, assertValidPayload, approveCommand, rejectCommand, markCommitted, markRejected, markCompensated, validTransitions } from './commands.js';
+import { proposeCommand, validateCommand, assertValidPayload, approveCommand, rejectCommand, markCommitted, markRejected, markCompensated, validTransitions, isKnownVerb, KNOWN_VERBS, CommandValidationFailedError } from './commands.js';
 import { recordProvenance, traceSubjectProvenance } from './provenance.js';
 import { emitReceipt } from './receipts.js';
 import {
@@ -942,6 +942,19 @@ export class ClusterKernel implements ClusterKernelInterface {
      */
     async proposeMutation(input: ProposeMutationInput): Promise<Command> {
         assertActor('proposedBy', input.proposedBy);
+        // Wave B2: reject an unknown verb UP-FRONT, before persisting anything
+        // to the queue. Pre-fix an unknown verb was accepted at propose time
+        // (proposeCommand stored it verbatim) and also slipped past validate
+        // (the permissive `default` arm in validatePayloadForVerb), only
+        // failing at commit-time. Guarding here means `db-cluster propose`
+        // surfaces the bad verb immediately with the structured
+        // CommandValidationFailedError (→ exit 65) instead of printing a
+        // proposed-command id the operator then wastes a commit on.
+        if (!isKnownVerb(input.verb)) {
+            throw new CommandValidationFailedError(
+                `Unknown verb: ${input.verb}. Known verbs: ${[...KNOWN_VERBS].join(', ')}`,
+            );
+        }
         let payload = input.payload;
         if (input.verb === 'ingest_artifact' && Buffer.isBuffer(payload.content)) {
             const stagingDir = this.getStagingDir();

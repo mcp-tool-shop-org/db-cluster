@@ -524,6 +524,63 @@ describe('CLI data commands', { timeout: 60_000 }, () => {
             expect(JSON.parse(ok(dir, ['stats', '--json']).stdout).entities).toBe(before);
         });
 
+        it('propose with an unknown verb is rejected UP-FRONT (exit 65), writes no command, and never prints a command id (Wave B2)', () => {
+            // Wave B2: pre-fix an unknown verb was accepted by `propose`
+            // (printing "Proposed command: <id>", exit 0) and only failed at
+            // commit-time. The verb is now validated up-front, so propose
+            // rejects immediately with the structured CommandValidationFailedError.
+            const beforeCmds = JSON.parse(ok(dir, ['stats', '--json']).stdout).commands as number;
+            const r = cli(dir, ['--actor', 'nova', 'propose', JSON.stringify({
+                verb: 'frobnicate_entity',
+                targetStore: 'canonical',
+                payload: {},
+            })]);
+            expect(r.status).toBe(65);
+            expect(r.stdout).not.toContain('Proposed command:');
+            expect(r.stderr).toContain('Unknown verb: frobnicate_entity');
+            expect(r.stderr).toMatch(/→\s*try:/);
+            // No new command was queued by the rejected propose.
+            expect(JSON.parse(ok(dir, ['stats', '--json']).stdout).commands).toBe(beforeCmds);
+        });
+
+        it('validate of a proposed command with an unknown verb is rejected terminally (exit 1) at validate time, not deferred to commit (Wave B2)', () => {
+            // propose now blocks unknown verbs, so to exercise the validate-time
+            // guard against a command that is already `proposed` with an unknown
+            // verb (e.g. a queue persisted by an older version or hand-edited),
+            // we seed the pending-commands queue directly in a throwaway cluster
+            // and drive `validate` over the real CLI binary. validateMutation
+            // wraps the verb_known failure as CommandRejectedError (COMMAND_REJECTED
+            // → exit 1, like every other failed-validation at validate time —
+            // see the create_entity empty-name case above), and the command is
+            // left terminally `rejected` so it never reaches commit.
+            const vdir = mkdtempSync(join(tmpdir(), 'cov-cli-validate-verb-'));
+            try {
+                ok(vdir, ['init']);
+                const qdir = join(vdir, '.db-cluster');
+                const bogus = {
+                    id: '00000000-0000-4000-8000-000000000001',
+                    verb: 'teleport_entity',
+                    targetStore: 'canonical',
+                    payload: {},
+                    proposedAt: new Date().toISOString(),
+                    proposedBy: 'seed',
+                    status: 'proposed',
+                };
+                writeFileSync(join(qdir, 'pending-commands.json'), JSON.stringify([bogus], null, 2));
+                writeFileSync(join(qdir, 'command-queue-marker'), '');
+
+                const v = cli(vdir, ['--actor', 'nova', 'validate', bogus.id]);
+                expect(v.status).toBe(1);
+                expect(v.stderr).toContain('Unknown verb: teleport_entity');
+                expect(v.stderr).toMatch(/→\s*try:/);
+                // The command is now terminally rejected — it never reaches commit.
+                const after = JSON.parse(ok(vdir, ['inspect-command', bogus.id]).stdout);
+                expect(after.status).toBe('rejected');
+            } finally {
+                try { rmSync(vdir, { recursive: true, force: true }); } catch { /* best effort */ }
+            }
+        });
+
         it('inspect-command prints the full lifecycle record as JSON', () => {
             const id = proposeJson(dir, 'lee', update(entityId, 'lee-name'));
             const cmd = JSON.parse(ok(dir, ['inspect-command', id]).stdout);
