@@ -85,6 +85,11 @@ export const CLUSTER_ERROR_CODES = [
     'CORRUPT_STORE',
     'IMPORT_CONFLICT',
     'IMPORT_SNAPSHOT_NOT_SUPPORTED',
+    // Wave B2: InvalidBackupError (src/ops/errors.ts) extends plain Error (the
+    // ops layer, like the adapter layer, does not import the ClusterError
+    // hierarchy) but its code participates in the same MCP envelope + CLI
+    // exit-code + remediation contract, so the canonical set includes it.
+    'INVALID_BACKUP',
     'INVALID_ACTOR',
     'INVALID_BACKEND_CONFIG',
     'INVALID_CLUSTER_URI',

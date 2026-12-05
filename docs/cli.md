@@ -442,6 +442,7 @@ The CLI maps every typed error to a stable POSIX exit code (`<sysexits.h>`). Ope
 | `INVALID_CLUSTER_URI` | `65` | `EX_DATAERR` | URI doesn't match `cluster://<store>/<id>`, or names an unknown store | `db-cluster resolve 'not a uri'`; `trace`, `why` and `lineage` too |
 | `COMMAND_VALIDATION_FAILED` | `65` | `EX_DATAERR` | A command's payload failed its verb's validation checks | `db-cluster entity create --kind note --name ""` |
 | `IMPORT_CONFLICT` | `65` | `EX_DATAERR` | Restore record id matches but content differs | `db-cluster restore tampered-backup.json` |
+| `INVALID_BACKUP` | `65` | `EX_DATAERR` | Backup payload is not a valid envelope (null / bare value / array / wrong `version`) | `echo null > b.json && db-cluster restore b.json` |
 | `IMPORT_SNAPSHOT_NOT_SUPPORTED` | `65` | `EX_DATAERR` | A store cannot restore records under their original ids | Not reachable with the shipped adapters, which all can; `db-cluster restore <file>` into a custom adapter without `importSnapshot` |
 | `INVALID_POLICY_CONFIG` | `78` | `EX_CONFIG` | Policy YAML failed validation | `db-cluster --policy bad.yaml ...` |
 | `INVALID_REDACTION_RULE` | `78` | `EX_CONFIG` | Redaction rule failed schema validation | malformed `redactionRules` in policy YAML |

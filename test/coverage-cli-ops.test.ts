@@ -420,18 +420,25 @@ describe('CLI operations', { timeout: 90_000 }, () => {
             expect(body.error.hint).toBeNull();
         });
 
-        it('an unexpected non-typed failure exits 1 as INTERNAL_ERROR under --json and prints Error: otherwise', () => {
+        it('a `null`-JSON backup is rejected with the typed INVALID_BACKUP error (not a raw TypeError) and exits 65, under --json too', () => {
+            // Wave B2: a file containing the literal `null` parses without
+            // throwing, so restore() used to read `data.version` off it and
+            // crash with a generic `TypeError: Cannot read properties of null`
+            // (exit 1, code INTERNAL_ERROR). It is now shape-guarded and
+            // rejected with the structured InvalidBackupError → exit 65.
             const f = join(healthy, 'b-null.json');
             writeFileSync(f, 'null');
             const plain = cli(healthy, ['restore', f, '--yes']);
-            expect(plain.status).toBe(1);
-            expect(plain.stderr).toContain("Error: Cannot read properties of null (reading 'version')");
-            expect(plain.stderr).not.toContain('at restore');
+            expect(plain.status).toBe(65);
+            expect(plain.stderr).toContain('Invalid backup: expected a backup object, got null');
+            expect(plain.stderr).toMatch(/→\s*try:/);
+            expect(plain.stderr).not.toContain("Cannot read properties of null (reading 'version')");
             const json = cli(healthy, ['restore', f, '--yes', '--json']);
-            expect(json.status).toBe(1);
+            expect(json.status).toBe(65);
             const body = JSON.parse(json.stdout.trim().split('\n').pop()!);
-            expect(body.error).toMatchObject({ code: 'INTERNAL_ERROR', hint: null });
-            expect(body.error.message).toContain('Cannot read properties of null');
+            expect(body.error).toMatchObject({ code: 'INVALID_BACKUP' });
+            expect(body.error.message).toContain('Invalid backup');
+            expect(body.error.hint).toBeTruthy();
         });
 
         it('restore refuses without --yes when stdin is not a TTY', () => {
@@ -441,11 +448,16 @@ describe('CLI operations', { timeout: 90_000 }, () => {
         });
 
         it('DEBUG=1 prints the full stack for an unexpected failure instead of the one-line message', () => {
-            const f = join(healthy, 'b-null2.json');
-            writeFileSync(f, 'null');
+            // Wave B2: `null` is now a TYPED failure (INVALID_BACKUP), so it no
+            // longer exercises the generic non-typed-Error arm. A JSON object
+            // that passes the envelope shape-guard (`version: 1`) but omits the
+            // required arrays still throws a genuine, non-typed TypeError deeper
+            // in restore() — the right trigger for the DEBUG=1 stack-print path.
+            const f = join(healthy, 'b-noarrays.json');
+            writeFileSync(f, JSON.stringify({ version: 1 }));
             const r = cli(healthy, ['restore', f, '--yes'], { DEBUG: '1' });
             expect(r.status).toBe(1);
-            expect(r.stderr).toContain('TypeError: Cannot read properties of null');
+            expect(r.stderr).toContain('TypeError: Cannot read properties of undefined');
             expect(r.stderr).toMatch(/\n\s+at restore /);
             expect(r.stderr).not.toMatch(/^Error: Cannot read properties/m);
         });
@@ -549,23 +561,37 @@ describe('CLI operations', { timeout: 90_000 }, () => {
             }
         });
 
-        it('migration-status reports the connection failure instead of crashing', () => {
+        it('migration-status reports the connection failure AND exits 1 (not 0)', () => {
+            // Wave B2: a connection/query failure surfaces as `migrated: false`
+            // (checkMigrationStatus never throws). Pre-fix the handler printed
+            // that and still exited 0, so CI gating on `migration-status` saw
+            // success against an unreachable database. It now exits 1 while
+            // still printing the clear error.
             const env = { DB_CLUSTER_POSTGRES_URL: 'postgres://u:p@127.0.0.1:1/db' };
-            const text = ok(healthy, ['migration-status'], env);
+            const text = cli(healthy, ['migration-status'], env);
+            expect(text.status).toBe(1);
             expect(text.stdout).toContain('Backend: postgres');
             expect(text.stdout).toContain('Migrated: false');
             expect(text.stdout).toContain('Tables: (none)');
             expect(text.stdout).toContain('Failed to check migration status:');
-            const json = JSON.parse(ok(healthy, ['migration-status', '--json'], env).stdout);
+            const jsonRun = cli(healthy, ['migration-status', '--json'], env);
+            expect(jsonRun.status).toBe(1);
+            const json = JSON.parse(jsonRun.stdout);
             expect(json).toMatchObject({ backend: 'postgres', migrated: false, tables: [] });
         });
 
-        it('verify-schema lists the issue for an unreachable server (text and JSON)', () => {
+        it('verify-schema lists the issue for an unreachable server AND exits 1 (not 0), text and JSON', () => {
+            // Wave B2: an unreachable/invalid schema surfaces as `valid: false`
+            // (verifySchema never throws). Pre-fix the handler printed that and
+            // still exited 0. It now exits 1 while still listing the issue.
             const env = { DB_CLUSTER_POSTGRES_URL: 'postgres://u:p@127.0.0.1:1/db' };
-            const text = ok(healthy, ['verify-schema'], env);
+            const text = cli(healthy, ['verify-schema'], env);
+            expect(text.status).toBe(1);
             expect(text.stdout).toContain('Schema valid: false');
             expect(text.stdout).toContain('✗ Schema verification failed:');
-            const json = JSON.parse(ok(healthy, ['verify-schema', '--json'], env).stdout);
+            const jsonRun = cli(healthy, ['verify-schema', '--json'], env);
+            expect(jsonRun.status).toBe(1);
+            const json = JSON.parse(jsonRun.stdout);
             expect(json.valid).toBe(false);
             expect(json.issues[0]).toContain('Schema verification failed');
         });

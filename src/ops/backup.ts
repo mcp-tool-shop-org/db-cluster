@@ -12,7 +12,7 @@ import type { Artifact } from '../types/artifact.js';
 import type { ProvenanceEvent } from '../types/provenance-event.js';
 import type { Receipt } from '../types/receipt.js';
 import type { Command } from '../types/command.js';
-import { ImportSnapshotNotSupportedError } from './errors.js';
+import { ImportSnapshotNotSupportedError, InvalidBackupError } from './errors.js';
 import { assertContentMatch, BackupTargetExistsError } from '../adapters/local/errors.js';
 
 /**
@@ -361,6 +361,16 @@ export async function backup(stores: ClusterStores, options?: BackupOptions): Pr
  *   }
  */
 export async function restore(stores: ClusterStores, data: ClusterBackup, options?: RestoreOptions): Promise<RestoreResult> {
+    // Wave B2: shape-guard the envelope BEFORE touching any field. A file
+    // containing the literal `null` (or any non-object JSON: a bare number,
+    // string, array, boolean) parses without throwing, so it reached here and
+    // `data.version` crashed with a generic `TypeError: Cannot read properties
+    // of null (reading 'version')`. Reject it with the structured
+    // InvalidBackupError so every surface gets an actionable, typed failure.
+    if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+        const got = data === null ? 'null' : Array.isArray(data) ? 'array' : typeof data;
+        throw new InvalidBackupError(`expected a backup object, got ${got}`);
+    }
     if (data.version !== 1) {
         throw new Error(`Unsupported backup version: ${data.version}`);
     }

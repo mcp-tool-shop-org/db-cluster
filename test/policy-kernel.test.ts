@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { PolicyEnforcedKernel, PolicyDeniedError } from '../src/kernel/policy-enforced-kernel.js';
 import type { PolicyContext, PolicyKernelOptions } from '../src/kernel/policy-enforced-kernel.js';
 import type { Policy, Principal, TrustZone, VisibilityRule } from '../src/types/policy.js';
+import type { Command } from '../src/types/command.js';
 import { createLocalCluster } from '../src/adapters/local/index.js';
 
 // ─── Test principals ───────────────────────────────────────────────────────
@@ -579,16 +580,26 @@ describe('Wave 3 — Kernel Policy Enforcement', () => {
         });
 
         it('policy allow does not skip verb validation', async () => {
-            const { restricted: pk, admin: adminK } = makePolicyKernel(admin);
-            const cmd = await pk.proposeMutation({
-                verb: 'nonexistent_verb' as any,
-                targetStore: 'canonical',
-                payload: {},
-                proposedBy: 'admin-1',
-            });
+            const { restricted: pk } = makePolicyKernel(admin);
 
-            // Policy allows, but kernel rejects unknown verb
-            await expect(pk.commitMutation(cmd.id, 'admin-1')).rejects.toThrow();
+            // Wave B2: an unknown verb is now rejected UP-FRONT at propose time
+            // (it previously slipped through propose + validate and only failed
+            // at commit). Policy still allows admin, but the kernel's verb
+            // guard rejects the unknown verb regardless — proving the policy
+            // allow does not skip verb validation. The rejection is the typed
+            // CommandValidationFailedError, and nothing is persisted.
+            await expect(
+                pk.proposeMutation({
+                    verb: 'nonexistent_verb' as any,
+                    targetStore: 'canonical',
+                    payload: {},
+                    proposedBy: 'admin-1',
+                }),
+            ).rejects.toThrow(/Unknown verb: nonexistent_verb/);
+
+            // No command should have been queued by the rejected propose.
+            const proposed = await pk.listCommands('proposed');
+            expect(proposed.find((c) => c.verb === ('nonexistent_verb' as Command['verb']))).toBeUndefined();
         });
     });
 });

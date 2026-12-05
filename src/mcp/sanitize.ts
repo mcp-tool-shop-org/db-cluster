@@ -174,6 +174,10 @@ const BUILTIN_ERROR_CODES: Record<string, string> = {
     ImportConflictError: 'IMPORT_CONFLICT',
     LedgerCycleDetectedError: 'LEDGER_CYCLE_DETECTED',
     ImportSnapshotNotSupportedError: 'IMPORT_SNAPSHOT_NOT_SUPPORTED',
+    // Wave B2: InvalidBackupError (src/ops/errors.ts) — restore() throws it
+    // when the backup payload is null / non-object / wrong-version instead of
+    // crashing with a raw TypeError. Extends plain Error, so map explicitly.
+    InvalidBackupError: 'INVALID_BACKUP',
     ResolveError: 'RESOLVE_NOT_FOUND',
     ClusterUriError: 'INVALID_CLUSTER_URI',
     // Wave B1-Amend fix-up (V2-B1-006): PolicyConfigError was missing
@@ -307,6 +311,10 @@ const TYPED_ERROR_ENRICHMENT: Record<string, ErrorEnrichment> = {
     IMPORT_SNAPSHOT_NOT_SUPPORTED: {
         retryable: false,
         remediation_hint: 'This adapter does not support snapshot imports. Use the per-record restore path instead.',
+    },
+    INVALID_BACKUP: {
+        retryable: false,
+        remediation_hint: 'The backup payload is not a valid backup envelope (null, a bare value, an array, or a wrong `version`). Supply a file produced by `db-cluster backup`.',
     },
     RESOLVE_NOT_FOUND: {
         retryable: false,

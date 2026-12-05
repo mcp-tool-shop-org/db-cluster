@@ -16,7 +16,7 @@
  * |      |                | STAGED_CONTENT_TAMPERED; IMPORT_CONFLICT;     |
  * |      |                | INVALID_CONTENT_SHAPE; INVALID_ACTOR;         |
  * |      |                | INVALID_CLUSTER_URI;                          |
- * |      |                | IMPORT_SNAPSHOT_NOT_SUPPORTED;                |
+ * |      |                | IMPORT_SNAPSHOT_NOT_SUPPORTED; INVALID_BACKUP;|
  * |      |                | COMMAND_VALIDATION_FAILED                     |
  * |  70  | EX_SOFTWARE    | CORRUPT_STORE; COMMAND_QUEUE_CORRUPT;         |
  * |      |                | COMMAND_QUEUE_PERSISTENCE_LOST;               |
@@ -540,6 +540,7 @@ export function typedErrorToExitCode(code: string): number {
         case 'CONTENT_HASH_MISMATCH': return 65;
         case 'STAGED_CONTENT_TAMPERED': return 65;
         case 'IMPORT_CONFLICT': return 65;
+        case 'INVALID_BACKUP': return 65;         // EX_DATAERR
         case 'INVALID_CONTENT_SHAPE': return 65;
         case 'BUFFER_SIDE_CHANNEL_NOT_SUPPORTED': return 70;
         case 'COMMAND_NOT_VALIDATED': return 1;
@@ -808,6 +809,8 @@ function remediationForCode(code: string): string | undefined {
             return 'Recompute sha256(content) and re-supply the matching contentHash.';
         case 'IMPORT_CONFLICT':
             return 'Restore detected an ID collision. Restore into a fresh cluster directory (`db-cluster init` in an empty dir, then `db-cluster restore <file>`).';
+        case 'INVALID_BACKUP':
+            return 'The backup file is not a valid backup envelope (it may contain `null`, a bare value, or an array). Supply a file produced by `db-cluster backup`.';
         case 'LEDGER_CYCLE_DETECTED':
             return 'Run `db-cluster doctor` to inspect ledger state. Restore from a clean backup if confirmed.';
         case 'INVALID_POLICY_CONFIG':
@@ -1172,7 +1175,7 @@ const EXIT_CODE_TABLE = [
     '|      |              | STAGED_CONTENT_TAMPERED, IMPORT_CONFLICT,            |',
     '|      |              | INVALID_CONTENT_SHAPE, INVALID_ACTOR,                |',
     '|      |              | INVALID_CLUSTER_URI, IMPORT_SNAPSHOT_NOT_SUPPORTED,  |',
-    '|      |              | COMMAND_VALIDATION_FAILED                            |',
+    '|      |              | INVALID_BACKUP, COMMAND_VALIDATION_FAILED            |',
     '|  70  | EX_SOFTWARE  | CORRUPT_STORE, COMMAND_QUEUE_CORRUPT,                |',
     '|      |              | COMMAND_QUEUE_PERSISTENCE_LOST,                      |',
     '|      |              | LEDGER_CYCLE_DETECTED, RECEIPT_FAILED,               |',
@@ -2542,8 +2545,20 @@ program
     .action(destructiveCommand(async (file: string, opts: { json?: boolean; dryRun?: boolean }) => {
         const stores = openStores().stores;
         const { restore } = await import('./ops/backup.js');
+        const { InvalidBackupError } = await import('./ops/errors.js');
         const raw = readFileSync(resolve(file), 'utf-8');
         const data = safeJsonParse(raw, 'backup file');
+        // Wave B2: a file containing the literal `null` (or any non-object
+        // JSON) parses cleanly, so safeJsonParse returns it. Reject it here —
+        // before the dry-run preview OR the real restore — with the structured
+        // InvalidBackupError so BOTH paths fail the same way (clean message +
+        // non-zero exit via the cliCommand adapter-error arm) instead of the
+        // dry-run silently reporting zeros or restore() crashing on
+        // `data.version`. restore() applies the SAME guard for non-CLI callers.
+        if (data === null || typeof data !== 'object' || Array.isArray(data)) {
+            const got = data === null ? 'null' : Array.isArray(data) ? 'array' : typeof data;
+            throw new InvalidBackupError(`expected a backup object, got ${got}`);
+        }
         if (opts.dryRun) {
             // Dry-run path: parse the backup and report what WOULD be
             // restored without invoking the mutation path. The Stores
@@ -2638,6 +2653,18 @@ program
                 console.log(`Tables: ${status.tables.join(', ') || '(none)'}`);
                 console.log(status.message);
             }
+            // Wave B2: checkMigrationStatus NEVER throws — a missing-table
+            // state OR a connection/query failure both surface as
+            // `migrated: false` (the failure message is in status.message).
+            // Pre-fix the handler printed that and still exited 0, so CI
+            // pipelines gating on `db-cluster migration-status` saw success
+            // on an unmigrated or unreachable database. Reflect the failure
+            // in the exit code. Use `process.exitCode` (NOT process.exit) so
+            // the JSON/stdout writes above flush fully; the happy path
+            // (migrated: true) leaves exitCode at its default 0.
+            if (!status.migrated) {
+                process.exitCode = 1;
+            }
         } finally {
             await pool.end();
         }
@@ -2667,6 +2694,18 @@ program
                 if (result.issues.length > 0) {
                     for (const issue of result.issues) console.log(`  ✗ ${issue}`);
                 }
+            }
+            // Wave B2: verifySchema NEVER throws — an invalid schema (missing
+            // columns) AND a connection/query failure both surface as
+            // `valid: false` with the detail collected into issues[]. Pre-fix
+            // the handler printed that and still exited 0, so CI gating on
+            // `db-cluster verify-schema` passed against an invalid or
+            // unreachable database. Reflect the failure in the exit code via
+            // `process.exitCode` (NOT process.exit) so the JSON/stdout writes
+            // above flush fully; the happy path (valid: true) leaves exitCode
+            // at its default 0.
+            if (!result.valid) {
+                process.exitCode = 1;
             }
         } finally {
             await pool.end();
