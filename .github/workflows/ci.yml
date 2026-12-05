@@ -16,6 +16,9 @@
 name: CI
 on:
   push:
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
   pull_request:
   workflow_dispatch:
     inputs:
