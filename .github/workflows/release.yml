@@ -3,10 +3,15 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write       # for GitHub Release creation
   id-token: write       # for npm provenance via Sigstore OIDC
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Docker publish is decoupled: see `.github/workflows/docker-publish.yml`.
 # That workflow also fires on `v*` tag push, plus exposes a workflow_dispatch

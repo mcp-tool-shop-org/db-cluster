@@ -13,11 +13,11 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "08f9629865fab1447f3a53e6b2600f378163bba8f861f2a30008f9e0e9402da2",
+          "hash": "ec7a40a45e685e8a391ca39c8e53ff5114ad96a4ca4869da73599029fe2f8412",
           "path": ".github/workflows/ci.yml"
         },
         {
-          "hash": "954a9aa7baa98aea5769b22370580549971755dd9eb6d81972d0cf22dfd9018c",
+          "hash": "fc95a49bef022d7937186567d1e58c65beadca1aee4e4a50c34a3c611293215a",
           "path": ".github/workflows/docker-publish.yml"
         },
         {
@@ -25,11 +25,11 @@
           "path": ".github/workflows/pages.yml"
         },
         {
-          "hash": "9ae08e17b3d169dcc3a6a147b23e977fc6da87a3e9c044884ba2b00a3cb9d471",
+          "hash": "b0c25b6e42bbd9bc1a01cbb0c63d2cec0b1e16026a39725b35fdc80e171d5b2f",
           "path": ".github/workflows/release-gate.yml"
         },
         {
-          "hash": "51f356e43fc09d46e726d5934d06673af1af6b6579bf376096a4230914720c24",
+          "hash": "fd8b9548a5781fca7cb32d4b63c532fbb6c55a2b9020f32dc7efe088969a51ae",
           "path": ".github/workflows/release.yml"
         },
         {
@@ -654,7 +654,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "7abbe4e1b42a0ad14f3c3966503e30b654145300400286fefa6a53271561b59f",
+          "hash": "94c09c034d12b456daedc2b90bc3761e3b6bca16d70c7c3e2e11cf0d26e2d830",
           "path": "CHANGELOG.md"
         },
         {
@@ -726,11 +726,11 @@
           "path": "db-cluster-feature-pass-FEAT-S1.md"
         },
         {
-          "hash": "8be3fee015ec62f5f8296bdfb54da34265a8c5e2c1dcbf645723bb67f4fb6f96",
+          "hash": "f428a04d863777bd98a266cc5bdefb4b2ad0892bfed10f94dcebd921890e9d06",
           "path": "package-lock.json"
         },
         {
-          "hash": "dd1abbab0a938ea6a91a2fb1b186b51e8be3ec04d5c26aa152ba99f83efb6fa0",
+          "hash": "c505d422059a88dc6239de8bb06194fd378e721f4aceccb2318c268d468d709c",
           "path": "package.json"
         },
         {
@@ -1362,7 +1362,7 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "0607a19c4f60b635244a906c7ad2424359b50e20c4a83bc140f202abce4a941e",
+          "hash": "c7c4430187f65ae5492eb9b95e4662ad80a1ec0e0a07c487461e14e709a3d466",
           "path": "site/package-lock.json"
         },
         {
@@ -11200,6 +11200,11 @@
             "main"
           ],
           "event": "push",
+          "paths-ignore": [
+            "**/*.md",
+            ".gitignore",
+            "LICENSE"
+          ],
           "tags": [
             "v*"
           ]
@@ -12571,6 +12576,9 @@
           "tags": [
             "v*"
           ]
+        },
+        {
+          "event": "workflow_dispatch"
         }
       ],
       "untrackedLandings": [
@@ -12922,7 +12930,7 @@
   ],
   "engine": "1.26.0",
   "generatedFrom": {
-    "commit": "0ae53ee4dcc9e908b83f0184a8777b3857cb8403",
+    "commit": "dcced8b92a7f9451939d5fd15cde6fa83e364366",
     "tracked": 487
   },
   "landings": [

@@ -70,92 +70,44 @@
   "changes": {
     "fileCounts": {
       "added": 0,
-      "changed": 7,
+      "changed": 8,
       "moved": 0,
       "parts": 3,
       "removed": 0
     },
     "items": [
       {
+        "kind": "door",
+        "sentence": "Release Gate's push trigger now also names `**/*.md`, `.gitignore` and `LICENSE`.",
+        "subjects": [
+          ".github/workflows/release-gate.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "Release now also starts by hand.",
+        "subjects": [
+          ".github/workflows/release.yml"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-10-01; 7 files changed content.",
+        "sentence": "8 files changed content, across 3 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "193d70c6d4f3770e0a7cfe85072c9800448f65f8",
-      "generatedAt": "2026-10-01T22:29:19.043Z"
+      "commit": "0ae53ee4dcc9e908b83f0184a8777b3857cb8403",
+      "generatedAt": "2026-11-11T22:15:05.580Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
-  "changesTogether": [
-    {
-      "a": "src/mcp/server.ts",
-      "b": "src/sdk/cluster-sdk.ts",
-      "either": 9,
-      "partLabels": [
-        "src",
-        "src"
-      ],
-      "parts": [
-        "src",
-        "src"
-      ],
-      "relation": "inside",
-      "shared": 7
-    },
-    {
-      "a": "scripts/completeness-checks.mjs",
-      "b": "src/mcp/server.ts",
-      "either": 9,
-      "partLabels": [
-        "scripts",
-        "src"
-      ],
-      "parts": [
-        "scripts",
-        "src"
-      ],
-      "relation": "a-imports-b",
-      "shared": 5
-    },
-    {
-      "a": "src/kernel/policy-enforced-kernel.ts",
-      "b": "src/mcp/server.ts",
-      "either": 10,
-      "partLabels": [
-        "src",
-        "src"
-      ],
-      "parts": [
-        "src",
-        "src"
-      ],
-      "relation": "inside",
-      "shared": 5
-    },
-    {
-      "a": "src/kernel/policy-enforced-kernel.ts",
-      "b": "src/sdk/cluster-sdk.ts",
-      "either": 10,
-      "partLabels": [
-        "src",
-        "src"
-      ],
-      "parts": [
-        "src",
-        "src"
-      ],
-      "relation": "inside",
-      "shared": 5
-    }
-  ],
+  "changesTogether": [],
   "changesTogetherNote": [
-    "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "0ae53ee4dcc9e908b83f0184a8777b3857cb8403",
+  "commit": "dcced8b92a7f9451939d5fd15cde6fa83e364366",
   "defaultBranch": "main",
   "derived": "13 parts, mostly TypeScript (291 files), JavaScript (17), CSS (2), Astro (1) and HTML (1). Work enters through 9 doors; CI and Release each reach 5 parts, and CI is followed because a pull request goes through it. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
@@ -587,7 +539,8 @@
       ],
       "stages": [],
       "triggers": [
-        "when a tag matching `v*` is pushed"
+        "when a tag matching `v*` is pushed",
+        "or by hand"
       ],
       "untracked": "examples/dogfood-project-memory/.db-cluster, which is not tracked"
     },
@@ -797,7 +750,7 @@
       "sends": [],
       "stages": [],
       "triggers": [
-        "on a push to main",
+        "on a push to main except when only **/*.md, .gitignore or LICENSE change",
         "when a tag matching `v*` is pushed",
         "or by hand"
       ],
@@ -1033,7 +986,7 @@
   ],
   "engine": "1.26.0",
   "generated": [],
-  "generatedAt": "2026-11-11T22:15:05.580Z",
+  "generatedAt": "2026-12-05T18:40:48.651Z",
   "limits": [
     "17 imports could not be resolved: `dashboard/lib/apply-redaction.d.ts` imports `../../dist/dashboard/dashboard-model.js`, which a build generates; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/policy`, which a build generates, twice; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/sdk`, which a build generates; and 13 more.",
     "5 writes and 14 reads use paths built at run time and are not named here.",

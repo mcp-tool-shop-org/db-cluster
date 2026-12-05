@@ -1,20 +1,22 @@
 # db-cluster: how it works
 
-Mapped at 2026-11-11 from commit 0ae53ee by Atlas 1.26.0.
+Mapped at 2026-12-05 from commit dcced8b by Atlas 1.26.0.
 
 ## What this is
 
 13 parts, mostly TypeScript (291 files), JavaScript (17), CSS (2), Astro (1) and HTML (1). Work enters through 9 doors; CI and Release each reach 5 parts, and CI is followed because a pull request goes through it. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
 
-## What changed since 2026-10-01 (193d70c)
+## What changed since 2026-11-11 (0ae53ee)
 
-Nothing structural changed since 2026-10-01; 7 files changed content.
+- Release Gate's push trigger now also names `**/*.md`, `.gitignore` and `LICENSE`.
+- Release now also starts by hand.
+- 8 files changed content, across 3 parts.
 
 ## What comes in
 
 1. **CI.** On a pull request; on a push; or by hand. Runs scripts/merge-child-coverage.mjs, test/actor-required-regression.test.ts, test/adapters.test.ts and 158 more; builds src/; checks examples/.
-2. **Release.** When a tag matching `v*` is pushed. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 157 more; builds src/; checks examples/.
-3. **Release Gate.** On a push to main; when a tag matching `v*` is pushed; or by hand. Runs scripts/completeness-checks.mjs, scripts/doc-drift.mjs, scripts/jsdoc-gate.mjs and 162 more; builds src/.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 157 more; builds src/; checks examples/.
+3. **Release Gate.** On a push to main except when only **/*.md, .gitignore or LICENSE change; when a tag matching `v*` is pushed; or by hand. Runs scripts/completeness-checks.mjs, scripts/doc-drift.mjs, scripts/jsdoc-gate.mjs and 162 more; builds src/.
 4. **Smoke Install.** On a pull request touching 1 path; when a tag matching `v*` is pushed; or by hand. Runs scripts/smoke-install.mjs; builds src/.
 5. **Docker Publish.** When a tag matching `v*` is pushed; or by hand. Runs src/cli.ts; builds src/; packs LICENSE, README.md, docs/ and 3 more into an image.
 6. **Deploy site to GitHub Pages.** On a pull request to main touching 2 paths; on a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
@@ -61,14 +63,9 @@ CI writes only to examples/dogfood-project-memory/.db-cluster, which is not trac
 
 ## What tends to change together
 
-- **src/mcp/server.ts** and **src/sdk/cluster-sdk.ts** changed together in 7 of 9 commits, inside the src part.
-- **scripts/completeness-checks.mjs** and **src/mcp/server.ts** changed together in 5 of 9 commits, and the scripts part imports the src part.
-- **src/kernel/policy-enforced-kernel.ts** and **src/mcp/server.ts** changed together in 5 of 10 commits, inside the src part.
-- **src/kernel/policy-enforced-kernel.ts** and **src/sdk/cluster-sdk.ts** changed together in 5 of 10 commits, inside the src part.
+No two source files changed together often enough to name.
 
-Confidence is low: fewer than 25 source files reach 10 revisions in the window.
-
-Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do.
+Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do.
 
 ## What no test touches
 
