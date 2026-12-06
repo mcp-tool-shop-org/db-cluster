@@ -15,6 +15,8 @@
   <a href="https://github.com/mcp-tool-shop-org/db-cluster/pkgs/container/db-cluster"><img src="https://img.shields.io/badge/ghcr.io-db--cluster-2496ED?logo=docker" alt="Docker image on GHCR" /></a>
 </p>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/mcp-tool-shop-org/db-cluster)](https://m8ven.ai/mcp/mcp-tool-shop-org/db-cluster?s=readme)
+
 **Traditional databases assume a careful, deterministic caller. AI agents are neither.**
 A conventional store hands an agent errors written for human developers, commits whatever
 write it's given the instant it's valid, and returns every field the query touches — so the
