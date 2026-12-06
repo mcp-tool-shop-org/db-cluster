@@ -14,12 +14,13 @@
  *    MCP host, not as a successful tool result. The adversarial assertions below
  *    pin the EXACT pre-fix bug (`res.isError` falsy on a refusal).
  *
- *  - AI-007 — `ListToolsRequestSchema` emits, per tool, PURE MCP-spec annotation
- *    hint keys (`readOnlyHint`, `destructiveHint`, `idempotentHint`) and keeps
- *    the internal 5-field classification under a namespaced `_meta` key —
- *    NEVER co-mingled into `annotations` (a strict host validates annotations
- *    against the spec shape). `destructiveHint:true` ONLY on the two
- *    writesCluster tools (commit + compensate).
+ *  - AI-007 — `ListToolsRequestSchema` emits, per tool, ALL FOUR PURE MCP-spec
+ *    annotation hint keys (`readOnlyHint`, `destructiveHint`, `idempotentHint`,
+ *    `openWorldHint`) as explicit booleans and keeps the internal 5-field
+ *    classification under a namespaced `_meta` key — NEVER co-mingled into
+ *    `annotations` (a strict host validates annotations against the spec
+ *    shape). `destructiveHint:true` ONLY on the two writesCluster tools
+ *    (commit + compensate); `openWorldHint:false` on every tool (closed-world).
  *
  * CANONICAL wire shape (the contract this file pins):
  *   { content: [{ type:'text', text: JSON.stringify(body) }], isError: true }
@@ -252,7 +253,7 @@ describe('AI-007 — MCP tool annotations carry pure spec hint keys via listTool
         return connectFreshServer();
     }
 
-    it('cluster_find_sources: readOnlyHint=true, destructiveHint=false, idempotentHint=true', async () => {
+    it('cluster_find_sources: readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false', async () => {
         const { client, server } = await connectForList();
         try {
             const { tools } = await client.listTools() as unknown as { tools: ListedTool[] };
@@ -262,6 +263,7 @@ describe('AI-007 — MCP tool annotations carry pure spec hint keys via listTool
             expect(t!.annotations!.readOnlyHint).toBe(true);
             expect(t!.annotations!.destructiveHint).toBe(false);
             expect(t!.annotations!.idempotentHint).toBe(true);
+            expect(t!.annotations!.openWorldHint).toBe(false);
         } finally {
             await client.close();
             await server.close();
@@ -277,6 +279,8 @@ describe('AI-007 — MCP tool annotations carry pure spec hint keys via listTool
                 expect(t, name).toBeDefined();
                 expect(t!.annotations!.destructiveHint, name).toBe(true);
                 expect(t!.annotations!.readOnlyHint, name).toBe(false);
+                expect(t!.annotations!.idempotentHint, name).toBe(false);
+                expect(t!.annotations!.openWorldHint, name).toBe(false);
             }
         } finally {
             await client.close();
@@ -284,14 +288,14 @@ describe('AI-007 — MCP tool annotations carry pure spec hint keys via listTool
         }
     });
 
-    it('annotations carry the 3 spec hint keys and NO co-mingled internal flags (strict-host guard)', async () => {
+    it('annotations carry all 4 spec hint keys as explicit booleans and NO co-mingled internal flags (strict-host guard)', async () => {
         // The internal 5-field classification keys must NEVER appear in
         // `annotations` — a strict host validates annotations against the spec
         // shape and could choke on non-spec keys. (The MCP SDK may add its OWN
         // spec-legal keys such as `title`; we only forbid the INTERNAL flags
-        // and require the 3 hint keys.)
+        // and require all 4 hint keys to be present as explicit booleans.)
         const INTERNAL_FLAGS = ['writesCluster', 'approvalSensitive', 'stagedOnly', 'requiresExistingCommand'];
-        const SPEC_HINT_KEYS = ['readOnlyHint', 'destructiveHint', 'idempotentHint'];
+        const SPEC_HINT_KEYS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
         const { client, server } = await connectForList();
         try {
             const { tools } = await client.listTools() as unknown as { tools: ListedTool[] };
@@ -299,9 +303,10 @@ describe('AI-007 — MCP tool annotations carry pure spec hint keys via listTool
             for (const t of tools) {
                 expect(t.annotations, t.name).toBeDefined();
                 const keys = Object.keys(t.annotations!);
-                // All 3 spec hint keys present.
+                // All 4 spec hint keys present AND explicitly boolean.
                 for (const k of SPEC_HINT_KEYS) {
                     expect(keys, `${t.name} missing ${k}`).toContain(k);
+                    expect(typeof t.annotations![k], `${t.name}.${k} must be an explicit boolean`).toBe('boolean');
                 }
                 // NONE of the internal classification flags leaked in.
                 for (const flag of INTERNAL_FLAGS) {
@@ -358,6 +363,9 @@ describe('AI-007 — MCP tool annotations carry pure spec hint keys via listTool
                 expect(t.annotations!.destructiveHint, t.name).toBe(classification!.writesCluster);
                 expect(t.annotations!.readOnlyHint, t.name).toBe(classification!.readOnly);
                 expect(t.annotations!.idempotentHint, t.name).toBe(classification!.readOnly);
+                // openWorldHint is a constant `false` across the catalog: every
+                // tool's domain is the cluster's own closed set of stores.
+                expect(t.annotations!.openWorldHint, t.name).toBe(false);
             }
         } finally {
             await client.close();

@@ -43,22 +43,28 @@ Complete list of tools exposed by `db-cluster-mcp`.
 
 ## Annotations
 
-Every tool carries behavioral annotations:
+Every tool carries all four MCP-spec behavioral hints as explicit booleans
+(none omitted). For a read-only tool:
 
 ```json
 {
   "readOnlyHint": true,
   "destructiveHint": false,
-  "idempotentHint": true
+  "idempotentHint": true,
+  "openWorldHint": false
 }
 ```
 
-| Category | readOnlyHint | destructiveHint | idempotentHint |
-|----------|-------------|-----------------|----------------|
-| Read-only | `true` | `false` | `true` |
-| Staged-only | `true` | `false` | `true` |
-| Approval | `false` | `false` | `true` |
-| Write | `false` | `true` | `false` |
+| Category | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
+|----------|-------------|-----------------|----------------|----------------|
+| Read-only | `true` | `false` | `true` | `false` |
+| Staged-only | `false` | `false` | `false` | `false` |
+| Approval | `false` | `false` | `false` | `false` |
+| Write | `false` | `true` | `false` | `false` |
+
+`openWorldHint` is `false` on every tool — each operates only on the cluster's
+own stores, never an open world of external entities. `readOnlyHint` is `false`
+on staged/approval/write tools because each persists command or truth state.
 
 ## Tool count
 

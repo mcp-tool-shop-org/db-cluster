@@ -1291,25 +1291,50 @@ export const server = new Server(
 export { mcpCommitGateActive };
 
 /**
- * AI-007 (Wave V4): derive the MCP-spec ToolAnnotations hint keys from our
- * internal 5-field classification vocab. The spec keys
- * (readOnlyHint/destructiveHint/idempotentHint) are what a spec-compliant host
- * reads; emitting them makes the README's readOnlyHint/destructiveHint claim
- * true. `destructiveHint` is true ONLY for the two `writesCluster` tools
- * (commit + compensate). The internal 5-field flags are emitted SEPARATELY
- * under a namespaced `_meta` key — NEVER co-mingled into `annotations` (a
- * strict host validates `annotations` against the spec shape and could choke
- * on non-spec keys).
+ * AI-007 (Wave V4; M8ven 4-hint completion): derive the FULL set of MCP-spec
+ * ToolAnnotations hint keys from our internal 5-field classification vocab.
+ * ALL FOUR spec hints — `readOnlyHint`, `destructiveHint`, `idempotentHint`,
+ * `openWorldHint` — are emitted as EXPLICIT booleans on EVERY tool (none
+ * omitted), so a spec-compliant host never has to fall back to a hint's
+ * implied default.
+ *
+ * Every value is DERIVED from the already-audited internal classification, so
+ * a spec hint can never drift from the tool's real behavior (the AI-007
+ * regression tests cross-check hint === classification for every tool):
+ *   • readOnlyHint    = readOnly       — true ONLY for strictly read/inspect
+ *                                         handlers that never write, exec, or
+ *                                         mutate; false for every
+ *                                         propose/validate/approve/reject/
+ *                                         commit/compensate handler (each of
+ *                                         those persists command or truth state).
+ *   • destructiveHint  = writesCluster — true ONLY for the two truth-mutating
+ *                                         tools (commit + compensate).
+ *   • idempotentHint   = readOnly      — reads repeat without additional effect;
+ *                                         writes/proposals do not.
+ *   • openWorldHint    = false         — every tool's domain of interaction is
+ *                                         CLOSED: it touches only this cluster's
+ *                                         own federated stores (canonical /
+ *                                         artifact / index / ledger, or the
+ *                                         configured backend). No tool reaches an
+ *                                         open world of external entities (no web
+ *                                         / external search), so the hint is a
+ *                                         constant `false` across the catalog.
+ *
+ * The internal 5-field flags are emitted SEPARATELY under a namespaced `_meta`
+ * key — NEVER co-mingled into `annotations` (a strict host validates
+ * `annotations` against the spec shape and could choke on non-spec keys).
  */
 function toSpecAnnotations(a: ToolAnnotations): {
     readOnlyHint: boolean;
     destructiveHint: boolean;
     idempotentHint: boolean;
+    openWorldHint: boolean;
 } {
     return {
         readOnlyHint: a.readOnly,
         destructiveHint: a.writesCluster, // only commit + compensate are writesCluster:true
         idempotentHint: a.readOnly, // reads repeat without additional effect; writes/proposals do not
+        openWorldHint: false, // closed-world: every tool touches only the cluster's own stores, never external entities
     };
 }
 
