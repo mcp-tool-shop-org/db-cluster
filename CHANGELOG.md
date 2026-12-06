@@ -2,6 +2,12 @@
 
 All notable user-facing changes to db-cluster. This project follows [semantic versioning](https://semver.org).
 
+## 3.0.2
+
+- fix(mcp): complete all 4 explicit ToolAnnotations hints across all 17 tools (#76)
+- docs: add M8ven Live Score badge to README (#75)
+- deps/ci: clear dev lockfile advisories (#73, #74), non-zero CLI error exits (#72), Pin Atlas 1.28.0 (#70)
+
 ## 3.0.1
 
 - fix(deps): resolve critical and high npm audit advisories (cross-spawn, proxy-addr, mcp-sdk) (#66)
