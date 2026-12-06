@@ -150,19 +150,35 @@ interface ToolAnnotations {
     readOnlyHint: boolean;
     destructiveHint: boolean;
     idempotentHint: boolean;
+    openWorldHint: boolean;
 }
 ```
 
-| Category | readOnlyHint | destructiveHint |
-|----------|-------------|-----------------|
-| Read-only | `true` | `false` |
-| Staged-only | `true` | `false` |
-| Approval | `false` | `false` |
-| Write | `false` | `true` |
+All four hint keys are emitted as explicit booleans on **every** tool — none is
+omitted, so a host never has to fall back to a hint's implied default.
+
+| Category | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
+|----------|-------------|-----------------|----------------|----------------|
+| Read-only | `true` | `false` | `true` | `false` |
+| Staged-only | `false` | `false` | `false` | `false` |
+| Approval | `false` | `false` | `false` | `false` |
+| Write | `false` | `true` | `false` | `false` |
 
 `destructiveHint` is `true` **only** for the two write tools that mutate cluster
 truth — `cluster_commit_mutation` and `cluster_compensate_mutation`. Every other
 tool reports `destructiveHint: false`.
+
+`readOnlyHint` is `true` **only** for the strictly read/inspect tools. Every
+staged or lifecycle tool (`cluster_propose_mutation`,
+`cluster_validate_mutation`, `cluster_approve_mutation`,
+`cluster_reject_mutation`, and the two write tools) reports
+`readOnlyHint: false` because each one persists command or truth state —
+proposing a mutation is itself a write to the command queue.
+
+`openWorldHint` is `false` on **every** tool: each one's domain of interaction is
+closed — it touches only this cluster's own stores (canonical / artifact / index
+/ ledger, or the configured backend) and never an open world of external
+entities.
 
 ### Internal classification — `_meta['io.dbcluster/classification']`
 
@@ -180,9 +196,10 @@ interface McpToolClassification {
 ```
 
 The two vocabularies stay in sync: `destructiveHint` is exactly the
-`writesCluster` tools. A spec host can ignore the `_meta` block entirely and
-rely on the three hint keys; a db-cluster-aware host can read the classification
-for finer routing (e.g. distinguishing a staged-only proposal from an
+`writesCluster` tools, and `readOnlyHint`/`idempotentHint` are exactly the
+`readOnly` tools. A spec host can ignore the `_meta` block entirely and rely on
+the four hint keys; a db-cluster-aware host can read the classification for
+finer routing (e.g. distinguishing a staged-only proposal from an
 approval-sensitive transition).
 
 ## Artifact content boundary

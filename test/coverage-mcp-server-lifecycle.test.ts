@@ -371,9 +371,9 @@ describe('MCP server — trusted operator lifecycle', () => {
     it('ListTools publishes spec annotations and keeps the 5-field classification under _meta', async () => {
         const { tools } = await h.client.listTools();
         const commit = tools.find((t) => t.name === 'cluster_commit_mutation')!;
-        expect(commit.annotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
+        expect(commit.annotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false });
         const find = tools.find((t) => t.name === 'cluster_find_sources')!;
-        expect(find.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true });
+        expect(find.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
         expect((find._meta as Body)['io.dbcluster/classification']).toMatchObject({ readOnly: true, writesCluster: false });
     });
 });
