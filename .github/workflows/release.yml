@@ -5,9 +5,7 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-permissions:
-  contents: write       # for GitHub Release creation
-  id-token: write       # for npm provenance via Sigstore OIDC
+permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,33 +21,21 @@ jobs:
     name: Publish to npm + GitHub Release
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write   # for GitHub Release creation
+      id-token: write   # for npm provenance via Sigstore OIDC
 
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020  # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: '22'
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
-
-      - name: Install npm >=11.5 in sandbox for OIDC trusted-publishing auth
-        run: |
-          # The in-place 'npm install -g npm@latest' on Node 22's bundled npm
-          # 10.9 races on its own arborist rebuild and breaks irrecoverably
-          # (MODULE_NOT_FOUND: promise-retry). Workaround: install npm@latest
-          # as a regular dependency into a sandbox directory and prepend its
-          # bin to PATH. The system npm is left untouched; we just shadow it.
-          SANDBOX="$HOME/.npm-cli-sandbox"
-          mkdir -p "$SANDBOX"
-          pushd "$SANDBOX" >/dev/null
-          echo '{"name":"npm-cli-sandbox","version":"0.0.0","private":true}' > package.json
-          npm install --no-save --no-audit --no-fund --silent npm@latest
-          popd >/dev/null
-          echo "$SANDBOX/node_modules/.bin" >> "$GITHUB_PATH"
-          "$SANDBOX/node_modules/.bin/npm" --version
 
       - name: Verify tag matches package.json version
         run: |
@@ -90,6 +76,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
+            --draft \
             --title "db-cluster ${GITHUB_REF_NAME}" \
             --generate-notes \
             --verify-tag
+          gh release edit "${GITHUB_REF_NAME}" --draft=false

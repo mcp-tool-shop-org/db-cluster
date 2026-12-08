@@ -59,8 +59,36 @@ export class PolicyConfigError extends Error {
  * after a successful check. Use {@link assertPrincipal} when the caller
  * wants to throw on failure instead of branching.
  */
+const DANGEROUS_OWN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Reject objects carrying dangerous prototype-pollution own-keys at any depth
+ * (handles JSON.parse'd `"__proto__"` own properties before downstream spreads).
+ */
+function assertNoDangerousOwnKeys(value: unknown, pathPrefix: string): void {
+    if (value === null || typeof value !== 'object') return;
+    if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i++) {
+            assertNoDangerousOwnKeys(value[i], `${pathPrefix}[${i}]`);
+        }
+        return;
+    }
+    for (const key of Object.keys(value)) {
+        if (DANGEROUS_OWN_KEYS.has(key)) {
+            throw new PolicyConfigError(
+                pathPrefix,
+                `forbidden own-key '${key}' (prototype-pollution guard)`,
+            );
+        }
+        assertNoDangerousOwnKeys(
+            (value as Record<string, unknown>)[key],
+            pathPrefix === 'root' ? key : `${pathPrefix}.${key}`,
+        );
+    }
+}
+
 export function validatePrincipal(obj: unknown): obj is Principal {
-    if (typeof obj !== 'object' || obj === null) return false;
+    if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return false;
     const o = obj as Record<string, unknown>;
     if (typeof o.id !== 'string' || o.id.length === 0) return false;
     if (typeof o.name !== 'string') return false;
@@ -116,6 +144,7 @@ export function validatePolicyConfig(parsed: unknown): ValidatedPolicyConfig {
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new PolicyConfigError('root', 'expected a JSON object');
     }
+    assertNoDangerousOwnKeys(parsed, 'root');
     const obj = parsed as Record<string, unknown>;
 
     if (obj.policies !== undefined) {
