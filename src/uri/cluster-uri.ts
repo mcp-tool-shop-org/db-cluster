@@ -68,6 +68,8 @@ export function parseClusterUri(uri: string): ClusterUri {
     return { store: store as ClusterStore, id, raw: uri };
 }
 
+const VALID_ID_REGEX = /^[^\x00-\x20\x7f]+$/;
+
 /**
  * Format a cluster URI from store + id.
  */
@@ -77,6 +79,9 @@ export function formatClusterUri(store: ClusterStore, id: string): string {
     }
     if (!id || id.trim() === '') {
         throw new ClusterUriError('ID cannot be empty');
+    }
+    if (!VALID_ID_REGEX.test(id)) {
+        throw new ClusterUriError(`Invalid ID in cluster URI (contains whitespace or control characters): ${id}`);
     }
     return `cluster://${store}/${id}`;
 }

@@ -4,13 +4,16 @@
 
 | Version | Supported |
 |---------|-----------|
-| 2.x     | Yes       |
-| 1.x     | No (upgrade to 2.x) |
-| 0.x     | No (pre-release; upgrade to 2.x) |
+| 3.x     | Yes       |
+| 2.x     | No (upgrade to 3.x) |
+| 1.x     | No (upgrade to 3.x) |
+| 0.x     | No (pre-release; upgrade to 3.x) |
 
 ## Reporting a Vulnerability
 
-Email: **64996768+mcp-tool-shop@users.noreply.github.com**
+**Preferred:** Open a [GitHub Security Advisory](https://github.com/mcp-tool-shop-org/db-cluster/security/advisories/new) (`https://github.com/mcp-tool-shop-org/db-cluster/security/advisories/new`).
+
+**Email:** **64996768+mcp-tool-shop@users.noreply.github.com**
 
 Include:
 - Description of the vulnerability
@@ -18,13 +21,14 @@ Include:
 - Version affected
 - Potential impact (data exposure, mutation bypass, policy escape, etc.)
 
-### Response timeline
+### Response timeline (SLAs)
 
 | Action | Target |
 |--------|--------|
-| Acknowledge report | 48 hours |
-| Assess severity | 7 days |
-| Release fix | 30 days |
+| Initial acknowledgment | 48 hours |
+| Initial severity assessment | 7 days |
+| Fix timeline communicated | 14 days |
+| Coordinated disclosure window | Up to 90 days from initial report |
 
 Critical issues (active exploit, data loss, policy bypass) follow an accelerated track; reach out and we'll coordinate.
 

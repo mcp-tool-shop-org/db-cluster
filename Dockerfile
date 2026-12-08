@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # === Build stage ===
-FROM node:22-alpine AS builder
+FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS builder
 WORKDIR /app
 
 # Install build dependencies. `--ignore-scripts` skips devDep postinstall
@@ -38,7 +38,7 @@ RUN npm prune --omit=dev
 
 
 # === Runtime stage ===
-FROM node:22-alpine
+FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
 
 LABEL org.opencontainers.image.source="https://github.com/mcp-tool-shop-org/db-cluster"
 LABEL org.opencontainers.image.description="AI-native federated database cluster — CLI + MCP server. Specialized truth stores behaving as one governed substrate (typed errors, mutation receipts, policy-enforced surfaces)."
@@ -57,7 +57,9 @@ COPY README.md LICENSE ./
 COPY docs/ ./docs/
 
 # Make both bins available on PATH (db-cluster, db-cluster-mcp)
-RUN npm install -g --no-save .
+RUN chmod +x /app/dist/cli.js /app/dist/mcp/server.js \
+    && ln -sf /app/dist/cli.js /usr/local/bin/db-cluster \
+    && ln -sf /app/dist/mcp/server.js /usr/local/bin/db-cluster-mcp
 
 ENV NODE_ENV=production
 
