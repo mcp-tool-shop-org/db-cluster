@@ -2,6 +2,12 @@
 
 All notable user-facing changes to db-cluster. This project follows [semantic versioning](https://semver.org).
 
+## 3.0.3 - 2026-12-08
+
+- chore(security): OpenSSF Scorecard and Best Practices hardening (Wave 25) (#78, #79, #80) — added OpenSSF Scorecard workflow, pinned GitHub Actions to commit SHAs with least-privilege permissions, hardened `Dockerfile` (`--no-install-recommends`, non-root user), updated `SECURITY.md` and `CONTRIBUTING.md`, and added OpenSSF Best Practices badge.
+- fix(security): reject prototype-pollution own-keys (`__proto__`, `constructor`, `prototype`) in `validatePolicyConfig` and reject whitespace/control characters in `formatClusterUri`, backed by property-based fuzz tests (`test/wave25-fuzz-hardening.test.ts`) (#79).
+- ci: configure Dependabot ecosystems (`/`, `/site`, `docker`, `github-actions`), tighten workflow `persist-credentials: false`, and update `release.yml` to Node 24 with draft-then-publish immutable release flow (#79).
+
 ## 3.0.2
 
 - fix(mcp): complete all 4 explicit ToolAnnotations hints across all 17 tools (#76)
