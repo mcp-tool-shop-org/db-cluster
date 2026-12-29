@@ -398,13 +398,15 @@ describe('INJECT-001 — MCP commit refuses non-approved command under ai-facing
             proposedBy: 'agent',
         });
         await sdk.validateMutation(cmd.id);
-        // Approve through the MCP boundary (approval is allowed; it is the gate).
-        await handleTool(
+        // Only an independent trusted operator can approve.
+        await expect(handleTool(
             'cluster_approve_mutation',
             { commandId: cmd.id, approvedBy: 'operator' },
             sdk,
             { aiFacingGate: true },
-        );
+        )).rejects.toThrow(/independent operator/);
+        expect((await sdk.inspectCommand(cmd.id)).status).toBe('validated');
+        await sdk.approveMutation(cmd.id, 'operator');
 
         const committed = await handleTool(
             'cluster_commit_mutation',

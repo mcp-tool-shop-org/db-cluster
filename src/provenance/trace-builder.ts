@@ -155,6 +155,8 @@ export function renderProvenanceLabel(
  * gated display string.
  */
 export class TraceBuilder {
+    private readonly edgeKeys = new Set<string>();
+    private linksByArtifact?: Map<string, { subjectId: string; id: string; timestamp: string }[]>;
     private nodes = new Map<string, ProvenanceNode>();
     private edges: ProvenanceEdge[] = [];
     private gaps: TraceGap[] = [];
@@ -355,12 +357,17 @@ export class TraceBuilder {
 
         // Forward: find entities this artifact is linked to
         if (this.options.direction !== 'backward') {
-            const events = await this.stores.ledger.listEvents({ subjectId: id });
-            // Also look for events where this artifact is in detail
-            const allEvents = await this.stores.ledger.listEvents();
-            const linkedEvents = allEvents.filter(
-                (e) => e.action === 'evidence_linked' && (e.detail?.artifactId === id),
-            );
+            if (!this.linksByArtifact) {
+                this.linksByArtifact = new Map();
+                for (const event of await this.stores.ledger.listEvents({ action: 'evidence_linked' })) {
+                    const key = event.detail?.artifactId;
+                    if (typeof key !== 'string') continue;
+                    const group = this.linksByArtifact.get(key) ?? [];
+                    group.push(event);
+                    this.linksByArtifact.set(key, group);
+                }
+            }
+            const linkedEvents = this.linksByArtifact.get(id) ?? [];
             for (const event of linkedEvents) {
                 const entityId = event.subjectId;
                 const entityUri = formatClusterUri('canonical', entityId);
@@ -655,10 +662,9 @@ export class TraceBuilder {
         isWarning?: boolean,
     ): void {
         // Avoid duplicate edges
-        const exists = this.edges.some(
-            (e) => e.from === from && e.to === to && e.type === type,
-        );
-        if (!exists) {
+        const key = JSON.stringify([from, to, type]);
+        if (!this.edgeKeys.has(key)) {
+            this.edgeKeys.add(key);
             this.edges.push({ from, to, type, reason, sourceEventId, timestamp, isWarning });
         }
     }

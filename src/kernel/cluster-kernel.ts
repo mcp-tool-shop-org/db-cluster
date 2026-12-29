@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
     existsSync,
+    lstatSync,
     mkdirSync,
     readdirSync,
     readFileSync,
@@ -272,6 +273,9 @@ export class ClusterKernel implements ClusterKernelInterface {
         if (!this.dataDir) return null;
         const stagingDir = join(this.dataDir, 'pending-content');
         if (!existsSync(stagingDir)) mkdirSync(stagingDir, { recursive: true });
+        if (!lstatSync(stagingDir).isDirectory()) {
+            throw new StagedContentTamperedError('<invalid>', stagingDir, '<invalid>');
+        }
         if (!this.stagingSwept) {
             // AGG-A4-2 / Wave A4 fix-up: orphan-sweep mirrors the local-store
             // adapters' constructor-time sweep. Pre-fix the kernel produced
@@ -337,7 +341,8 @@ export class ClusterKernel implements ClusterKernelInterface {
      */
     private deleteStagingFile(contentHash: unknown): void {
         const stagingDir = this.getStagingDir();
-        if (!stagingDir || typeof contentHash !== 'string' || !contentHash) return;
+        if (!stagingDir || typeof contentHash !== 'string' || !/^[a-f0-9]{64}$/.test(contentHash)) return;
+        if (lstatSync(stagingDir).isSymbolicLink()) return;
         const stagingPath = join(stagingDir, contentHash);
         try {
             if (existsSync(stagingPath)) unlinkSync(stagingPath);
@@ -1194,8 +1199,12 @@ export class ClusterKernel implements ClusterKernelInterface {
                 let stagingPathForCleanup: string | null = null;
                 const stagingDir = this.getStagingDir();
                 if (stagingDir && typeof content === 'string' && contentHash && content === contentHash) {
+                    if (typeof contentHash !== 'string' || !/^[a-f0-9]{64}$/.test(contentHash) ||
+                        lstatSync(stagingDir).isSymbolicLink()) {
+                        throw new StagedContentTamperedError('<invalid>', stagingDir, '<invalid>');
+                    }
                     const stagingPath = join(stagingDir, contentHash);
-                    if (!existsSync(stagingPath)) {
+                    if (!existsSync(stagingPath) || !lstatSync(stagingPath).isFile()) {
                         throw new StagedContentTamperedError(contentHash, stagingPath, '<missing>');
                     }
                     const stagedBuffer = readFileSync(stagingPath);

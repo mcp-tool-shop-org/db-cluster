@@ -9,7 +9,7 @@
  * with and without each redaction axis, and the runtime default arm.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -138,6 +138,20 @@ describe('TraceBuilder — entity', () => {
         expect(node.label).toBe('document: Roadmap');
         expect(node.isSourceTruth).toBe(true);
         expect(node.metadata?.labelData).toEqual({ kind: 'entity', kind_value: 'document', name: 'Roadmap' });
+    });
+
+    it('loads links once for a trace with two artifacts', async () => {
+        const e = await makeEntity();
+        for (const filename of ['one.md', 'two.md']) {
+            const a = await makeArtifact(filename, filename);
+            await stores.ledger.append({ action: 'evidence_linked', actorId: 'actor', subjectId: e.id,
+                subjectStore: 'canonical', detail: { artifactId: a.id } });
+        }
+        const calls = vi.spyOn(stores.ledger, 'listEvents');
+        const g = await trace(`cluster://canonical/${e.id}`, { direction: 'both' });
+        expect(g.nodes.filter(n => n.uri.startsWith('cluster://artifact/'))).toHaveLength(2);
+        expect(calls.mock.calls.filter(([filter]) => filter?.action === 'evidence_linked')).toHaveLength(1);
+        calls.mockRestore();
     });
 
     it('follows evidence_linked events backward into the artifact and links them with an evidence edge', async () => {

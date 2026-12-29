@@ -156,7 +156,9 @@ describe('Dogfood policy', () => {
         const graph = await agentK.traceObject(uri);
 
         // Graph has structure even if some nodes are hidden/redacted
-        expect(graph.focalUri).toBe(uri);
+        expect(graph.focalUri).toMatch(/^restricted:/);
+        expect(graph.nodes.some(node => node.uri === graph.focalUri)).toBe(true);
+        expect(graph.nodes.some(node => node.uri === uri)).toBe(false);
         expect(graph.nodes.length).toBeGreaterThanOrEqual(0);
     });
 

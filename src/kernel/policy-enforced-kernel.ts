@@ -18,6 +18,7 @@ import {
     redactProvenanceActors,
     redactProvenanceEvent,
     redactGraphNodes,
+    redactIndexRecord,
     sanitizeWarnings,
 } from '../policy/redactor.js';
 import { renderProvenanceLabel, type LabelData } from '../provenance/trace-builder.js';
@@ -252,8 +253,9 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         if (policyView.length === 0) return graph;
         const nodes = graph.nodes.map((node) => {
             const labelData = node.metadata && (node.metadata as Record<string, unknown>).labelData as LabelData | undefined;
-            if (!labelData) return node;
-            return { ...node, label: renderProvenanceLabel(labelData, policyView) };
+            const label = labelData ? renderProvenanceLabel(labelData, policyView) : node.label;
+            // The original structured label and auxiliary metadata contain raw owner fields.
+            return { ...node, label, metadata: undefined };
         });
         return { ...graph, nodes };
     }
@@ -502,6 +504,12 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         return false;
     }
 
+    #projectIndex(record: IndexRecord, rules: RedactionRule[]): IndexRecord {
+        if (!rules.length) return record;
+        const projected = redactIndexRecord(record, rules);
+        return { ...projected, text: '[REDACTED]', metadata: {}, embedding: undefined };
+    }
+
     async findSources(input: FindSourcesInput): Promise<FindSourcesResult> {
         this.enforce('discover_existence', { ownerStore: 'index' });
 
@@ -514,6 +522,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         // can prune indexRecords accordingly (KERNEL-003: returning records
         // for entities whose `read_owner_truth` was denied leaks restricted
         // kind/name/attributes via metadata).
+        const ownerRules = new Map<string, RedactionRule[]>();
         const allowedEntityIds = new Set<string>();
         const allowedArtifactIds = new Set<string>();
 
@@ -530,6 +539,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
 
             if (canRead.decision === 'allow') {
                 const rules = this.collectRedactionRules(canRead);
+                ownerRules.set(uri, rules);
                 filteredEntities.push(rules.length > 0 ? redactEntity(entity, rules) : entity);
                 allowedEntityIds.add(entity.id);
             } else {
@@ -551,6 +561,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
 
             if (canRead.decision === 'allow') {
                 const rules = this.collectRedactionRules(canRead);
+                ownerRules.set(uri, rules);
                 filteredArtifacts.push(rules.length > 0 ? redactArtifact(artifact, rules) : artifact);
                 allowedArtifactIds.add(artifact.id);
             }
@@ -588,6 +599,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
                         resourceUri: sourceUri,
                     }, this.policyOptions);
                     if (ownerDecision.decision !== 'allow') continue;
+                    ownerRules.set(sourceUri, this.collectRedactionRules(ownerDecision));
                 }
             } else if (record.sourceStore === 'artifact') {
                 // Symmetric guard for artifact-backed records — index text
@@ -601,6 +613,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
                         resourceUri: sourceUri,
                     }, this.policyOptions);
                     if (ownerDecision.decision !== 'allow') continue;
+                    ownerRules.set(sourceUri, this.collectRedactionRules(ownerDecision));
                 }
             }
 
@@ -609,7 +622,9 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             const vis = checkVisibility(sourceUri, record.sourceStore, this.visibilityRules);
             if (!vis.existenceVisible) continue;
 
-            filteredIndexRecords.push(record);
+            filteredIndexRecords.push(this.#projectIndex(record, [
+                ...this.collectRedactionRules(derivativeDecision), ...(ownerRules.get(sourceUri) ?? []),
+            ]));
         }
 
         // KERNEL-C-003 (Wave C1-Amend): if the underlying findSources
@@ -679,6 +694,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         // was a single blanket decision; restricted entities slipped through.
         const trustZone = this.context.trustZone ?? this.context.principal.trustZone;
         const filteredEntities: EvidenceBundle['resolvedEntities'] = [];
+        const ownerRules = new Map<string, RedactionRule[]>();
         const allowedEntityIds = new Set<string>();
         for (const re of bundle.resolvedEntities) {
             const ownerDecision = evaluatePolicy({
@@ -691,6 +707,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             }, this.policyOptions);
             if (ownerDecision.decision !== 'allow') continue;
             const rules = this.collectRedactionRules(ownerDecision);
+            ownerRules.set(re.uri, rules);
             const obj = rules.length > 0 ? redactEntity(re.object, rules) : re.object;
             filteredEntities.push({ ...re, object: obj });
             allowedEntityIds.add(re.object.id);
@@ -709,6 +726,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             if (ownerDecision.decision !== 'allow') continue;
             const rules = this.collectRedactionRules(ownerDecision);
             // S-1: redact the WRAPPER (object + snippet), not just the object.
+            ownerRules.set(ra.uri, rules);
             filteredArtifacts.push(this.redactResolvedArtifact(ra, rules));
             allowedArtifactIds.add(ra.object.id);
         }
@@ -794,8 +812,11 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             ...bundle,
             resolvedEntities: redactedEntities,
             resolvedArtifacts: redactedArtifacts,
-            indexRecords: filteredIndexRecords,
-            provenanceEvents: filteredProvenance,
+            indexRecords: filteredIndexRecords.map(record => this.#projectIndex(record, [
+                ...bundleRules, ...(ownerRules.get(`cluster://${record.sourceStore}/${record.sourceId}`) ?? []),
+            ])),
+            provenanceEvents: filteredProvenance.map(event =>
+                bundleRules.length ? redactProvenanceEvent(event, bundleRules) : event),
         };
     }
 
@@ -834,8 +855,9 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
     }
 
     async why(uri: string): Promise<string> {
-        this.enforce('trace_provenance', { resourceUri: uri });
-        return this.kernel.why(uri);
+        const graph = await this.traceObject(uri, { direction: 'backward', depth: 5,
+            includeReceipts: true, includeIndex: false, includeGaps: true, includeCommands: false });
+        return this.kernel.explainTrace(graph);
     }
 
     // ─── Command lifecycle verbs ─────────────────────────────────────
