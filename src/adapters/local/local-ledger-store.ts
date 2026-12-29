@@ -85,17 +85,27 @@ export class LocalLedgerStore implements LedgerStore {
     private readonly receiptsPath: string;
     private events: ProvenanceEvent[];
     private receipts: Receipt[];
-    private readonly eventsById = new Map<string, ProvenanceEvent>();
-    private readonly receiptsById = new Map<string, Receipt>();
+    private readonly eventsById = new Map<string, number>();
+    private readonly receiptsById = new Map<string, number>();
+
+    private eventFor(id: string): ProvenanceEvent | undefined {
+        const index = this.eventsById.get(id);
+        return index === undefined ? undefined : this.events[index];
+    }
+
+    private receiptFor(id: string): Receipt | undefined {
+        const index = this.receiptsById.get(id);
+        return index === undefined ? undefined : this.receipts[index];
+    }
 
     private rebuildLookups(): void {
         this.eventsById.clear();
         this.receiptsById.clear();
-        for (const event of this.events) {
-            if (!this.eventsById.has(event.id)) this.eventsById.set(event.id, event);
+        for (const [index, event] of this.events.entries()) {
+            if (!this.eventsById.has(event.id)) this.eventsById.set(event.id, index);
         }
-        for (const receipt of this.receipts) {
-            if (!this.receiptsById.has(receipt.id)) this.receiptsById.set(receipt.id, receipt);
+        for (const [index, receipt] of this.receipts.entries()) {
+            if (!this.receiptsById.has(receipt.id)) this.receiptsById.set(receipt.id, index);
         }
     }
 
@@ -238,7 +248,7 @@ export class LocalLedgerStore implements LedgerStore {
                     },
                 });
                 this.events.push(recoveryEvent);
-                this.eventsById.set(recoveryEvent.id, recoveryEvent);
+                this.eventsById.set(recoveryEvent.id, this.events.length - 1);
                 this.appendOneEvent(recoveryEvent);
             } catch {
                 // best-effort: stderr is the durable signal even if append
@@ -265,13 +275,13 @@ export class LocalLedgerStore implements LedgerStore {
             owner: 'ledger',
         });
         this.events.push(full);
-        this.eventsById.set(full.id, full);
+        this.eventsById.set(full.id, this.events.length - 1);
         this.appendOneEvent(full);
         return full;
     }
 
     async getEvent(id: string): Promise<ProvenanceEvent | null> {
-        const found = this.eventsById.get(id);
+        const found = this.eventFor(id);
         if (!found) return null;
         // PROV-004 verify-on-read: recompute the integrity hash on the stored
         // record and throw if it no longer matches. A non-throwing, non-null
@@ -334,7 +344,7 @@ export class LocalLedgerStore implements LedgerStore {
     async trace(eventId: string): Promise<ProvenanceEvent[]> {
         const chain: ProvenanceEvent[] = [];
         const visited = new Set<string>();
-        let current = this.eventsById.get(eventId);
+        let current = this.eventFor(eventId);
 
         while (current) {
             if (visited.has(current.id)) {
@@ -347,7 +357,7 @@ export class LocalLedgerStore implements LedgerStore {
             visited.add(current.id);
             chain.push(current);
             if (!current.parentEventId) break;
-            current = this.eventsById.get(current.parentEventId);
+            current = this.eventFor(current.parentEventId);
         }
 
         return chain;
@@ -374,13 +384,13 @@ export class LocalLedgerStore implements LedgerStore {
             committedAt: new Date().toISOString(),
         });
         this.receipts.push(full);
-        this.receiptsById.set(full.id, full);
+        this.receiptsById.set(full.id, this.receipts.length - 1);
         this.appendOneReceipt(full);
         return full;
     }
 
     async getReceipt(id: string): Promise<Receipt | null> {
-        const found = this.receiptsById.get(id);
+        const found = this.receiptFor(id);
         if (!found) return null;
         // PROV-004 verify-on-read (receipts chain).
         this.verifyReceiptIntegrity(found);
@@ -440,7 +450,7 @@ export class LocalLedgerStore implements LedgerStore {
         // genuinely different record still differs in its other fields and is
         // rejected as a conflict.
         this.reconcileImportedEventIntegrity(snapshot);
-        const existing = this.eventsById.get(snapshot.id);
+        const existing = this.eventFor(snapshot.id);
         if (existing) {
             assertContentMatch(
                 'ledger.event',
@@ -451,7 +461,7 @@ export class LocalLedgerStore implements LedgerStore {
             return existing;
         }
         this.events.push(snapshot);
-        this.eventsById.set(snapshot.id, snapshot);
+        this.eventsById.set(snapshot.id, this.events.length - 1);
         this.appendOneEvent(snapshot);
         return snapshot;
     }
@@ -472,7 +482,7 @@ export class LocalLedgerStore implements LedgerStore {
         // hash-less re-import compares equal to the already-stored copy.
         const snapshot: Receipt = { ...receipt };
         this.reconcileImportedReceiptIntegrity(snapshot);
-        const existing = this.receiptsById.get(snapshot.id);
+        const existing = this.receiptFor(snapshot.id);
         if (existing) {
             assertContentMatch(
                 'ledger.receipt',
@@ -483,7 +493,7 @@ export class LocalLedgerStore implements LedgerStore {
             return existing;
         }
         this.receipts.push(snapshot);
-        this.receiptsById.set(snapshot.id, snapshot);
+        this.receiptsById.set(snapshot.id, this.receipts.length - 1);
         this.appendOneReceipt(snapshot);
         return snapshot;
     }
