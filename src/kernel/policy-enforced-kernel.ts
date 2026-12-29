@@ -504,7 +504,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         return false;
     }
 
-    private projectIndex(record: IndexRecord, rules: RedactionRule[]): IndexRecord {
+    #projectIndex(record: IndexRecord, rules: RedactionRule[]): IndexRecord {
         if (!rules.length) return record;
         const projected = redactIndexRecord(record, rules);
         return { ...projected, text: '[REDACTED]', metadata: {}, embedding: undefined };
@@ -622,7 +622,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             const vis = checkVisibility(sourceUri, record.sourceStore, this.visibilityRules);
             if (!vis.existenceVisible) continue;
 
-            filteredIndexRecords.push(this.projectIndex(record, [
+            filteredIndexRecords.push(this.#projectIndex(record, [
                 ...this.collectRedactionRules(derivativeDecision), ...(ownerRules.get(sourceUri) ?? []),
             ]));
         }
@@ -812,7 +812,7 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             ...bundle,
             resolvedEntities: redactedEntities,
             resolvedArtifacts: redactedArtifacts,
-            indexRecords: filteredIndexRecords.map(record => this.projectIndex(record, [
+            indexRecords: filteredIndexRecords.map(record => this.#projectIndex(record, [
                 ...bundleRules, ...(ownerRules.get(`cluster://${record.sourceStore}/${record.sourceId}`) ?? []),
             ])),
             provenanceEvents: filteredProvenance.map(event =>

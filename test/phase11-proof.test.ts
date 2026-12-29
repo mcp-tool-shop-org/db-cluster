@@ -191,7 +191,9 @@ describe('Phase 11 proof suite', () => {
         const graph = await k.traceObject(uri);
 
         // Graph retains structure (has focal URI and nodes)
-        expect(graph.focalUri).toBe(uri);
+        expect(graph.focalUri).toMatch(/^restricted:/);
+        expect(graph.nodes.some(node => node.uri === graph.focalUri)).toBe(true);
+        expect(graph.nodes.some(node => node.uri === uri)).toBe(false);
         // Shape is preserved even if some content is redacted
         expect(graph.nodes).toBeDefined();
         expect(graph.edges).toBeDefined();

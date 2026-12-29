@@ -239,10 +239,10 @@ describe('[V3-001] INJECT-001 production wiring — mcpCommitGateActive() + Call
         process.env.DB_CLUSTER_MCP_ALLOW_PRIVILEGED = '1';
         expect(mod1.mcpCommitGateActive()).toBe(false);
 
-        // A pinned privileged trust-zone also relaxes the gate.
+        // A zone name alone cannot relax the gate.
         delete process.env.DB_CLUSTER_MCP_ALLOW_PRIVILEGED;
         process.env.DB_CLUSTER_MCP_TRUST_ZONE = 'internal';
-        expect(mod1.mcpCommitGateActive()).toBe(false);
+        expect(mod1.mcpCommitGateActive()).toBe(true);
     });
 
     it('PRODUCTION CallTool commit path refuses a validated-but-not-approved command (the {aiFacingGate: mcpCommitGateActive()} wiring)', async () => {

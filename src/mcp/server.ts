@@ -73,10 +73,8 @@ function mcpAllowPrivileged(): boolean {
  * The gate fires when the boundary is the redacting `ai-facing` default —
  * i.e. the operator has NOT opted into a privileged/trusted context. When
  * active, a `cluster_commit_mutation` call against a command that is not yet
- * in `approved` status is REFUSED at the MCP boundary (the AI must call
- * `cluster_approve_mutation` first). The explicit operator opt-in
- * (DB_CLUSTER_MCP_ALLOW_PRIVILEGED, or a pinned privileged
- * DB_CLUSTER_MCP_TRUST_ZONE) relaxes the gate so a trusted non-AI caller
+ * in `approved` status is REFUSED at the MCP boundary until independent approval.
+ * Only explicit operator opt-in (DB_CLUSTER_MCP_ALLOW_PRIVILEGED) relaxes the gate so a trusted non-AI caller
  * keeps the kernel's `validated`→commit path.
  *
  * The kernel's `committableStatuses` (['validated','approved']) is UNCHANGED;
