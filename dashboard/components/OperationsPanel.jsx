@@ -221,7 +221,7 @@ function SuggestedAction({ command, description, severity }) {
         'border-ink-850 text-ledger';
     return (
         <div className={`flex items-center gap-3 px-2.5 py-2 rounded border bg-ink-900/50 ${severityColor}`}>
-            <span className="mono text-[11px]">{command}</span>
+            <span className="mono text-[11px]">{severity && <strong>{severity} · </strong>}{command}</span>
             <span className="mono text-[10.5px] text-ink-500">{description}</span>
         </div>
     );

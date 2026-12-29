@@ -46,6 +46,20 @@ try {
   assert.equal(await input.getAttribute('aria-invalid'), 'false');
   await input.press('Escape');
   assert.ok(await trigger.evaluate(el => el === document.activeElement));
+  // Optional panels are available to embedding applications.
+  await page.evaluate(() => {
+    const host = document.createElement('section');
+    document.querySelector('main').append(host);
+    const h = React.createElement;
+    const view = { trustZone: 'internal', principal: 'reader', visible: [], redacted: [] };
+    ReactDOM.createRoot(host).render(h('div', null,
+      h(window.PolicyViewToggle, { views: { reader: view, writer: view }, currentView: 'reader' }),
+      h(window.OperationsPanel, { opsData: { overall: 'degraded',
+        repairSuggestions: [{ severity: 'warn', command: 'doctor', description: 'Check health' }] } })));
+  });
+  await page.getByText('warn ·').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'reader' }).getAttribute('aria-pressed'), 'true');
+  await check();
   console.log('Dashboard checks passed');
 } finally {
   await browser.close();
