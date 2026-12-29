@@ -13,8 +13,6 @@
     {
       "doors": 8,
       "importedBy": [
-        "dashboard",
-        "examples",
         "scripts"
       ],
       "importedByTests": [
@@ -79,84 +77,40 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 9,
+      "added": 0,
       "assigned": 0,
-      "changed": 52,
+      "changed": 2,
       "moved": 0,
-      "parts": 8,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "import-added",
-        "sentence": "dashboard now imports src.",
+        "kind": "import-removed",
+        "sentence": "dashboard no longer imports src.",
         "subjects": [
           "dashboard",
           "src"
         ]
       },
       {
-        "kind": "import-added",
-        "sentence": "examples now imports src.",
+        "kind": "import-removed",
+        "sentence": "examples no longer imports src.",
         "subjects": [
           "examples",
           "src"
         ]
       },
       {
-        "kind": "door",
-        "sentence": "CI's push trigger now also names `**/*.md` and `LICENSE`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also runs src/cli.ts, test/mcp-tool-hints-complete.test.ts, test/wave-b2-cli-defects-regression.test.ts and 1 more.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "src/cli.ts",
-          "test/mcp-tool-hints-complete.test.ts",
-          "test/wave-b2-cli-defects-regression.test.ts",
-          "test/wave25-fuzz-hardening.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also checks LICENSE, README.md, docs/ and 3 more.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "LICENSE",
-          "README.md",
-          "docs/",
-          "package-lock.json",
-          "package.json",
-          "tsconfig.json"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 3 more changes to doors.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "dashboard/dashboard.css is now read by dashboard/index.html.",
-        "subjects": [
-          "dashboard/dashboard.css",
-          "dashboard/index.html"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "9 files added and 52 changed content, across 8 parts.",
+        "sentence": "2 files changed content, across 2 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "f1d70e16d862ab683a47216db7f96cb7b06c77f2",
-      "generatedAt": "2026-12-05T19:44:41.594Z"
+      "commit": "12fecdefc0427514af39c04f164a4b979af61588",
+      "generatedAt": "2026-12-29T18:22:01.526Z"
     },
     "unchanged": false
   },
@@ -182,7 +136,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "12fecdefc0427514af39c04f164a4b979af61588",
+  "commit": "5333169233f8dc0cade2622ade09565648bd8632",
   "defaultBranch": "main",
   "derived": "13 parts, mostly TypeScript (294 files), JavaScript (20), CSS (3), Astro (1) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
@@ -1096,16 +1050,6 @@
   "duplicatesNote": [],
   "edges": [
     {
-      "from": "dashboard",
-      "fromTests": false,
-      "to": "src"
-    },
-    {
-      "from": "examples",
-      "fromTests": false,
-      "to": "src"
-    },
-    {
       "from": "root",
       "fromTests": false,
       "to": "scripts"
@@ -1133,9 +1077,9 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-29T18:22:01.526Z",
+  "generatedAt": "2026-12-29T18:23:52.349Z",
   "limits": [
-    "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
+    "17 imports could not be resolved: `dashboard/lib/apply-redaction.d.ts` imports `../../dist/dashboard/dashboard-model.js`, which a build generates; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/policy`, which a build generates, twice; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/sdk`, which a build generates; and 13 more.",
     "5 writes and 15 reads use paths built at run time and are not named here.",
     "7 writes go to places this repository does not track, so they are not listed as generated.",
     "50 writes and 106 reads go to a path their caller passes, not to this repository.",

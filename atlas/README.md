@@ -1,21 +1,16 @@
 # db-cluster: how it works
 
-Mapped at 2026-12-29 from commit 12fecde by Atlas 1.28.0.
+Mapped at 2026-12-29 from commit 5333169 by Atlas 1.28.0.
 
 ## What this is
 
 13 parts, mostly TypeScript (294 files), JavaScript (20), CSS (3), Astro (1) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
 
-## What changed since 2026-12-05 (f1d70e1)
+## What changed since 2026-12-29 (12fecde)
 
-- dashboard now imports src.
-- examples now imports src.
-- CI's push trigger now also names `**/*.md` and `LICENSE`.
-- CI now also runs src/cli.ts, test/mcp-tool-hints-complete.test.ts, test/wave-b2-cli-defects-regression.test.ts and 1 more.
-- CI now also checks LICENSE, README.md, docs/ and 3 more.
-- And 3 more changes to doors.
-- dashboard/dashboard.css is now read by dashboard/index.html.
-- 9 files added and 52 changed content, across 8 parts.
+- dashboard no longer imports src.
+- examples no longer imports src.
+- 2 files changed content, across 2 parts.
 
 ## What comes in
 
@@ -64,7 +59,7 @@ CI writes only to examples/dogfood-project-memory/.db-cluster, which is not trac
 
 ## What breaks what
 
-- **src** is imported by 3 parts (dashboard, examples, scripts), and by 1 more only from tests, is run as a child process by 1 part (scripts), and sits on the path of 8 doors.
+- **src** is imported by 1 part (scripts), and by 1 more only from tests, is run as a child process by 1 part (scripts), and sits on the path of 8 doors.
 - **scripts** is imported by 1 part (the repository root), and by 1 more only from tests; it sits on the path of 4 doors.
 - **test** is run as a child process by 1 part (scripts) and sits on the path of 3 doors.
 - **dashboard** is imported only from tests, by 1 part (test), and sits on the path of 3 doors.
@@ -107,7 +102,7 @@ Read those in order to follow one pull request end to end.
 
 ## What this map cannot see
 
-- 1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.
+- 17 imports could not be resolved: `dashboard/lib/apply-redaction.d.ts` imports `../../dist/dashboard/dashboard-model.js`, which a build generates; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/policy`, which a build generates, twice; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/sdk`, which a build generates; and 13 more.
 - 5 writes and 15 reads use paths built at run time and are not named here.
 - 7 writes go to places this repository does not track, so they are not listed as generated.
 - 50 writes and 106 reads go to a path their caller passes, not to this repository.

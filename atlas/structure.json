@@ -247,7 +247,7 @@
           "path": "dashboard/components/CommandPreviewPanel.jsx"
         },
         {
-          "hash": "92972c736133dedf01ec7f40e3471a2e3feb73808f7ae3d63877129ff1d50ca7",
+          "hash": "fc93957d0e39036d6a1db14974959e7d4e20d7a146ac357076a98316184debb7",
           "path": "dashboard/components/OperationsPanel.jsx"
         },
         {
@@ -268,9 +268,6 @@
         },
         {
           "hash": "58c0080aff28275de17b2dec60ce44643c7f43ca2da7de72975288b95d23c725",
-          "importsFiles": [
-            "src/dashboard/dashboard-model.ts"
-          ],
           "path": "dashboard/lib/apply-redaction.d.ts"
         },
         {
@@ -304,7 +301,7 @@
       "globs": [
         "dashboard/**"
       ],
-      "importConfidence": "full",
+      "importConfidence": "low",
       "name": "dashboard",
       "origin": "authored",
       "role": "code",
@@ -312,7 +309,14 @@
         "vitest"
       ],
       "testedBy": 3,
-      "unresolvedSites": 0
+      "unresolvedNamed": [
+        {
+          "path": "dashboard/lib/apply-redaction.d.ts",
+          "specifier": "../../dist/dashboard/dashboard-model.js",
+          "why": "generated"
+        }
+      ],
+      "unresolvedSites": 1
     },
     {
       "dynamicReads": 0,
@@ -590,14 +594,6 @@
               "typeOnly": true
             }
           ],
-          "importOrder": [
-            "src/sdk/index.ts",
-            "src/policy/index.ts"
-          ],
-          "importsFiles": [
-            "src/policy/index.ts",
-            "src/sdk/index.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -677,16 +673,6 @@
               "typeOnly": false
             }
           ],
-          "importOrder": [
-            "src/sdk/index.ts",
-            "src/index.ts",
-            "src/unsafe.ts"
-          ],
-          "importsFiles": [
-            "src/index.ts",
-            "src/sdk/index.ts",
-            "src/unsafe.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -764,16 +750,6 @@
               "typeOnly": false
             }
           ],
-          "importOrder": [
-            "src/sdk/index.ts",
-            "src/index.ts",
-            "src/unsafe.ts"
-          ],
-          "importsFiles": [
-            "src/index.ts",
-            "src/sdk/index.ts",
-            "src/unsafe.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -803,9 +779,6 @@
               "typeOnly": false
             }
           ],
-          "importsFiles": [
-            "src/sdk/index.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -830,9 +803,6 @@
               "specifier": "@mcptoolshop/db-cluster/sdk",
               "typeOnly": false
             }
-          ],
-          "importsFiles": [
-            "src/sdk/index.ts"
           ],
           "packages": [
             {
@@ -893,14 +863,6 @@
               "typeOnly": true
             }
           ],
-          "importOrder": [
-            "src/sdk/index.ts",
-            "src/policy/index.ts"
-          ],
-          "importsFiles": [
-            "src/policy/index.ts",
-            "src/sdk/index.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -926,9 +888,6 @@
               "typeOnly": false
             }
           ],
-          "importsFiles": [
-            "src/sdk/index.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -947,7 +906,24 @@
       "origin": "authored",
       "role": "code",
       "testedBy": 0,
-      "unresolvedSites": 0
+      "unresolvedNamed": [
+        {
+          "path": "examples/agent-safe-app-db/index.ts",
+          "specifier": "@mcptoolshop/db-cluster/sdk",
+          "why": "generated"
+        },
+        {
+          "path": "examples/agent-safe-app-db/index.ts",
+          "specifier": "@mcptoolshop/db-cluster/policy",
+          "why": "generated"
+        },
+        {
+          "path": "examples/agent-safe-app-db/index.ts",
+          "specifier": "@mcptoolshop/db-cluster/policy",
+          "why": "generated"
+        }
+      ],
+      "unresolvedSites": 15
     },
     {
       "dynamicReads": 0,
@@ -1866,7 +1842,7 @@
           "path": "site/check-a11y.mjs"
         },
         {
-          "hash": "f25af64999e9bf3ffedb1876ec32cb203e64ac91cbcb752877c8e42f6f567b1c",
+          "hash": "321b5be5c248098184658fb763dfa3332c85c6c8495d1a248c454480c05299e2",
           "importNames": [
             {
               "form": "import",
@@ -19487,16 +19463,6 @@
   ],
   "edges": [
     {
-      "from": "dashboard",
-      "kind": "file",
-      "to": "src"
-    },
-    {
-      "from": "examples",
-      "kind": "file",
-      "to": "src"
-    },
-    {
       "from": "root",
       "kind": "file",
       "to": "scripts"
@@ -19537,7 +19503,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "12fecdefc0427514af39c04f164a4b979af61588",
+    "commit": "5333169233f8dc0cade2622ade09565648bd8632",
     "tracked": 496
   },
   "landings": [
