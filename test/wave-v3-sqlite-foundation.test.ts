@@ -109,31 +109,35 @@ describeSqlite('Wave V3 — SqliteDb foundation', () => {
 
     it('migration runner is idempotent across reopen (no duplicate _migrations rows)', () => {
         const { dir, dbPath } = freshDir();
+        let db1: SqliteDb | undefined;
+        let db2: SqliteDb | undefined;
         try {
-            // First open applies migration 001.
-            const db1 = SqliteDb.open(dbPath);
+            // First open applies migrations 001 and 002.
+            db1 = SqliteDb.open(dbPath);
             const rowsAfterFirst = db1.connection
                 .prepare<[], { id: string }>(`SELECT id FROM ${MIGRATIONS_TABLE} ORDER BY id`)
                 .all()
                 .map((r) => r.id);
-            expect(rowsAfterFirst).toEqual(['001_init']);
+            expect(rowsAfterFirst).toEqual(['001_init', '002_perf_indexes']);
             db1.close();
 
             // Reopen the SAME path — runner must apply nothing new.
-            const db2 = SqliteDb.open(dbPath);
+            db2 = SqliteDb.open(dbPath);
             const rowsAfterReopen = db2.connection
                 .prepare<[], { id: string }>(`SELECT id FROM ${MIGRATIONS_TABLE} ORDER BY id`)
                 .all()
                 .map((r) => r.id);
-            expect(rowsAfterReopen).toEqual(['001_init']);
+            expect(rowsAfterReopen).toEqual(['001_init', '002_perf_indexes']);
 
-            // Exactly one bookkeeping row total — no re-application.
+            // Exactly two bookkeeping rows total — no re-application.
             const count = db2.connection
                 .prepare<[], { n: number }>(`SELECT COUNT(*) AS n FROM ${MIGRATIONS_TABLE}`)
                 .get();
-            expect(count?.n).toBe(1);
+            expect(count?.n).toBe(2);
             db2.close();
         } finally {
+            db1?.close();
+            db2?.close();
             rmSync(dir, { recursive: true, force: true });
         }
     });

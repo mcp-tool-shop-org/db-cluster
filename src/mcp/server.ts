@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ClusterSDK } from '../sdk/cluster-sdk.js';
 import type { SDKOptions } from '../sdk/cluster-sdk.js';
 import { backendConfigFromEnv } from '../adapters/factory.js';
-import type { Principal, Policy, TrustZone, VisibilityRule } from '../types/policy.js';
+import type { Principal, Capability } from '../types/policy.js';
 import {
     sanitizeArtifactForOutput,
     sanitizeEntityForOutput,
@@ -20,26 +20,132 @@ import {
 } from './sanitize.js';
 import {
     sanitizeIndexRecordForOutput,
-    sanitizeProvenanceEventForOutput,
     sanitizeProvenanceGraphForOutput,
+    sanitizeResolvedObject,
 } from '../policy/store-output-sanitizers.js';
-// SURFACE-B-006 (Wave B1-Amend): the shared structural validators live
-// in `src/mcp/config-validator.ts` so the CLI surface can import them too.
-// Pre-fix the validator was inline in this file; the CLI had no
-// validation at all.
-// INJECT-002 (Wave S2-A2): `validatePolicyConfig` brings the policies-file
-// JSON to parity with the CLI's structural check (cli.ts uses the same
-// validator). PolicyConfigError surfaces a stable INVALID_POLICY_CONFIG code.
 import { validatePrincipal, validatePolicyConfig, PolicyConfigError } from './config-validator.js';
-// KERNEL-002 (Wave S2-A2): the MCP boundary now defaults to a redacting
-// posture. Pre-fix, no env → bare `{clusterDir}` → SDK built a RAW kernel
-// (no policy, no redaction). These canonical defaults are READ-ONLY here
-// (owned by the policy domain); we only consume them.
 import { DEFAULT_POLICIES, DEFAULT_TRUST_ZONES, DEFAULT_VISIBILITY_RULES } from '../policy/default-policies.js';
 import { ApprovalGateDeniedError } from '../policy/approval-gate-denied-error.js';
-import type { Command } from '../types/command.js';
+import { NotFoundError } from '../kernel/errors.js';
+import type { Command, CommandVerb } from '../types/command.js';
 
-const CLUSTER_DIR = resolve(process.env.DB_CLUSTER_DIR ?? process.cwd(), '.db-cluster');
+/**
+ * Resolve the cluster directory for the MCP server with the exact same
+ * semantics as the CLI (`src/cli.ts`): when `DB_CLUSTER_DIR` is set and
+ * non-blank, resolve it directly without appending `.db-cluster`; otherwise
+ * default to `<cwd>/.db-cluster`.
+ */
+export function resolveMcpClusterDir(
+    envDir: string | undefined = process.env.DB_CLUSTER_DIR,
+    cwd: string = process.cwd(),
+): string {
+    const trimmed = envDir?.trim();
+    if (trimmed && trimmed.length > 0) {
+        return resolve(trimmed);
+    }
+    return resolve(cwd, '.db-cluster');
+}
+
+const VALID_COMMAND_VERBS: ReadonlySet<string> = new Set<CommandVerb>([
+    'ingest_artifact',
+    'create_entity',
+    'update_entity',
+    'link_evidence',
+    'propose_mutation',
+    'reindex',
+    'compensate',
+]);
+
+const VALID_STORES: ReadonlySet<string> = new Set<Command['targetStore']>([
+    'canonical',
+    'artifact',
+    'index',
+    'ledger',
+]);
+
+const VALID_CAPABILITIES: ReadonlySet<string> = new Set<Capability>([
+    'discover_existence',
+    'read_owner_truth',
+    'read_derivative',
+    'trace_provenance',
+    'propose_mutation',
+    'validate_command',
+    'approve_command',
+    'reject_command',
+    'commit_command',
+    'compensate_command',
+    'read_receipts',
+    'read_command',
+    'explain_retrieval',
+]);
+
+function assertCommandVerb(value: unknown, field: string): CommandVerb {
+    if (typeof value !== 'string' || !VALID_COMMAND_VERBS.has(value)) {
+        throw new TypeError(`Invalid ${field}: expected one of ${[...VALID_COMMAND_VERBS].join(', ')}`);
+    }
+    return value as CommandVerb;
+}
+
+function assertStoreName(value: unknown, field: string): Command['targetStore'] {
+    if (typeof value !== 'string' || !VALID_STORES.has(value)) {
+        throw new TypeError(`Invalid ${field}: expected one of ${[...VALID_STORES].join(', ')}`);
+    }
+    return value as Command['targetStore'];
+}
+
+function assertCapability(value: unknown, field: string): Capability {
+    if (typeof value !== 'string' || !VALID_CAPABILITIES.has(value)) {
+        throw new TypeError(`Invalid ${field}: expected a valid Capability`);
+    }
+    return value as Capability;
+}
+
+function assertPrincipalArg(value: unknown, field: string): Principal {
+    if (!validatePrincipal(value)) {
+        throw new TypeError(`Invalid ${field}: expected a Principal with id, name, roles[], and trustZone`);
+    }
+    return value;
+}
+
+function assertPolicyActionsArg(
+    value: unknown,
+): Array<{
+    capability: Capability;
+    resourceUri?: string;
+    ownerStore?: 'canonical' | 'artifact' | 'index' | 'ledger';
+    entityKind?: string;
+    commandVerb?: string;
+    expectedDecision?: 'allow' | 'deny';
+}> {
+    if (!Array.isArray(value)) {
+        throw new TypeError('Invalid actions: expected an array of policy action objects');
+    }
+    return value.map((item, idx) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            throw new TypeError(`Invalid actions[${idx}]: expected an object`);
+        }
+        const rec = item as Record<string, unknown>;
+        const capability = assertCapability(rec.capability, `actions[${idx}].capability`);
+        const ownerStore = rec.ownerStore === undefined
+            ? undefined
+            : assertStoreName(rec.ownerStore, `actions[${idx}].ownerStore`);
+        const expectedDecision = rec.expectedDecision === undefined
+            ? undefined
+            : rec.expectedDecision === 'allow' || rec.expectedDecision === 'deny'
+                ? rec.expectedDecision
+                : (() => {
+                    throw new TypeError(`Invalid actions[${idx}].expectedDecision: expected 'allow' or 'deny'`);
+                })();
+        return {
+            capability,
+            ...(typeof rec.resourceUri === 'string' ? { resourceUri: rec.resourceUri } : {}),
+            ...(ownerStore !== undefined ? { ownerStore } : {}),
+            ...(typeof rec.entityKind === 'string' ? { entityKind: rec.entityKind } : {}),
+            ...(typeof rec.commandVerb === 'string' ? { commandVerb: rec.commandVerb } : {}),
+            ...(expectedDecision !== undefined ? { expectedDecision } : {}),
+        };
+    });
+}
 
 // ─── KERNEL-002 (Wave S2-A2): AI-surface trust-zone posture ─────────────────
 //
@@ -189,12 +295,13 @@ function failClosedOnInvalidPrincipal(reason: string, source: string): never {
 }
 
 export function buildSDKOptions(): SDKOptions {
+    const clusterDir = resolveMcpClusterDir();
     // Backend selection (DB_CLUSTER_CANONICAL_BACKEND / DB_CLUSTER_POSTGRES_URL).
     // Validated: an unknown backend or a missing URL throws
     // InvalidBackendConfigError, which the tool call reports as an error
     // envelope. Nothing falls back to local stores.
-    const { backends, postgresUrl } = backendConfigFromEnv(CLUSTER_DIR);
-    const base: SDKOptions = { clusterDir: CLUSTER_DIR, backends, ...(postgresUrl ? { postgresUrl } : {}) };
+    const { backends, postgresUrl } = backendConfigFromEnv(clusterDir);
+    const base: SDKOptions = { clusterDir, backends, ...(postgresUrl ? { postgresUrl } : {}) };
 
     let principal: Principal | undefined;
     const principalJson = process.env.DB_CLUSTER_PRINCIPAL;
@@ -202,8 +309,11 @@ export function buildSDKOptions(): SDKOptions {
         let parsedPrincipal: unknown;
         try {
             parsedPrincipal = JSON.parse(principalJson);
-        } catch (err: any) {
-            failClosedOnInvalidPrincipal(`not valid JSON: ${err.message}`, 'DB_CLUSTER_PRINCIPAL');
+        } catch (err: unknown) {
+            failClosedOnInvalidPrincipal(
+                `not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+                'DB_CLUSTER_PRINCIPAL',
+            );
         }
         if (!validatePrincipal(parsedPrincipal)) {
             failClosedOnInvalidPrincipal(
@@ -211,23 +321,11 @@ export function buildSDKOptions(): SDKOptions {
                 'DB_CLUSTER_PRINCIPAL',
             );
         }
-        // KERNEL-002 (Wave S2-A2): a self-asserted principal claiming a
-        // privileged trust zone (internal / cluster-admin) is REFUSED on the
-        // AI surface unless the operator opted in. This throws when the zone
-        // is privileged + no opt-in. Otherwise it returns the principal
-        // (honoring any DB_CLUSTER_MCP_TRUST_ZONE override).
-        principal = enforceMcpTrustZone(parsedPrincipal as Principal);
+        principal = enforceMcpTrustZone(parsedPrincipal);
     }
 
     const policiesFile = process.env.DB_CLUSTER_POLICIES_FILE;
     if (policiesFile && policiesFile.trim() !== '') {
-        // SURFACE-R006 fix: sandbox the policies-file path so an attacker who
-        // controls the env var cannot read arbitrary files outside cwd.
-        // SURFACE-R2-002 fix: the prior lexical check (`resolve()` +
-        // `startsWith`) blocked `..` traversal but did NOT block symlinks. A
-        // symlink at `<cwd>/policies.json` pointing to `/etc/passwd` would
-        // pass the lexical check and the readFileSync below would read the
-        // outside file. Now we realpath the resolved path and re-check.
         const allowedRoot = realpathSync(process.cwd());
         const resolvedPath = resolve(allowedRoot, policiesFile);
         if (resolvedPath !== allowedRoot && !resolvedPath.startsWith(allowedRoot + sep)) {
@@ -238,15 +336,12 @@ export function buildSDKOptions(): SDKOptions {
         if (!existsSync(resolvedPath)) {
             throw new Error(`DB_CLUSTER_POLICIES_FILE not found: ${resolvedPath}`);
         }
-        // Realpath check: follow any symlinks and re-verify the target lives
-        // inside the allowed root. We tolerate ENOENT (handled above), but
-        // any other error (EACCES, EINVAL on Windows symlinks) is fatal.
         let realResolved: string;
         try {
             realResolved = realpathSync(resolvedPath);
-        } catch (err: any) {
+        } catch (err: unknown) {
             throw new Error(
-                `DB_CLUSTER_POLICIES_FILE realpath failed: ${err.message}`,
+                `DB_CLUSTER_POLICIES_FILE realpath failed: ${err instanceof Error ? err.message : String(err)}`,
             );
         }
         if (realResolved !== allowedRoot && !realResolved.startsWith(allowedRoot + sep)) {
@@ -257,8 +352,8 @@ export function buildSDKOptions(): SDKOptions {
         let rawParsed: unknown;
         try {
             rawParsed = JSON.parse(readFileSync(resolvedPath, 'utf-8'));
-        } catch (err: any) {
-            throw new Error(`Failed to read ${resolvedPath}: ${err.message}`);
+        } catch (err: unknown) {
+            throw new Error(`Failed to read ${resolvedPath}: ${err instanceof Error ? err.message : String(err)}`);
         }
         // INJECT-002 (Wave S2-A2): defense-in-depth — reject a policies file
         // that carries a dangerous prototype-pollution own-key. `JSON.parse`
@@ -339,8 +434,9 @@ let _sdk: ClusterSDK | undefined;
 
 function getSDK(): ClusterSDK {
     if (_sdk) return _sdk;
-    if (!existsSync(CLUSTER_DIR)) {
-        throw new Error(`No cluster found at ${CLUSTER_DIR}. Run \`db-cluster init\` first.`);
+    const clusterDir = resolveMcpClusterDir();
+    if (!existsSync(clusterDir)) {
+        throw new Error(`No cluster found at ${clusterDir}. Run \`db-cluster init\` first.`);
     }
     _sdk = new ClusterSDK(buildSDKOptions());
     return _sdk;
@@ -779,16 +875,16 @@ export async function handleTool(
                 // _sourceType='derivative' and a _metadataPolicy notice.
                 // We additionally attach _sourceStore='index' + _note for
                 // staleness signaling preserved from the prior wrapper.
-                indexRecords: result.indexRecords.map((r: any) => ({
+                indexRecords: result.indexRecords.map((r) => ({
                     ...sanitizeIndexRecordForOutput(r),
                     _sourceStore: 'index',
                     _note: 'Index records are derived from owner-store truth. They may be stale.',
                 })),
-                resolvedEntities: result.resolvedEntities.map((e: any) => ({
+                resolvedEntities: result.resolvedEntities.map((e) => ({
                     ...sanitizeEntityForOutput(e),
                     _sourceStore: 'canonical',
                 })),
-                resolvedArtifacts: result.resolvedArtifacts.map((a: any) => ({
+                resolvedArtifacts: result.resolvedArtifacts.map((a) => ({
                     ...sanitizeArtifactForOutput(a),
                     _sourceStore: 'artifact',
                 })),
@@ -843,40 +939,12 @@ export async function handleTool(
 
         case 'cluster_resolve': {
             const resolved = await sdk.resolve(args.uri as string);
-            // All five store types resolvable through the cluster resolver
-            // MUST be sanitized at the MCP boundary. Artifact-store URIs
-            // MUST never expose `storagePath`. Canonical (entity) results
-            // get `_sourceType: 'owner-truth'` via sanitizeEntityForOutput.
-            // Ledger / index / receipt URIs get
-            // sanitizeProvenanceEventForOutput / sanitizeIndexRecordForOutput
-            // / sanitizeReceiptForOutput respectively — these strip the
-            // leakiest fields (`actorId`+`detail.payload` on ledger,
-            // `metadata` on index, marker on receipt) so the MCP host
-            // cannot read raw owner truth across this boundary.
-            //
-            // AGG-001 fix (Wave A3 fix-up): the pre-fix code only covered
-            // artifact + canonical (2 of 5 store types). ledger/index/receipt
-            // URIs returned raw `resolved.object`. The SDK already
-            // sanitizes when policy-enforced; this MCP boundary now mirrors
-            // the SDK's 5-arm coverage to harden the boundary for callers
-            // that constructed the SDK without policies.
-            let object: unknown = resolved.object;
-            if (resolved.store === 'artifact') {
-                object = sanitizeArtifactForOutput(resolved.object as any);
-            } else if (resolved.store === 'canonical') {
-                object = sanitizeEntityForOutput(resolved.object as any);
-            } else if (resolved.store === 'receipt') {
-                object = sanitizeReceiptForOutput(resolved.object as any);
-            } else if (resolved.store === 'ledger') {
-                object = sanitizeProvenanceEventForOutput(resolved.object as any);
-            } else if (resolved.store === 'index') {
-                object = sanitizeIndexRecordForOutput(resolved.object as any);
-            }
+            const sanitized = sanitizeResolvedObject(resolved);
             return {
-                _meta: { operation: 'read', writesCluster: false, ownerStore: resolved.store, uri: args.uri },
-                store: resolved.store,
+                _meta: { operation: 'read', writesCluster: false, ownerStore: sanitized.store, uri: args.uri },
+                store: sanitized.store,
                 _sourceType: 'owner-truth',
-                object,
+                object: sanitized.object,
             };
         }
 
@@ -948,18 +1016,26 @@ export async function handleTool(
         }
 
         case 'cluster_propose_mutation': {
+            const verb = assertCommandVerb(args.verb, 'verb');
+            const targetStore = assertStoreName(args.targetStore, 'targetStore');
+            if (!args.payload || typeof args.payload !== 'object' || Array.isArray(args.payload)) {
+                throw new TypeError('Invalid payload: expected a JSON object');
+            }
             const command = await sdk.proposeMutation({
-                verb: args.verb as any,
-                targetStore: args.targetStore as any,
+                verb,
+                targetStore,
                 payload: args.payload as Record<string, unknown>,
                 proposedBy: args.proposedBy as string,
             });
+            const nextSteps = boundary?.aiFacingGate
+                ? 'Call cluster_validate_mutation with commandId, have an independent operator approve the command via the CLI, then call cluster_commit_mutation to execute.'
+                : 'Call cluster_validate_mutation with commandId, then cluster_approve_mutation and cluster_commit_mutation to execute.';
             return {
                 _meta: {
                     operation: 'propose',
                     writesCluster: false,
                     stagedOnly: true,
-                    nextSteps: 'Call cluster_validate_mutation with commandId, then cluster_commit_mutation to execute.',
+                    nextSteps,
                     warning: 'This command is PROPOSED only. No cluster truth has been written.',
                 },
                 command: formatCommandOutput(command),
@@ -1077,10 +1153,15 @@ export async function handleTool(
                 try {
                     const existing = await sdk.inspectCommand(args.commandId as string);
                     currentStatus = existing.status;
-                } catch {
-                    // If inspect fails (e.g. unknown command), fall through to
-                    // commitMutation so the normal typed error (NOT_FOUND) is
-                    // produced by the catch arm rather than masked by the gate.
+                } catch (err: unknown) {
+                    // Fail closed on every inspection error except NotFoundError
+                    // (e.g., PolicyDeniedError when read_command is missing, or
+                    // store I/O failure). Only a genuine missing-command
+                    // NotFoundError falls through so commitMutation produces
+                    // the canonical COMMAND_NOT_FOUND envelope.
+                    if (!(err instanceof NotFoundError)) {
+                        throw err;
+                    }
                     currentStatus = undefined;
                 }
                 if (currentStatus !== undefined && currentStatus !== 'approved') {
@@ -1205,11 +1286,16 @@ export async function handleTool(
         }
 
         case 'cluster_policy_explain': {
+            const principal = assertPrincipalArg(args.principal, 'principal');
+            const capability = assertCapability(args.capability, 'capability');
+            const ownerStore = args.ownerStore === undefined
+                ? undefined
+                : assertStoreName(args.ownerStore, 'ownerStore');
             const result = sdk.policyExplain({
-                principal: args.principal as any,
-                capability: args.capability as any,
+                principal,
+                capability,
                 resourceUri: args.resourceUri as string | undefined,
-                ownerStore: args.ownerStore as any,
+                ownerStore,
                 entityKind: args.entityKind as string | undefined,
                 commandVerb: args.commandVerb as string | undefined,
             });
@@ -1233,10 +1319,15 @@ export async function handleTool(
         }
 
         case 'cluster_policy_test': {
+            if (typeof args.scenario !== 'string') {
+                throw new TypeError('Invalid scenario: expected a string');
+            }
+            const principal = assertPrincipalArg(args.principal, 'principal');
+            const actions = assertPolicyActionsArg(args.actions);
             const result = sdk.policyTest({
-                scenario: args.scenario as string,
-                principal: args.principal as any,
-                actions: args.actions as any[],
+                scenario: args.scenario,
+                principal,
+                actions,
             });
             return {
                 _meta: {
@@ -1258,7 +1349,7 @@ export async function handleTool(
 
 // ─── Safety: format command output with lifecycle visibility ────────────────
 
-function formatCommandOutput(command: any): any {
+function formatCommandOutput(command: Command): Record<string, unknown> {
     return {
         id: command.id,
         verb: command.verb,
@@ -1267,7 +1358,6 @@ function formatCommandOutput(command: any): any {
         proposedBy: command.proposedBy,
         proposedAt: command.proposedAt,
         payload: command.payload,
-        // Lifecycle metadata — surfaced so status transitions are visible
         ...(command.validation ? { validation: command.validation } : {}),
         ...(command.approvedBy ? { approvedBy: command.approvedBy, approvedAt: command.approvedAt, approvalNote: command.approvalNote } : {}),
         ...(command.rejectedBy ? { rejectedBy: command.rejectedBy, rejectedAt: command.rejectedAt, rejectionReason: command.rejectionReason } : {}),
@@ -1389,75 +1479,51 @@ const COMMAND_LIFECYCLE_TOOLS = new Set([
  * command is in one of these states — these are the verbs you can call
  * next."
  */
-function lifecycleNextValidActions(code: string, context?: Record<string, unknown>): string[] | undefined {
+export function lifecycleNextValidActions(
+    code: string,
+    context?: Record<string, unknown>,
+    aiFacingGate: boolean = false,
+): string[] | undefined {
     switch (code) {
         case 'COMMAND_NOT_VALIDATED':
-            // The command exists in 'proposed' status. Valid transitions
-            // are validate → approve → commit, or reject.
             return ['cluster_validate_mutation', 'cluster_reject_mutation'];
         case 'COMMAND_REJECTED':
-            // Terminal. No valid lifecycle transitions; caller may
-            // re-propose a new command with corrections.
             return ['cluster_propose_mutation'];
         case 'NOT_FOUND':
-            // Inside lifecycle tools, NOT_FOUND means the command ID does
-            // not exist. The only valid action is to propose anew.
             return ['cluster_propose_mutation'];
-        // Wave C1-Amend fix-up (V1-C1-002): close the family-of-call-sites
-        // gap that KERNEL-C-005 opened. The new typed lifecycle errors
-        // each carry the lifecycle-specific next-action set.
         case 'COMMAND_NOT_FOUND':
-            // Same recovery as NOT_FOUND for lifecycle tools — re-propose.
             return ['cluster_propose_mutation'];
         case 'COMMAND_ALREADY_TERMINAL': {
-            // Branch on the terminal status carried in context. Committed
-            // commands can only be compensated (no edit-in-place);
-            // rejected commands need a re-propose with corrections.
             const terminalStatus = typeof context?.terminalStatus === 'string'
                 ? context.terminalStatus
                 : undefined;
             if (terminalStatus === 'committed') {
-                return ['cluster_compensate_mutation'];
+                return aiFacingGate ? ['cluster_inspect_command'] : ['cluster_compensate_mutation'];
             }
-            // Includes 'rejected', 'compensated' — same remedy.
             return ['cluster_propose_mutation'];
         }
         case 'INVALID_STATE_TRANSITION': {
-            // The command exists; the requested transition isn't legal
-            // from its current status. Map from-status to the verbs
-            // that ARE legal from there. validTransitions() lives in
-            // kernel (no-back-edge); we mirror the table here for the
-            // common from-statuses.
             const from = typeof context?.from === 'string' ? context.from : undefined;
             switch (from) {
                 case 'proposed':
                     return ['cluster_validate_mutation', 'cluster_reject_mutation'];
                 case 'validated':
-                    return ['cluster_approve_mutation', 'cluster_reject_mutation'];
+                    return aiFacingGate
+                        ? ['cluster_inspect_command', 'cluster_reject_mutation']
+                        : ['cluster_approve_mutation', 'cluster_reject_mutation'];
                 case 'approved':
                     return ['cluster_commit_mutation', 'cluster_reject_mutation'];
                 case 'committed':
-                    return ['cluster_compensate_mutation'];
+                    return aiFacingGate ? ['cluster_inspect_command'] : ['cluster_compensate_mutation'];
                 default:
                     return ['cluster_inspect_command'];
             }
         }
         case 'COMMAND_VALIDATION_FAILED':
-            // Validation rejected the payload structurally. Re-propose
-            // with corrections — the validation.checks detail tells the
-            // caller which check failed.
             return ['cluster_propose_mutation'];
         case 'POLICY_DENIED': {
-            // AI-006 (Wave V4): the AI-facing approval gates throw
-            // ApprovalGateDeniedError (code POLICY_DENIED) with gate context.
-            // Branch so the AI gets the right next step:
-            //   - commit gate (requiredStatus === 'approved') → approve first
-            //   - compensate gate (surface 'ai-facing' / requiresPrivileged) → inspect
-            // A REAL kernel PolicyDeniedError (no gate fields, carries
-            // capability/matchedPolicyName instead) has no lifecycle remedy →
-            // return undefined so next_valid_actions is omitted (safe degrade).
             if (context?.requiredStatus === 'approved') {
-                return ['cluster_approve_mutation'];
+                return aiFacingGate ? ['cluster_inspect_command'] : ['cluster_approve_mutation'];
             }
             if (context?.surface === 'ai-facing' || context?.requiresPrivileged === true) {
                 return ['cluster_inspect_command'];
@@ -1471,37 +1537,20 @@ function lifecycleNextValidActions(code: string, context?: Record<string, unknow
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: args } = request.params;
+    const aiFacingGate = mcpCommitGateActive();
     try {
-        // INJECT-001 (Wave S2-A2): the production MCP surface is AI-facing.
-        // Pass the boundary descriptor so the write-approval gate fires under
-        // the redacting ai-facing default (relaxed only when the operator
-        // opted into a privileged/trusted context).
         const result = await handleTool(name, args ?? {}, undefined, {
-            aiFacingGate: mcpCommitGateActive(),
+            aiFacingGate,
         });
         return {
             content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
         };
     } catch (err: unknown) {
-        // SURFACE-B-003 fix (Wave A4): pre-fix returned raw `err.message`
-        // across the MCP boundary, leaking absolute filesystem paths,
-        // JSON-parse positions, and store-adapter internals. redactError
-        // produces a {code, message} envelope; Wave C1-Amend §2a evolves
-        // it to AiErrorEnvelope (adds retryable / remediation_hint /
-        // context / next_valid_actions) so AI consumers can branch on the
-        // same shape across every typed-error class.
         const sanitized = redactError(err);
 
-        // SURFACE-C-001 §2a: when the failing tool is a command-lifecycle
-        // tool, attach `next_valid_actions` so AI consumers don't have to
-        // reverse-engineer the lifecycle by trial and error.
-        //
-        // Wave C1-Amend fix-up (V1-C1-002): pass the envelope's context
-        // through so COMMAND_ALREADY_TERMINAL + INVALID_STATE_TRANSITION
-        // can branch on terminalStatus + from-status.
         let nextValidActions: string[] | undefined;
         if (COMMAND_LIFECYCLE_TOOLS.has(name)) {
-            nextValidActions = lifecycleNextValidActions(sanitized.code, sanitized.context);
+            nextValidActions = lifecycleNextValidActions(sanitized.code, sanitized.context, aiFacingGate);
         }
 
         const body: Record<string, unknown> = {

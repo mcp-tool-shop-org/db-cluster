@@ -47,3 +47,11 @@ site/node_modules/
 
 # Coverage output (vitest, and child-process V8 coverage merged by scripts/merge-child-coverage.mjs)
 coverage/
+
+# Swarm / verifier / feature-pass scratch artifacts — never committed
+swarm-stage-*
+db-cluster-feature-pass-*
+.stage-b-audit/
+.stage-b-amend/
+.verifier-outputs/
+.verifier-outputs-b1/

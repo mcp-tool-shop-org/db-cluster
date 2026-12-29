@@ -25,26 +25,26 @@ This page is the canonical reference. Other docs (CLI, SDK, MCP) link here rathe
 interface Principal {
     id: string;                 // stable identifier
     name: string;               // human-readable
-    roles: string[];            // e.g. ['operator', 'reviewer']
-    trustZone: string;          // bound zone name
+    roles: string[];            // e.g. ['observer', 'proposer', 'cluster-admin']
+    trustZone: string;          // bound zone id (e.g. 'internal', 'ai-facing', 'external')
     metadata?: Record<string, unknown>;
 }
 ```
 
-Configured via `DB_CLUSTER_PRINCIPAL` env (JSON, schema-validated, fail-closed on malformed input).
+On the MCP server, principals are configured via `DB_CLUSTER_PRINCIPAL` (JSON, schema-validated, fail-closed on malformed input). On the CLI, configure `principal` inside `<CLUSTER_DIR>/policies.json`.
 
 ### Capability
 
-One of 13 verbs:
+One of 13 atomic capabilities (from `src/types/policy.ts`):
 
 ```
-find_sources · retrieve_bundle · explain_retrieval · resolve · trace · why
-inspect_command · list_receipts
-propose_mutation · validate_mutation · approve_mutation · reject_mutation
-commit_mutation · compensate_mutation
+discover_existence · read_owner_truth · read_derivative · trace_provenance
+read_receipts · read_command · explain_retrieval
+propose_mutation · validate_command · approve_command · reject_command
+commit_command · compensate_command
 ```
 
-Each maps to an SDK / MCP / CLI operation. The policy engine checks the capability before the operation runs.
+Each maps to an SDK / MCP / CLI operation. The policy engine evaluates the required capability before the operation runs.
 
 ### Policy
 
@@ -52,41 +52,54 @@ Each maps to an SDK / MCP / CLI operation. The policy engine checks the capabili
 interface Policy {
     id: string;
     name: string;
-    verb: Capability | '*';
-    resource: string | '*';     // URI pattern or wildcard
-    effect: 'allow' | 'deny';
-    principal?: { roles?: string[]; trustZones?: string[] };
-    conditions?: PolicyCondition[];
-    redactionRules?: RedactionRule[];
+    priority: number;           // lower number evaluated first; ties broken by id
+    match: PolicyMatch;
+    decision: 'allow' | 'deny';
+    reason: string;
+    redaction?: RedactionRule;
+}
+
+interface PolicyMatch {
+    principals?: string[];      // principal IDs or role names
+    trustZones?: string[];
+    capabilities?: Capability[];
+    stores?: ('canonical' | 'artifact' | 'index' | 'ledger' | '*')[];
+    kinds?: string[];
+    uriPatterns?: string[];
+    commandVerbs?: string[];
 }
 ```
 
-Evaluation is **first-match deny-wins** — the engine walks policies in order; the first deny match short-circuits with an `AccessDenied` decision. Allows accumulate.
+Evaluation is **priority-ordered first-match** (lower `priority` first, ties broken by `id`). If no explicit policy matches, the principal's `TrustZone.defaultCapabilities` are checked before falling back to default-deny.
 
 ### TrustZone
 
 ```ts
 interface TrustZone {
+    id: string;
     name: string;
-    description?: string;
-    defaultPolicies?: Policy[];   // applied before user policies
-    redactionRules?: RedactionRule[];
+    defaultCapabilities: Capability[];
+    defaultScope: Scope;
+    approvalMode: 'auto' | 'require_approval' | 'require_approval_for_writes';
+    redactionRules: RedactionRule[];
+    visibilityRules: VisibilityRule[];
 }
 ```
 
-Default zones: `internal-trusted`, `external-readonly`, `audit-only`, `compliance-restricted`. Custom zones can be added via `DB_CLUSTER_POLICIES_FILE`.
+Default zones: `internal`, `ai-facing`, `external` (defined in `DEFAULT_TRUST_ZONES`). Custom zones can be configured in `<CLUSTER_DIR>/policies.json` (CLI) or via `DB_CLUSTER_POLICIES_FILE` (MCP).
 
 ### VisibilityRule
 
 ```ts
 interface VisibilityRule {
-    resource: string;             // URI pattern
-    existenceVisibility: 'visible' | 'hidden';
-    metadataVisibility: 'visible' | 'hidden' | 'redacted';
+    id: string;
+    scope: Scope;
+    existenceVisible: boolean;
+    emitPlaceholder: boolean;
 }
 ```
 
-If `existenceVisibility` is `'hidden'`, the resource is silently excluded from list responses (the requester cannot tell it exists). If `'visible'`, attempts to read it return `AccessDenied` with the URI surfaced.
+When `existenceVisible` is `false`, matching objects are excluded from read and search results so the requester cannot enumerate restricted records. When `emitPlaceholder` is `true`, provenance/summary views can emit a non-identifying placeholder.
 
 ## Redaction
 
@@ -108,45 +121,57 @@ Markers are explicit `RedactionMarker` instances, not byte-level regex mangling 
 
 ## Configuring policy
 
+- **CLI:** place a validated policy configuration at `<CLUSTER_DIR>/policies.json` (default `.db-cluster/policies.json`). The CLI does **not** read `DB_CLUSTER_PRINCIPAL` or `DB_CLUSTER_POLICIES_FILE`.
+- **MCP server (`db-cluster-mcp`):** pass `DB_CLUSTER_PRINCIPAL` (JSON `Principal`) and/or `DB_CLUSTER_POLICIES_FILE` (path-sandboxed against cwd):
+
 ```bash
-DB_CLUSTER_PRINCIPAL='{"id":"u-1","name":"Alice","roles":["operator"],"trustZone":"internal-trusted"}' \
+DB_CLUSTER_PRINCIPAL='{"id":"agent-1","name":"Agent","roles":["observer"],"trustZone":"ai-facing"}' \
 DB_CLUSTER_POLICIES_FILE=./policies.json \
-npx db-cluster retrieve "..."
+npx db-cluster-mcp
 ```
 
-The `policies.json` file is structurally validated (`validatePolicyConfig`) on load — fail-closed on malformed input. The file path is sandboxed against cwd.
+Both surfaces structurally validate the policies JSON via `validatePolicyConfig` and fail closed on malformed input.
 
 ## Inspecting policy
 
 ```bash
-npx db-cluster policy explain --principal '{...}'
-npx db-cluster policy test --principal '{...}' --verb retrieve_bundle --resource 'cluster://canonical/...'
+npx db-cluster policy explain \
+  --principal agent-1 \
+  --capability read_owner_truth \
+  --roles observer \
+  --trust-zone ai-facing \
+  --uri 'cluster://canonical/...'
+
+npx db-cluster policy test \
+  --principal agent-1 \
+  --capabilities read_owner_truth,commit_command \
+  --roles proposer \
+  --trust-zone ai-facing \
+  --store canonical
 ```
 
-Both surface the effective policy decision: matched policy ID + name, allow / deny, the rule that determined the outcome. Useful for "why is this denied?" debugging.
+Both surface the effective policy decision: matched policy ID + name, allow / deny, and the rule that determined the outcome. Useful for "why is this denied?" debugging.
 
 ## Default safety
 
 The default posture depends on the **surface**:
 
-**In-process SDK / `createSafeCluster` (trusted callers).** Out of the box, with
-no policies file:
+**In-process SDK / `createSafeCluster` (trusted callers).** Out of the box:
 
-- Default principal: `INTERNAL_TRUSTED_PRINCIPAL` (zone: `internal-trusted`).
-- Default policies: full allow within the internal-trusted zone.
-- Default redaction: empty.
+- `createSafeCluster` defaults to `DEFAULT_POLICIES`, `DEFAULT_TRUST_ZONES`, `DEFAULT_VISIBILITY_RULES`, and `INTERNAL_TRUSTED_PRINCIPAL` (`roles: ['cluster-admin']`, `trustZone: 'internal'`).
+- `new ClusterSDK({ clusterDir })` with no `policies` / `trustZones` / `visibilityRules` runs against an unpoliced kernel (pass `policies` + explicit `principal` to enforce policy).
 
-This is appropriate because constructing the SDK or calling `createSafeCluster`
-in-process is itself a trusted act. Production deployments **should** still
-override the principal + add a policies file.
+Production deployments **should** override the principal and supply an explicit policy set.
 
 **MCP server (`db-cluster-mcp`).** The MCP surface does **not** fall back to the
 trusted in-process default. It defaults to the **`ai-facing` trust zone with
 redaction ON** — artifact content and sensitive attributes are stripped at the
-boundary, and write tools refuse to commit until a command is `approved`. The
-privileged (`internal` / `cluster-admin`) posture is reachable only when an
-operator explicitly opts in via an environment flag (provisionally
-`DB_CLUSTER_MCP_ALLOW_PRIVILEGED`). See [MCP Integration](../mcp/).
+boundary, `cluster_approve_mutation` and `cluster_compensate_mutation` are
+refused on the AI-facing surface, and `cluster_commit_mutation` refuses to
+commit until an independent operator has moved the command to `approved` status
+(via the CLI or a privileged session). The privileged (`internal` /
+`cluster-admin`) posture is reachable only when an operator explicitly opts in
+via `DB_CLUSTER_MCP_ALLOW_PRIVILEGED=1`. See [MCP Integration](../mcp/).
 
 ## See also
 

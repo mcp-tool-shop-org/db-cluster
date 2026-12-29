@@ -178,7 +178,7 @@ db-cluster entity create --kind fact --name "LLMs need structured mutation bound
 ### 4.5 Link evidence
 
 ```bash
-db-cluster link --entity-id <entity-id> --artifact-id <artifact-id>
+db-cluster link --entity <entity-id> --artifact <artifact-id>
 ```
 
 Creates a provenance event linking the artifact as supporting evidence for the entity.
@@ -466,10 +466,20 @@ Denying access is not enough. The system must also control whether an object's *
 
 ```bash
 # Explain effective policy for a principal + resource
-db-cluster policy explain --principal '{"id":"agent","name":"Agent","roles":["reader","proposer"],"trustZone":"agent"}' --resource 'cluster://canonical/entity-id'
+db-cluster policy explain \
+  --principal agent \
+  --capability read_owner_truth \
+  --roles observer \
+  --trust-zone ai-facing \
+  --uri 'cluster://canonical/entity-id'
 
 # Test multiple policy actions without executing
-db-cluster policy test --principal '{"id":"external","name":"External","roles":["reader"],"trustZone":"external"}' --capability read_owner_truth --store canonical
+db-cluster policy test \
+  --principal external \
+  --capabilities read_owner_truth,commit_command \
+  --roles observer \
+  --trust-zone external \
+  --store canonical
 ```
 
 ---
@@ -609,7 +619,6 @@ A vector/embedding backend for the index store is intentionally absent from this
 | `init` | Initialize cluster in current directory |
 | `ingest <file>` | Store artifact + index |
 | `entity create` | Create canonical entity |
-| `entity list` | List entities |
 | `link` | Link artifact as evidence |
 | `find <query>` | Search index |
 | `inspect <id>` | Inspect entity (owner truth) |
@@ -794,14 +803,16 @@ await target.restore(snapshot);
 MCP lets AI systems use `db-cluster` without bypassing cluster law. The MCP server enforces the same rules as CLI and SDK — no shortcuts, no direct writes.
 
 **The MCP server defaults to the `ai-facing` trust zone with redaction ON.**
-Started with no policy env vars, it applies the default ai-facing policies +
+Started with no policy env vars, it applies the default `ai-facing` policies +
 redaction rather than running as a fully-trusted in-process kernel: artifact
-content and sensitive attributes are stripped at the boundary by default, and
-write tools refuse to commit until a command is `approved`. To run with the
-privileged (`internal` / `cluster-admin`) posture, an operator must explicitly
-opt in via an environment flag (provisionally `DB_CLUSTER_MCP_ALLOW_PRIVILEGED`;
-see [`docs/mcp.md`](mcp.md)). This default is MCP-surface only — the in-process
-SDK and the `@mcptoolshop/db-cluster/unsafe` paths are unchanged.
+content and sensitive attributes are stripped at the boundary by default,
+`cluster_approve_mutation` and `cluster_compensate_mutation` are refused on the
+AI-facing surface, and `cluster_commit_mutation` refuses to commit until an
+independent operator has approved the command via the CLI or a privileged
+session. To run with the privileged (`internal` / `cluster-admin`) posture, an
+operator must explicitly opt in via `DB_CLUSTER_MCP_ALLOW_PRIVILEGED=1` (see
+[`docs/mcp.md`](mcp.md)). This default is MCP-surface only — the in-process SDK
+and the `@mcptoolshop/db-cluster/unsafe` paths are unchanged.
 
 ### 13.2 Startup
 

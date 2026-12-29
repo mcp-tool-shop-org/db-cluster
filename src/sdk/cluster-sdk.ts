@@ -6,7 +6,7 @@ import type { ClusterConfig } from '../adapters/factory.js';
 import type { SqliteDb } from '../adapters/sqlite/sqlite-db.js';
 import { evaluatePolicy, explainPolicyDecision, checkVisibility } from '../policy/policy-engine.js';
 import type { PolicyEngineOptions } from '../policy/policy-engine.js';
-import type { Policy, Principal, Capability, TrustZone, VisibilityRule, PolicyDecision } from '../types/policy.js';
+import type { Policy, Principal, Capability, TrustZone, VisibilityRule } from '../types/policy.js';
 import type { EvidenceBundle } from '../types/evidence-bundle.js';
 import type { ProvenanceGraph, TraceOptions } from '../types/provenance-graph.js';
 import type { Command } from '../types/command.js';
@@ -22,11 +22,10 @@ import { type Page, encodeCursor, decodeCursor } from '../types/page.js';
 import {
     sanitizeArtifactForOutput,
     sanitizeEntityForOutput,
-    sanitizeReceiptForOutput,
-} from '../mcp/sanitize.js';
-import {
     sanitizeIndexRecordForOutput,
     sanitizeProvenanceEventForOutput,
+    sanitizeResolvedObject,
+    type SanitizedResolvedObject,
 } from '../policy/store-output-sanitizers.js';
 
 export interface SDKOptions {
@@ -352,6 +351,9 @@ export class ClusterSDK {
         // discipline `retrieveBundle()` uses for its sanitized fields.
         return {
             ...result,
+            indexRecords: result.indexRecords.map(
+                (r) => sanitizeIndexRecordForOutput(r) ?? r,
+            ) as unknown as FindSourcesResult['indexRecords'],
             resolvedArtifacts: result.resolvedArtifacts.map(
                 (a) => sanitizeArtifactForOutput(a) ?? a,
             ) as unknown as FindSourcesResult['resolvedArtifacts'],
@@ -474,28 +476,9 @@ export class ClusterSDK {
      * @throws ResolveError (`RESOLVE_NOT_FOUND`) when the owner store holds
      *         no object with that id.
      */
-    async resolve(uri: string): Promise<{ store: string; object: unknown }> {
+    async resolve(uri: string): Promise<SanitizedResolvedObject> {
         const resolved = await this.resolver.resolve(uri);
-        switch (resolved.store) {
-            case 'artifact':
-                return { store: resolved.store, object: sanitizeArtifactForOutput(resolved.object as Artifact) };
-            case 'canonical':
-                return { store: resolved.store, object: sanitizeEntityForOutput(resolved.object as Entity) };
-            case 'receipt':
-                return { store: resolved.store, object: sanitizeReceiptForOutput(resolved.object) };
-            case 'ledger':
-                return { store: resolved.store, object: sanitizeProvenanceEventForOutput(resolved.object) };
-            case 'index':
-                return { store: resolved.store, object: sanitizeIndexRecordForOutput(resolved.object) };
-            default: {
-                // Exhaustiveness guard — adding a new ResolvedObject store
-                // type to the union must surface as a TS compile error here.
-                // Falls back to raw object only at runtime as a last resort.
-                const _exhaustive: never = resolved;
-                void _exhaustive;
-                return { store: (resolved as { store: string }).store, object: (resolved as { object: unknown }).object };
-            }
-        }
+        return sanitizeResolvedObject(resolved);
     }
 
     // ─── Provenance ────────────────────────────────────────────────

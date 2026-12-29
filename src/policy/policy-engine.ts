@@ -4,7 +4,6 @@ import type {
     PolicyEvaluationRequest,
     PolicyMatch,
     Capability,
-    RedactionRule,
     TrustZone,
     VisibilityRule,
     Scope,
@@ -269,7 +268,8 @@ export function checkVisibility(
 function scopeMatchesResource(scope: Scope, resourceUri: string | undefined, ownerStore: string | undefined): boolean {
     // Check store match
     if (ownerStore) {
-        if (!scope.stores.includes('*') && !scope.stores.includes(ownerStore as any)) {
+        const stores: readonly string[] = scope.stores;
+        if (!stores.includes('*') && !stores.includes(ownerStore)) {
             return false;
         }
     }

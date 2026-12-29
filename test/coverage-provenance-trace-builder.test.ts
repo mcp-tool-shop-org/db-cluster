@@ -89,6 +89,24 @@ describe('renderProvenanceLabel', () => {
         const bogus = { kind: 'from-the-future', secret: 'hunter2' } as unknown as LabelData;
         expect(renderProvenanceLabel(bogus, [])).toBe('[REDACTED]');
     });
+
+    it('index_record redacts text when entity_name, entity_attributes, artifact_filename, or index_source_uri applies', () => {
+        const idx: LabelData = { kind: 'index_record', text: 'document: Secret Project' };
+        expect(renderProvenanceLabel(idx, [rule('entity_name')])).toBe('[index] [REDACTED]');
+        expect(renderProvenanceLabel(idx, [rule('entity_attributes')])).toBe('[index] [REDACTED]');
+        expect(renderProvenanceLabel(idx, [rule('artifact_filename')])).toBe('[index] [REDACTED]');
+        expect(renderProvenanceLabel(idx, [rule('index_source_uri')])).toBe('[index] [REDACTED]');
+        expect(renderProvenanceLabel(idx, [rule('provenance_actors')])).toBe('[index] document: Secret Project');
+    });
+
+    it('receipt redacts resultSummary when receipt_details, entity_name, entity_attributes, or artifact_filename applies', () => {
+        const rcpt: LabelData = { kind: 'receipt', resultSummary: 'Updated Secret Project' };
+        expect(renderProvenanceLabel(rcpt, [rule('receipt_details')])).toBe('Receipt: [REDACTED]');
+        expect(renderProvenanceLabel(rcpt, [rule('entity_name')])).toBe('Receipt: [REDACTED]');
+        expect(renderProvenanceLabel(rcpt, [rule('entity_attributes')])).toBe('Receipt: [REDACTED]');
+        expect(renderProvenanceLabel(rcpt, [rule('artifact_filename')])).toBe('Receipt: [REDACTED]');
+        expect(renderProvenanceLabel(rcpt, [rule('provenance_actors')])).toBe('Receipt: Updated Secret Project');
+    });
 });
 
 // ─── Entity traces ─────────────────────────────────────────────────────────
@@ -603,5 +621,59 @@ describe('TraceBuilder — graph summary', () => {
         const e = await makeEntity();
         const g = await trace(`cluster://canonical/${e.id}`);
         expect(g.direction).toBe('backward');
+    });
+
+    it('caches receipts and index records once per trace and discovers index records beyond 100 entries', async () => {
+        const e = await makeEntity('Focal Entity');
+        const a = await makeArtifact('linked.md', 'linked body');
+        await stores.ledger.append({
+            action: 'evidence_linked',
+            actorId: 'actor',
+            subjectId: e.id,
+            subjectStore: 'canonical',
+            detail: { artifactId: a.id },
+        });
+        await stores.ledger.appendReceipt({
+            commandId: 'cmd-1',
+            resultSummary: 'linked',
+            affectedIds: [e.id, a.id],
+            provenanceEventId: 'evt-1',
+        });
+        // Seed 110 unrelated index records before indexing the focal entity so
+        // a 100-record cap would have missed it.
+        for (let i = 0; i < 110; i++) {
+            await stores.index.index({
+                sourceId: `filler-${i}`,
+                sourceStore: 'canonical',
+                text: `filler ${i}`,
+                metadata: {},
+            });
+        }
+        const focalIdx = await stores.index.index({
+            sourceId: e.id,
+            sourceStore: 'canonical',
+            text: 'document: Focal Entity',
+            metadata: {},
+        });
+        await stores.index.index({
+            sourceId: a.id,
+            sourceStore: 'artifact',
+            text: 'linked.md linked body',
+            metadata: {},
+        });
+
+        const receiptSpy = vi.spyOn(stores.ledger, 'listReceipts');
+        const searchSpy = vi.spyOn(stores.index, 'search');
+
+        const g = await trace(`cluster://canonical/${e.id}`, {
+            direction: 'bidirectional',
+            includeIndex: true,
+            includeReceipts: true,
+        });
+
+        expect(nodeFor(g, `cluster://index/${focalIdx.id}`)).toBeDefined();
+        expect(receiptSpy).toHaveBeenCalledTimes(1);
+        // Paginated index load takes <= 2 pages (112 records at page size 500 = 1 call)
+        expect(searchSpy.mock.calls.length).toBeLessThanOrEqual(2);
     });
 });

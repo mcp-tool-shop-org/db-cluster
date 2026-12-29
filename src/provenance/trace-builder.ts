@@ -122,10 +122,28 @@ export function renderProvenanceLabel(
             const actor = has('provenance_actors') ? REDACT : labelData.actorId;
             return `${labelData.action} by ${actor}`;
         }
-        case 'index_record':
+        case 'index_record': {
+            if (
+                has('entity_name') ||
+                has('entity_attributes') ||
+                has('artifact_filename') ||
+                has('index_source_uri')
+            ) {
+                return `[index] ${REDACT}`;
+            }
             return `[index] ${labelData.text}`;
-        case 'receipt':
+        }
+        case 'receipt': {
+            if (
+                has('receipt_details') ||
+                has('entity_name') ||
+                has('entity_attributes') ||
+                has('artifact_filename')
+            ) {
+                return `Receipt: ${REDACT}`;
+            }
             return `Receipt: ${labelData.resultSummary}`;
+        }
         case 'gap':
             return `[MISSING] ${labelData.description}`;
         default: {
@@ -157,6 +175,8 @@ export function renderProvenanceLabel(
 export class TraceBuilder {
     private readonly edgeKeys = new Set<string>();
     private linksByArtifact?: Map<string, { subjectId: string; id: string; timestamp: string }[]>;
+    private indexRecordsBySourceId?: Map<string, import('../types/index-record.js').IndexRecord[]>;
+    private receiptsByAffectedId?: Map<string, import('../types/receipt.js').Receipt[]>;
     private nodes = new Map<string, ProvenanceNode>();
     private edges: ProvenanceEdge[] = [];
     private gaps: TraceGap[] = [];
@@ -528,9 +548,25 @@ export class TraceBuilder {
         }
     }
 
-    private async traceForwardIndex(sourceId: string, sourceUri: string, depth: number): Promise<void> {
-        const records = await this.stores.index.search({ limit: 100 });
-        const matching = records.filter((r) => r.sourceId === sourceId);
+    private async traceForwardIndex(sourceId: string, sourceUri: string, _depth: number): Promise<void> {
+        if (!this.indexRecordsBySourceId) {
+            this.indexRecordsBySourceId = new Map();
+            const PAGE_SIZE = 100_000;
+            let offset = 0;
+            while (true) {
+                const page = await this.stores.index.search(
+                    offset === 0 ? { limit: PAGE_SIZE } : { limit: PAGE_SIZE, offset },
+                );
+                for (const record of page) {
+                    const group = this.indexRecordsBySourceId.get(record.sourceId) ?? [];
+                    group.push(record);
+                    this.indexRecordsBySourceId.set(record.sourceId, group);
+                }
+                if (page.length < PAGE_SIZE) break;
+                offset += page.length;
+            }
+        }
+        const matching = this.indexRecordsBySourceId.get(sourceId) ?? [];
         for (const record of matching) {
             const indexUri = formatClusterUri('index', record.id);
             this.addStructuredNode(indexUri, 'index_record', 'index', false,
@@ -544,9 +580,19 @@ export class TraceBuilder {
         }
     }
 
-    private async traceRelatedReceipts(subjectId: string, subjectUri: string, depth: number): Promise<void> {
-        const receipts = await this.stores.ledger.listReceipts();
-        const related = receipts.filter((r) => r.affectedIds.includes(subjectId));
+    private async traceRelatedReceipts(subjectId: string, subjectUri: string, _depth: number): Promise<void> {
+        if (!this.receiptsByAffectedId) {
+            this.receiptsByAffectedId = new Map();
+            const receipts = await this.stores.ledger.listReceipts();
+            for (const receipt of receipts) {
+                for (const affectedId of receipt.affectedIds) {
+                    const group = this.receiptsByAffectedId.get(affectedId) ?? [];
+                    group.push(receipt);
+                    this.receiptsByAffectedId.set(affectedId, group);
+                }
+            }
+        }
+        const related = this.receiptsByAffectedId.get(subjectId) ?? [];
         for (const receipt of related) {
             const receiptUri = formatClusterUri('receipt', receipt.id);
             this.addStructuredNode(receiptUri, 'receipt', 'ledger', true,

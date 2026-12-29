@@ -17,7 +17,6 @@ name: CI
 on:
   push:
     paths-ignore:
-      - '**/*.md'
       - 'LICENSE'
   pull_request:
   workflow_dispatch:
@@ -82,6 +81,10 @@ jobs:
       # TS2307 across every example file. Run order: build → lint → test.
       - run: npm run build
       - run: npm run lint
+      - run: npm run check:manifest
+      - name: Doc-drift check
+        if: matrix.node == 22 && matrix.os == 'ubuntu-latest'
+        run: node scripts/doc-drift.mjs
       # On the coverage leg, NODE_V8_COVERAGE makes every node process the
       # tests start write V8 coverage, including the dist/cli.js the CLI tests
       # spawn, which vitest's own coverage cannot see.

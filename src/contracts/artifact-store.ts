@@ -62,6 +62,11 @@ export interface ArtifactStore {
     exists(id: string): Promise<boolean>;
 
     /**
+     * Optional fast count of artifacts without loading metadata arrays.
+     */
+    count?(): Promise<number>;
+
+    /**
      * Ingest a new artifact, stamping `id`, `version`, `contentHash`,
      * `sizeBytes`, `ingestedAt`, and `owner='artifact'` at the adapter
      * boundary. Caller-supplied values for those fields are IGNORED.

@@ -40,6 +40,14 @@ import { CommandQueue } from './command-queue.js';
 import { RetrievalPlanner } from '../retrieval/retrieval-planner.js';
 import { TraceBuilder } from '../provenance/trace-builder.js';
 import type { ClusterKernelInterface } from './cluster-kernel-interface.js';
+import { mapConcurrent } from '../util/concurrency.js';
+
+export interface ListStaleRecordsOptions {
+    limit?: number;
+    offset?: number;
+    sourceStore?: IndexRecord['sourceStore'];
+    sourceId?: string;
+}
 
 export interface KernelOptions {
     /**
@@ -236,6 +244,7 @@ export interface CommandLifecycleEnvelope {
 export class ClusterKernel implements ClusterKernelInterface {
     private commandQueue: CommandQueue | null;
     private memoryCommands = new Map<string, Command>();
+    private readonly commandLocks = new Map<string, Promise<void>>();
     /**
      * Kernel-local working directory. When `dataDir` is provided to the
      * constructor we use it as the root for both the {@link CommandQueue}
@@ -333,15 +342,48 @@ export class ClusterKernel implements ClusterKernelInterface {
         }
     }
 
+    async #withCommandLock<T>(commandId: string, fn: () => Promise<T>): Promise<T> {
+        const prev = this.commandLocks.get(commandId) ?? Promise.resolve();
+        let release!: () => void;
+        const next = new Promise<void>((r) => {
+            release = r;
+        });
+        const tail = prev.then(() => next);
+        this.commandLocks.set(commandId, tail);
+        await prev;
+        try {
+            return await fn();
+        } finally {
+            release();
+            if (this.commandLocks.get(commandId) === tail) {
+                this.commandLocks.delete(commandId);
+            }
+        }
+    }
+
+    #hasOtherPendingStagingRef(contentHash: string, excludeCommandId?: string): boolean {
+        const commands = this.commandQueue
+            ? this.commandQueue.list()
+            : Array.from(this.memoryCommands.values());
+        return commands.some(
+            (c) =>
+                c.id !== excludeCommandId &&
+                c.verb === 'ingest_artifact' &&
+                (c.status === 'proposed' || c.status === 'validated' || c.status === 'approved') &&
+                (c.payload as { contentHash?: unknown }).contentHash === contentHash,
+        );
+    }
+
     /**
-     * Best-effort cleanup of a staging file for a rejected / compensated
-     * ingest_artifact command. Silent on file-not-present. Errors swallowed
-     * because rejection/compensation paths cannot fail on lateral cleanup —
-     * the worst case is a stale staging file that the next sweep can clear.
+     * Best-effort cleanup of a staging file for a committed / rejected /
+     * compensated ingest_artifact command. Preserves the shared content-
+     * addressed file whenever another non-terminal ingest_artifact command
+     * still references the same contentHash.
      */
-    private deleteStagingFile(contentHash: unknown): void {
+    private deleteStagingFile(contentHash: unknown, excludeCommandId?: string): void {
         const stagingDir = this.getStagingDir();
         if (!stagingDir || typeof contentHash !== 'string' || !/^[a-f0-9]{64}$/.test(contentHash)) return;
+        if (this.#hasOtherPendingStagingRef(contentHash, excludeCommandId)) return;
         if (lstatSync(stagingDir).isSymbolicLink()) return;
         const stagingPath = join(stagingDir, contentHash);
         try {
@@ -427,7 +469,6 @@ export class ClusterKernel implements ClusterKernelInterface {
             const scrubbed = orphanErr instanceof Error
                 ? redactErrorMessage(orphanErr)
                 : redactErrorMessage(new Error(String(orphanErr)));
-            // eslint-disable-next-line no-console
             console.error(
                 `[db-cluster] Failed to record orphan mutation for ` +
                     `${subjectStore}/${subjectId}` +
@@ -765,17 +806,24 @@ export class ClusterKernel implements ClusterKernelInterface {
             offset: input.offset,
         });
 
-        const resolvedEntities: Entity[] = [];
-        const resolvedArtifacts: Artifact[] = [];
-
-        for (const record of indexRecords) {
+        const resolvedItems = await mapConcurrent(indexRecords, 8, async (record) => {
             if (record.sourceStore === 'canonical') {
                 const entity = await this.stores.canonical.get(record.sourceId);
-                if (entity) resolvedEntities.push(entity);
-            } else if (record.sourceStore === 'artifact') {
-                const artifact = await this.stores.artifact.get(record.sourceId);
-                if (artifact) resolvedArtifacts.push(artifact);
+                return entity ? ({ kind: 'entity' as const, entity }) : null;
             }
+            if (record.sourceStore === 'artifact') {
+                const artifact = await this.stores.artifact.get(record.sourceId);
+                return artifact ? ({ kind: 'artifact' as const, artifact }) : null;
+            }
+            return null;
+        });
+
+        const resolvedEntities: Entity[] = [];
+        const resolvedArtifacts: Artifact[] = [];
+        for (const item of resolvedItems) {
+            if (!item) continue;
+            if (item.kind === 'entity') resolvedEntities.push(item.entity);
+            else resolvedArtifacts.push(item.artifact);
         }
 
         // KERNEL-C-003: populate _meta only when the result is empty.
@@ -1044,6 +1092,10 @@ export class ClusterKernel implements ClusterKernelInterface {
      */
     async commitMutation(commandId: string, actorId: string): Promise<CommitMutationResult> {
         assertActor('actorId', actorId);
+        return this.#withCommandLock(commandId, () => this.#commitMutationLocked(commandId, actorId));
+    }
+
+    async #commitMutationLocked(commandId: string, actorId: string): Promise<CommitMutationResult> {
         const command = this.getCommand(commandId);
         if (!command) {
             // KERNEL-C-005: distinct from "not validated" — the id doesn't
@@ -1099,6 +1151,7 @@ export class ClusterKernel implements ClusterKernelInterface {
         // canonical version.
         let mutationPrevious: Record<string, unknown> | undefined;
         let mutationParentEventId: string | undefined;
+        let committedStagingHash: string | undefined;
 
         switch (readyCommand.verb) {
             case 'update_entity': {
@@ -1253,16 +1306,11 @@ export class ClusterKernel implements ClusterKernelInterface {
                     },
                 });
 
-                // Clean up the staging file ONLY on successful artifact ingest.
-                // If we reach here the artifact store has the bytes and the
-                // index entry exists; the staging file has served its purpose.
-                if (stagingPathForCleanup) {
-                    try {
-                        unlinkSync(stagingPathForCleanup);
-                    } catch {
-                        // Best-effort: a leftover staging file is recoverable
-                        // out-of-band; don't fail commit on cleanup.
-                    }
+                // Defer staging cleanup until after the command is persisted as
+                // 'committed', and only unlink if no other pending command
+                // references the same contentHash.
+                if (stagingPathForCleanup && contentHash) {
+                    committedStagingHash = contentHash;
                 }
                 break;
             }
@@ -1352,6 +1400,10 @@ export class ClusterKernel implements ClusterKernelInterface {
             // Persist the committed-state command AFTER provenance so we never
             // have a 'committed' record without an associated provenance event.
             this.saveCommand(committed);
+
+            if (committedStagingHash) {
+                this.deleteStagingFile(committedStagingHash, commandId);
+            }
 
             // PROV-005: command↔receipt bijection guard. A receipt is proof a
             // committed command executed — mint it ONLY for a command whose
@@ -1518,28 +1570,31 @@ export class ClusterKernel implements ClusterKernelInterface {
      */
     async rejectMutation(commandId: string, rejectedBy: string, reason: string): Promise<Command> {
         assertActor('rejectedBy', rejectedBy);
-        const command = this.getCommand(commandId);
-        if (!command) throw new NotFoundError('command', commandId);
+        return this.#withCommandLock(commandId, async () => {
+            const command = this.getCommand(commandId);
+            if (!command) throw new NotFoundError('command', commandId);
 
-        const rejected = rejectCommand(command, rejectedBy, reason);
-        this.saveCommand(rejected);
+            const rejected = rejectCommand(command, rejectedBy, reason);
+            this.saveCommand(rejected);
 
-        // Cleanup any staged Buffer payload for ingest_artifact rejections.
-        if (command.verb === 'ingest_artifact') {
-            this.deleteStagingFile((command.payload as { contentHash?: unknown }).contentHash);
-        }
+            // Cleanup any staged Buffer payload for ingest_artifact rejections
+            // only if no other pending command references the same contentHash.
+            if (command.verb === 'ingest_artifact') {
+                this.deleteStagingFile((command.payload as { contentHash?: unknown }).contentHash, commandId);
+            }
 
-        // Record rejection provenance
-        await recordProvenance(
-            this.stores.ledger,
-            'command_rejected',
-            rejectedBy,
-            commandId,
-            'ledger',
-            { reason, commandVerb: command.verb },
-        );
+            // Record rejection provenance
+            await recordProvenance(
+                this.stores.ledger,
+                'command_rejected',
+                rejectedBy,
+                commandId,
+                'ledger',
+                { reason, commandVerb: command.verb },
+            );
 
-        return rejected;
+            return rejected;
+        });
     }
 
     /**
@@ -1580,6 +1635,17 @@ export class ClusterKernel implements ClusterKernelInterface {
         compensatingPayload?: Record<string, unknown>,
     ): Promise<{ compensatingCommand: Command; originalCommand: Command; receipt: Receipt }> {
         assertActor('compensatedBy', compensatedBy);
+        return this.#withCommandLock(originalCommandId, () =>
+            this.#compensateMutationLocked(originalCommandId, compensatedBy, reason, compensatingPayload),
+        );
+    }
+
+    async #compensateMutationLocked(
+        originalCommandId: string,
+        compensatedBy: string,
+        reason: string,
+        compensatingPayload?: Record<string, unknown>,
+    ): Promise<{ compensatingCommand: Command; originalCommand: Command; receipt: Receipt }> {
         const original = this.getCommand(originalCommandId);
         if (!original) throw new NotFoundError('command', originalCommandId);
         if (original.status !== 'committed') {
@@ -1610,7 +1676,7 @@ export class ClusterKernel implements ClusterKernelInterface {
         // commit. If something pathological left it behind and the command
         // is now being compensated, sweep it now.
         if (original.verb === 'ingest_artifact') {
-            this.deleteStagingFile((original.payload as { contentHash?: unknown }).contentHash);
+            this.deleteStagingFile((original.payload as { contentHash?: unknown }).contentHash, originalCommandId);
         }
 
         // Fast-track: commit the compensating command
@@ -1815,17 +1881,33 @@ export class ClusterKernel implements ClusterKernelInterface {
      *   if (status.possiblyStale) await kernel.rebuildIndex('ops:admin');
      */
     async indexStatus(): Promise<IndexStatusResult> {
-        const total = await this.stores.index.count();
-        const allRecords = await this.stores.index.search({ limit: 100000 });
+        const [total, canonicalIndexCount, artifactIndexCount, ledgerIndexCount, canonicalCount, artifactCount] =
+            await Promise.all([
+                this.stores.index.count(),
+                this.stores.index.count({ sourceStore: 'canonical' }),
+                this.stores.index.count({ sourceStore: 'artifact' }),
+                this.stores.index.count({ sourceStore: 'ledger' }),
+                typeof this.stores.canonical.count === 'function'
+                    ? this.stores.canonical.count()
+                    : this.stores.canonical.list().then((rows) => rows.length),
+                typeof this.stores.artifact.count === 'function'
+                    ? this.stores.artifact.count()
+                    : this.stores.artifact.list().then((rows) => rows.length),
+            ]);
 
         const byStore: Record<string, number> = {};
-        for (const rec of allRecords) {
-            byStore[rec.sourceStore] = (byStore[rec.sourceStore] ?? 0) + 1;
+        if (canonicalIndexCount + artifactIndexCount + ledgerIndexCount === total) {
+            if (canonicalIndexCount > 0) byStore.canonical = canonicalIndexCount;
+            if (artifactIndexCount > 0) byStore.artifact = artifactIndexCount;
+            if (ledgerIndexCount > 0) byStore.ledger = ledgerIndexCount;
+        } else {
+            // Fallback for custom mock IndexStore adapters whose count() ignores filter args
+            const allRecords = await this.stores.index.search({ limit: 100000 });
+            for (const rec of allRecords) {
+                byStore[rec.sourceStore] = (byStore[rec.sourceStore] ?? 0) + 1;
+            }
         }
 
-        // Count source truth objects
-        const canonicalCount = (await this.stores.canonical.list()).length;
-        const artifactCount = (await this.stores.artifact.list()).length;
         const expectedTotal = canonicalCount + artifactCount;
 
         return {
@@ -1926,11 +2008,22 @@ export class ClusterKernel implements ClusterKernelInterface {
      *   const stale = await kernel.listStaleRecords();
      *   if (stale.length) await kernel.rebuildIndex('ops:admin');
      */
-    async listStaleRecords(): Promise<StaleRecord[]> {
-        const allRecords = await this.stores.index.search({ limit: 100000 });
-        const stale: StaleRecord[] = [];
+    async listStaleRecords(options?: ListStaleRecordsOptions): Promise<StaleRecord[]> {
+        const allRecords = await this.stores.index.search({
+            sourceStore: options?.sourceStore,
+            sourceId: options?.sourceId,
+            limit: options?.limit ?? 100000,
+            offset: options?.offset,
+        });
+        const filteredRecords = options?.sourceId
+            ? allRecords.filter(
+                  (r) =>
+                      r.sourceId === options.sourceId &&
+                      (!options.sourceStore || r.sourceStore === options.sourceStore),
+              )
+            : allRecords;
 
-        for (const record of allRecords) {
+        const checked = await mapConcurrent(filteredRecords, 12, async (record): Promise<StaleRecord | null> => {
             let cause: string | undefined;
 
             switch (record.sourceStore) {
@@ -1962,17 +2055,16 @@ export class ClusterKernel implements ClusterKernelInterface {
                 }
             }
 
-            if (cause) {
-                stale.push({
-                    indexRecordId: record.id,
-                    sourceId: record.sourceId,
-                    sourceStore: record.sourceStore,
-                    cause,
-                });
-            }
-        }
+            if (!cause) return null;
+            return {
+                indexRecordId: record.id,
+                sourceId: record.sourceId,
+                sourceStore: record.sourceStore,
+                cause,
+            };
+        });
 
-        return stale;
+        return checked.filter((s): s is StaleRecord => s !== null);
     }
 
     /**

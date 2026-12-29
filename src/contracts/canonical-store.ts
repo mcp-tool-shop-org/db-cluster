@@ -44,6 +44,11 @@ export interface CanonicalStore {
     exists(id: string): Promise<boolean>;
 
     /**
+     * Optional fast count of distinct canonical entities without loading rows.
+     */
+    count?(): Promise<number>;
+
+    /**
      * Create a new entity, stamping `id`, `version`, `createdAt`, `updatedAt`,
      * and `owner='canonical'` at the adapter boundary. Caller-supplied values
      * for those fields are IGNORED (the adapter uses the post-spread stamp

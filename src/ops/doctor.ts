@@ -14,6 +14,7 @@ import {
     checkCommandReceiptBijection,
     checkProvenanceReferencesValid,
     checkReceiptsProvenanceValid,
+    createIntegrityCheckContext,
 } from './integrity-checks.js';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -149,13 +150,13 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
             message: 'Canonical store is reachable.',
             repairAvailable: false,
         });
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'canonical_reachable',
             store: 'canonical',
             status: 'unreachable',
             severity: 'error',
-            message: `Canonical store unreachable: ${err.message}`,
+            message: `Canonical store unreachable: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Verify DB_CLUSTER_CANONICAL_BACKEND and connection env vars (e.g. DB_CLUSTER_POSTGRES_URL).',
@@ -177,13 +178,13 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
             message: 'Artifact store is reachable.',
             repairAvailable: false,
         });
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'artifact_reachable',
             store: 'artifact',
             status: 'unreachable',
             severity: 'error',
-            message: `Artifact store unreachable: ${err.message}`,
+            message: `Artifact store unreachable: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the cluster data directory for read/write permissions.',
@@ -204,13 +205,13 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
             message: 'Index store is reachable.',
             repairAvailable: false,
         });
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'index_reachable',
             store: 'index',
             status: 'unreachable',
             severity: 'error',
-            message: `Index store unreachable: ${err.message}`,
+            message: `Index store unreachable: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: true,
             suggestedCommand: 'db-cluster rebuild index',
             nextSteps: [
@@ -232,13 +233,13 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
             message: 'Ledger store is reachable.',
             repairAvailable: false,
         });
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'ledger_reachable',
             store: 'ledger',
             status: 'unreachable',
             severity: 'error',
-            message: `Ledger store unreachable: ${err.message}`,
+            message: `Ledger store unreachable: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the ledger events.json file for corruption.',
@@ -352,7 +353,7 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
                     ],
                 });
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             checks.push({
                 name: 'postgres_migration',
                 store: 'migration',
@@ -388,13 +389,13 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
                 repairAvailable: false,
             });
         }
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'policy_defaults',
             store: 'policy',
             status: 'corrupt',
             severity: 'error',
-            message: `Failed to load policy defaults: ${err.message}`,
+            message: `Failed to load policy defaults: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect `.db-cluster/policies.json` for malformed JSON or invalid rule shape.',
@@ -470,13 +471,13 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
                 repairAvailable: false,
             });
         }
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'no_orphaned_mutations',
             store: 'ledger',
             status: 'unreachable',
             severity: 'error',
-            message: `Orphan check failed: ${err.message}`,
+            message: `Orphan check failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the ledger events.json file for corruption.',
@@ -593,13 +594,13 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
                 });
             }
         }
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'no_orphan_staging',
             store: 'cluster',
             status: 'unreachable',
             severity: 'error',
-            message: `Orphan-staging check failed: ${err.message}`,
+            message: `Orphan-staging check failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Verify the cluster data directory and pending-content/ subdirectory permissions.',
@@ -622,38 +623,20 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
     // keeps a large-cluster doctor run bounded — operators wanting an exhaustive
     // sweep run `db-cluster verify` with an explicit `--sample-limit`.
     const INTEGRITY_SAMPLE_LIMIT = 100;
+    const checkCtx = createIntegrityCheckContext();
 
-    // --- Cross-store ledger reference checks (doctor/verify divergence hardening) ---
-    // doctor() shared the integrity-hash checks with verify() (Defect 2) but NOT
-    // the two cross-store reference checks below — leaving a real gap. A
-    // SINGLE-STORE ledger head-truncation (e.g. the oldest events.json line
-    // deleted) does NOT trip `ledger_integrity_chain`: that check has a
-    // documented, accepted blind spot for head-truncation (the genesis-prevHash
-    // rule was relaxed so a legitimate `rotate()` does not false-positive — see
-    // checkIntegrityChain). And `command_receipt_bijection` passes on an
-    // events-only truncation (all receipts/commands survive). verify() still
-    // caught it via `receipts_provenance_valid` (a surviving receipt now dangles
-    // to the deleted event); doctor() ran neither cross-store check and so gave a
-    // clean bill on a truncated ledger. Running the SAME shared check bodies here
-    // closes the divergence. Bounded by the same implicit 100-record sample the
-    // other doctor multi-record checks use; operators wanting an exhaustive sweep
-    // run `db-cluster verify` with an explicit `--sample-limit`.
     tick('provenance_references_valid');
-    checks.push(await checkProvenanceReferencesValid(stores, INTEGRITY_SAMPLE_LIMIT));
+    checks.push(await checkProvenanceReferencesValid(stores, INTEGRITY_SAMPLE_LIMIT, checkCtx));
     tick('receipts_provenance_valid');
-    checks.push(await checkReceiptsProvenanceValid(stores, INTEGRITY_SAMPLE_LIMIT));
+    checks.push(await checkReceiptsProvenanceValid(stores, INTEGRITY_SAMPLE_LIMIT, checkCtx));
 
     tick('artifact_content_integrity');
     checks.push(await checkArtifactContentIntegrity(stores, INTEGRITY_SAMPLE_LIMIT));
     tick('ledger_integrity_chain');
-    checks.push(await checkLedgerIntegrityChain(stores));
-    // Bijection requires the committed-command set. The CLI doctor path wires a
-    // CommandQueue (cli.ts), so this check runs there; when no queue handle is
-    // supplied it is skipped ENTIRELY (no entry pushed) — matching verify()'s
-    // contract so a bare doctor(stores) call adds no false-alarm advisory.
+    checks.push(await checkLedgerIntegrityChain(stores, checkCtx));
     if (options?.commandQueue) {
         tick('command_receipt_bijection');
-        checks.push(await checkCommandReceiptBijection(stores, options.commandQueue));
+        checks.push(await checkCommandReceiptBijection(stores, options.commandQueue, checkCtx));
     }
 
     return buildClusterHealth(checks);

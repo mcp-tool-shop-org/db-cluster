@@ -221,6 +221,40 @@ describePostgres('PostgresCanonicalStore — contract parity', () => {
         ).rejects.toThrow('Entity not found');
     });
 
+    it('list({ nameContains }) filters only the latest version of renamed entities', async () => {
+        const entity = await store.create({ kind: 'doc', name: 'OldName', attributes: {} });
+        await store.update(entity.id, { name: 'NewName' });
+
+        expect(await store.list({ nameContains: 'OldName' })).toEqual([]);
+        const current = await store.list({ nameContains: 'NewName' });
+        expect(current).toHaveLength(1);
+        expect(current[0].version).toBe(2);
+    });
+
+    it('update throws Entity not found on a deleted entity instead of resurrecting version 1', async () => {
+        const entity = await store.create({ kind: 'doc', name: 'Temp', attributes: {} });
+        await pool.query('DELETE FROM canonical_entities WHERE id = $1', [entity.id]);
+        await expect(store.update(entity.id, { name: 'Ghost' })).rejects.toThrow('Entity not found');
+    });
+
+    it('concurrent update() calls reject collisions with 23505 or preserve both edits without silent overwrite', async () => {
+        const entity = await store.create({ kind: 'doc', name: 'Start', attributes: { a: 1 } });
+        const outcomes = await Promise.allSettled([
+            store.update(entity.id, { name: 'Renamed' }),
+            store.update(entity.id, { attributes: { b: 2 } }),
+        ]);
+        const fulfilled = outcomes.filter((o) => o.status === 'fulfilled');
+        const rejected = outcomes.filter((o): o is PromiseRejectedResult => o.status === 'rejected');
+        if (rejected.length > 0) {
+            expect((rejected[0].reason as { code?: string }).code).toBe('23505');
+            expect(fulfilled).toHaveLength(1);
+        } else {
+            const latest = await store.get(entity.id);
+            expect(latest?.name).toBe('Renamed');
+            expect(latest?.attributes).toEqual({ b: 2 });
+        }
+    });
+
     // --- Behavioral parity proofs ---
 
     it('entity shape matches Entity type exactly', async () => {

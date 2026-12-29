@@ -416,7 +416,7 @@ function ProvenanceTimeline({ focal, expanded, onToggle, receipts }) {
             </span>
             <div className="flex items-center gap-2 mb-0.5">
               <span className={`mono text-[10.5px] ${onFocal ? 'text-ledger' : 'text-ink-300'}`}>
-                <span className="opacity-60 mr-1">{ACTION_GLYPH[e.action] || '·'}</span>{e.action}
+                <span aria-hidden="true" className="opacity-60 mr-1">{ACTION_GLYPH[e.action] || '·'}</span>{e.action}
               </span>
               {isProposed && <Badge kind="warn">proposed</Badge>}
               {e.action === 'mutation_committed' && <Badge kind="ok">committed</Badge>}
@@ -470,7 +470,7 @@ function ExplainIndexPanel({ focal, onClose }) {
           <Badge kind="derivative">derivative</Badge>
           <Badge kind="rebuildable">rebuildable</Badge>
         </div>
-        <button onClick={onClose} className="mono text-[10.5px] text-ink-500 hover:text-ink-200">close ×</button>
+        <button onClick={onClose} className="mono text-[10.5px] text-ink-500 hover:text-ink-200">close <span aria-hidden="true">×</span></button>
       </div>
       {idx ? (
         <div className="p-4 grid grid-cols-2 gap-x-6 gap-y-1">
@@ -536,7 +536,7 @@ function ProposeMutationPanel({ focal, onClose }) {
           <Badge kind="command-gated">command-gated</Badge>
           <span className="mono text-[10.5px] text-ink-500">preview only · no write</span>
         </div>
-        <button onClick={onClose} className="mono text-[10.5px] text-ink-500 hover:text-ink-200">close ×</button>
+        <button onClick={onClose} className="mono text-[10.5px] text-ink-500 hover:text-ink-200">close <span aria-hidden="true">×</span></button>
       </div>
       <div className="grid grid-cols-[260px,1fr]">
         <div className="p-4 border-r border-ink-800 space-y-3">
@@ -573,7 +573,7 @@ function ProposeMutationPanel({ focal, onClose }) {
             <span className="mono text-[10.5px] uppercase tracking-[0.12em] text-ink-400">command preview</span>
             <span className="mono text-[10.5px] text-ink-500">/.db-cluster/queue/proposed</span>
           </div>
-          <pre tabIndex={0} aria-label="Command preview" className="mono text-[11.5px] leading-relaxed text-ink-200 bg-ink-900 border border-ink-800 rounded p-3 overflow-auto">{invalid ? 'Preview unavailable until JSON is valid.' : cmdJson}</pre>
+          <pre role="region" tabIndex={0} aria-label="Command preview" className="mono text-[11.5px] leading-relaxed text-ink-200 bg-ink-900 border border-ink-800 rounded p-3 overflow-auto">{invalid ? 'Preview unavailable until JSON is valid.' : cmdJson}</pre>
           <div className="flex items-center gap-2 mt-3">
             <button disabled
               className="mono text-[11px] px-3 py-1.5 rounded border border-warn-line text-warn bg-warn-soft/60 cursor-not-allowed">
@@ -770,7 +770,7 @@ function ClusterTruthInspector() {
               </div>
             ) : (
               <div className="flex items-start gap-2 p-3 rounded border border-index-line/60 bg-index-soft/40">
-                <span className="mono text-index text-[12px] leading-none">▢</span>
+                <span aria-hidden="true" className="mono text-index text-[12px] leading-none">▢</span>
                 <div className="text-[11.5px] text-ink-200 leading-snug">
                   <div className="mono text-index text-[11.5px] mb-0.5">derivative projection</div>
                   This record is rebuildable from its owner store. Editing it directly is not a meaningful operation.
@@ -800,7 +800,7 @@ function ClusterTruthInspector() {
                       <span className={`w-1.5 h-1.5 rounded-full ${STORE_DOT[o.owner]} shrink-0`}></span>
                       <span className="mono text-[10.5px] text-ink-500 w-[68px] shrink-0">{r.edge}</span>
                       <span className={`mono text-[11px] ${STORE_TEXT[o.owner]} truncate`}>{shortLabel(o)}</span>
-                      <span className="ml-auto mono text-[10px] text-ink-600 group-hover:text-ink-400">→</span>
+                      <span aria-hidden="true" className="ml-auto mono text-[10px] text-ink-600 group-hover:text-ink-400">→</span>
                     </button>
                   </li>
                 );
@@ -882,7 +882,7 @@ function ClusterTruthInspector() {
             </div>
             {focal.truth === 'derivative' && (
               <div className="mt-3 flex items-start gap-2 text-[11.5px] text-ink-400 border-t border-ink-850 pt-3">
-                <span className="mono text-warn">!</span>
+                <span aria-hidden="true" className="mono text-warn">!</span>
                 <p>
                   You are viewing a <span className="text-index">derivative</span> record. The cluster will not treat this as truth.
                   To inspect the owned fact, follow <span className="mono text-ink-200">derived-from</span> or <span className="mono text-ink-200">projects</span>.

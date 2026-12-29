@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { writeFile, rename } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import type { Entity } from '../../types/entity.js';
 import type { CanonicalStore, EntityFilter } from '../../contracts/canonical-store.js';
@@ -33,6 +34,7 @@ export class LocalCanonicalStore implements CanonicalStore {
     private readonly filePath: string;
     /** id → versions ascending by `version` (last element is the latest). */
     private entities: Map<string, Entity[]>;
+    private writeChain: Promise<void> = Promise.resolve();
 
     constructor(dataDir: string) {
         mkdirSync(dataDir, { recursive: true });
@@ -84,6 +86,14 @@ export class LocalCanonicalStore implements CanonicalStore {
         return !!versions && versions.length > 0;
     }
 
+    async count(): Promise<number> {
+        let total = 0;
+        for (const versions of this.entities.values()) {
+            if (versions.length > 0) total++;
+        }
+        return total;
+    }
+
     async create(
         input: Omit<Entity, 'id' | 'version' | 'createdAt' | 'updatedAt' | 'owner'>,
     ): Promise<Entity> {
@@ -100,7 +110,7 @@ export class LocalCanonicalStore implements CanonicalStore {
             owner: 'canonical',
         };
         this.entities.set(entity.id, [entity]);
-        this.persist();
+        await this.persist();
         return entity;
     }
 
@@ -124,7 +134,7 @@ export class LocalCanonicalStore implements CanonicalStore {
             updatedAt: new Date().toISOString(),
         };
         versions!.push(next);
-        this.persist();
+        await this.persist();
         return next;
     }
 
@@ -190,13 +200,56 @@ export class LocalCanonicalStore implements CanonicalStore {
             // New version of a known entity: insert keeping the array ascending.
             versions.push(snapshot);
             versions.sort((a, b) => a.version - b.version);
-            this.persist();
+            await this.persist();
             return snapshot;
         }
 
         this.entities.set(snapshot.id, [snapshot]);
-        this.persist();
+        await this.persist();
         return snapshot;
+    }
+
+    async importSnapshotBatch(entities: readonly Entity[]): Promise<Entity[]> {
+        if (entities.length === 0) return [];
+        const imported: Entity[] = [];
+        let dirty = false;
+        for (const entity of entities) {
+            const incomingVersion =
+                typeof entity.version === 'number' && Number.isFinite(entity.version)
+                    ? entity.version
+                    : 1;
+            const snapshot: Entity = {
+                ...entity,
+                version: incomingVersion,
+                owner: 'canonical',
+            };
+            const versions = this.entities.get(entity.id);
+            if (versions) {
+                const existing = versions.find((e) => e.version === incomingVersion);
+                if (existing) {
+                    assertContentMatch(
+                        'canonical',
+                        `${entity.id}@${incomingVersion}`,
+                        existing as unknown as Record<string, unknown>,
+                        snapshot as unknown as Record<string, unknown>,
+                    );
+                    imported.push(existing);
+                    continue;
+                }
+                versions.push(snapshot);
+                versions.sort((a, b) => a.version - b.version);
+                dirty = true;
+                imported.push(snapshot);
+            } else {
+                this.entities.set(snapshot.id, [snapshot]);
+                dirty = true;
+                imported.push(snapshot);
+            }
+        }
+        if (dirty) {
+            await this.persist();
+        }
+        return imported;
     }
 
     private load(): Map<string, Entity[]> {
@@ -239,20 +292,18 @@ export class LocalCanonicalStore implements CanonicalStore {
         }
     }
 
-    private persist(): void {
-        // PROV-002: flatten ALL versions of ALL entities into one array so the
-        // full history is durable. Order within the file is not load-bearing
-        // (load re-sorts each id's versions), but we emit each entity's
-        // versions contiguously and ascending for human readability.
+    private persist(): Promise<void> {
         const arr: Entity[] = [];
         for (const versions of this.entities.values()) {
             for (const e of versions) arr.push(e);
         }
-        // STORES-B-001: random-suffix tmp path so concurrent persist() calls
-        // across two processes never collide. Pre-fix the fixed `.tmp` suffix
-        // would let process B truncate process A's tmp file silently.
-        const tmpPath = buildRandomTmpPath(this.filePath);
-        writeFileSync(tmpPath, JSON.stringify(arr, null, 2));
-        renameSync(tmpPath, this.filePath);
+        const payload = JSON.stringify(arr, null, 2);
+        const task = this.writeChain.then(async () => {
+            const tmpPath = buildRandomTmpPath(this.filePath);
+            await writeFile(tmpPath, payload);
+            await rename(tmpPath, this.filePath);
+        });
+        this.writeChain = task.catch(() => {});
+        return task;
     }
 }

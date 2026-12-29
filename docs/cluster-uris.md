@@ -15,6 +15,7 @@ cluster://canonical/a1b2c3d4-e5f6-7890-abcd-ef1234567890
 cluster://artifact/f9e8d7c6-b5a4-3210-fedc-ba9876543210
 cluster://index/11223344-5566-7788-99aa-bbccddeeff00
 cluster://ledger/aabbccdd-eeff-0011-2233-445566778899
+cluster://receipt/55667788-99aa-bbcc-ddee-ff0011223344
 ```
 
 ## Stores
@@ -25,6 +26,7 @@ cluster://ledger/aabbccdd-eeff-0011-2233-445566778899
 | `artifact` | `cluster://artifact/` | Artifacts |
 | `index` | `cluster://index/` | Index records |
 | `ledger` | `cluster://ledger/` | Provenance events |
+| `receipt` | `cluster://receipt/` | Mutation receipts (stored in ledger) |
 
 ## Resolution
 

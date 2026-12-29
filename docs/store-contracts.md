@@ -11,8 +11,12 @@ interface CanonicalStore {
     get(id: string): Promise<Entity | null>;
     list(filter?: EntityFilter): Promise<Entity[]>;
     exists(id: string): Promise<boolean>;
-    create(entity: Omit<Entity, 'id' | 'createdAt' | 'updatedAt' | 'owner'>): Promise<Entity>;
+    create(entity: Omit<Entity, 'id' | 'createdAt' | 'updatedAt' | 'owner' | 'version'>): Promise<Entity>;
     update(id: string, patch: Partial<Pick<Entity, 'name' | 'attributes'>>): Promise<Entity>;
+    listVersions(id: string): Promise<Entity[]>;
+    getVersion(id: string, version: number): Promise<Entity | null>;
+    importSnapshot(entity: Entity): Promise<Entity>;
+    count?(): Promise<number>;
 }
 
 interface EntityFilter {
@@ -36,6 +40,8 @@ interface ArtifactStore {
     exists(id: string): Promise<boolean>;
     ingest(input: ArtifactIngestInput): Promise<Artifact>;
     versions(filename: string): Promise<Artifact[]>;
+    importSnapshot(artifact: Artifact, content: Buffer): Promise<Artifact>;
+    count?(): Promise<number>;
 }
 
 interface ArtifactFilter {
@@ -56,16 +62,20 @@ interface IndexStore {
     search(query: IndexQuery): Promise<IndexRecord[]>;
     get(id: string): Promise<IndexRecord | null>;
     index(record: Omit<IndexRecord, 'id' | 'indexedAt' | 'owner'>): Promise<IndexRecord>;
+    indexBatch?(records: Array<Omit<IndexRecord, 'id' | 'indexedAt' | 'owner'>>): Promise<IndexRecord[]>;
     remove(id: string): Promise<void>;
     clear(): Promise<void>;
-    count(): Promise<number>;
+    replaceAll(records: Array<Omit<IndexRecord, 'id' | 'indexedAt' | 'owner'>>): Promise<IndexRecord[]>;
+    count(filter?: IndexQuery): Promise<number>;
 }
 
 interface IndexQuery {
     text?: string;
     sourceStore?: 'canonical' | 'artifact' | 'ledger';
+    sourceId?: string;
     metadata?: Record<string, unknown>;
     limit?: number;
+    offset?: number;
 }
 ```
 
@@ -77,7 +87,7 @@ interface IndexQuery {
 
 ```typescript
 interface LedgerStore {
-    append(event: Omit<ProvenanceEvent, 'id' | 'timestamp' | 'owner'>): Promise<ProvenanceEvent>;
+    append(event: Omit<ProvenanceEvent, 'id' | 'timestamp' | 'owner' | 'integrityHash' | 'prevHash'>): Promise<ProvenanceEvent>;
     getEvent(id: string): Promise<ProvenanceEvent | null>;
     listEvents(filter?: LedgerFilter): Promise<ProvenanceEvent[]>;
     /**
@@ -90,7 +100,7 @@ interface LedgerStore {
     countEvents(filter?: LedgerFilter): Promise<number>;
     trace(eventId: string): Promise<ProvenanceEvent[]>;
 
-    appendReceipt(receipt: Omit<Receipt, 'id' | 'committedAt'>): Promise<Receipt>;
+    appendReceipt(receipt: Omit<Receipt, 'id' | 'committedAt' | 'integrityHash' | 'prevHash'>): Promise<Receipt>;
     getReceipt(id: string): Promise<Receipt | null>;
     listReceipts(filter?: ReceiptFilter): Promise<Receipt[]>;
 
@@ -140,6 +150,14 @@ interface LedgerFilter {
     action?: string;
     since?: string;
     limit?: number;
+    offset?: number;
+}
+
+interface ReceiptFilter {
+    commandId?: string;
+    since?: string;
+    limit?: number;
+    offset?: number;
 }
 ```
 

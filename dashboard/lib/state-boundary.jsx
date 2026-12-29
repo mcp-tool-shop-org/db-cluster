@@ -109,8 +109,8 @@ function StateBoundary({ state, children }) {
             const reason = state.reason || 'capability_denied';
             return (
                 <div
+                    role="status"
                     className="state-redacted mono text-[11px] text-ink-500 p-3 border border-ink-800 bg-ink-900/30 rounded"
-                    aria-label={`${count} fields redacted: ${reason}`}
                 >
                     {count} field{count === 1 ? '' : 's'} hidden ({reason.replace(/_/g, ' ')})
                 </div>

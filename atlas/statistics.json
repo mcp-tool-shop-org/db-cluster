@@ -26,70 +26,6 @@
         "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
-        "importsOnly": []
-      },
-      "cohesion": null,
-      "cohesionDropped": false,
-      "confidence": "low",
-      "highWater": null,
-      "name": ".stage-b-amend",
-      "qualifyingSourceCommits": 0,
-      "rebaseline": null
-    },
-    {
-      "breakage": {
-        "coChangesOnly": [],
-        "collapsed": false,
-        "confidence": "low",
-        "importsAndCoChanges": [],
-        "importsOnly": []
-      },
-      "cohesion": null,
-      "cohesionDropped": false,
-      "confidence": "low",
-      "highWater": null,
-      "name": ".stage-b-audit",
-      "qualifyingSourceCommits": 0,
-      "rebaseline": null
-    },
-    {
-      "breakage": {
-        "coChangesOnly": [],
-        "collapsed": false,
-        "confidence": "low",
-        "importsAndCoChanges": [],
-        "importsOnly": []
-      },
-      "cohesion": null,
-      "cohesionDropped": false,
-      "confidence": "low",
-      "highWater": null,
-      "name": ".verifier-outputs",
-      "qualifyingSourceCommits": 0,
-      "rebaseline": null
-    },
-    {
-      "breakage": {
-        "coChangesOnly": [],
-        "collapsed": false,
-        "confidence": "low",
-        "importsAndCoChanges": [],
-        "importsOnly": []
-      },
-      "cohesion": null,
-      "cohesionDropped": false,
-      "confidence": "low",
-      "highWater": null,
-      "name": ".verifier-outputs-b1",
-      "qualifyingSourceCommits": 0,
-      "rebaseline": null
-    },
-    {
-      "breakage": {
-        "coChangesOnly": [],
-        "collapsed": false,
-        "confidence": "low",
-        "importsAndCoChanges": [],
         "importsOnly": [
           "test"
         ]
@@ -99,7 +35,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "dashboard",
-      "qualifyingSourceCommits": 2,
+      "qualifyingSourceCommits": 1,
       "rebaseline": null
     },
     {
@@ -166,7 +102,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "scripts",
-      "qualifyingSourceCommits": 4,
+      "qualifyingSourceCommits": 3,
       "rebaseline": null
     },
     {
@@ -182,7 +118,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 3,
+      "qualifyingSourceCommits": 2,
       "rebaseline": null
     },
     {
@@ -194,6 +130,8 @@
           "test"
         ],
         "importsOnly": [
+          "dashboard",
+          "examples",
           "scripts"
         ]
       },
@@ -202,7 +140,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "src",
-      "qualifyingSourceCommits": 12,
+      "qualifyingSourceCommits": 13,
       "rebaseline": null
     },
     {
@@ -213,16 +151,14 @@
         "collapsed": false,
         "confidence": "low",
         "importsAndCoChanges": [],
-        "importsOnly": [
-          "scripts"
-        ]
+        "importsOnly": []
       },
       "cohesion": 0,
       "cohesionDropped": false,
-      "confidence": "low",
+      "confidence": "full",
       "highWater": null,
       "name": "test",
-      "qualifyingSourceCommits": 29,
+      "qualifyingSourceCommits": 30,
       "rebaseline": null
     }
   ],
@@ -280,8 +216,8 @@
         "path": ".verifier-outputs-b1/v1-wave-b1-resilience.json"
       },
       {
-        "commits": 12,
-        "lines": 59,
+        "commits": 13,
+        "lines": 73,
         "path": "CHANGELOG.md"
       },
       {
@@ -346,7 +282,7 @@
       },
       {
         "commits": 12,
-        "lines": 551,
+        "lines": 542,
         "path": "atlas/README.md"
       },
       {
@@ -356,17 +292,17 @@
       },
       {
         "commits": 12,
-        "lines": 3152,
+        "lines": 3092,
         "path": "atlas/page.json"
       },
       {
         "commits": 12,
-        "lines": 8383,
+        "lines": 8490,
         "path": "atlas/statistics.json"
       },
       {
         "commits": 12,
-        "lines": 40525,
+        "lines": 40461,
         "path": "atlas/structure.json"
       },
       {
@@ -475,13 +411,13 @@
         "path": "examples/sdk/README.md"
       },
       {
-        "commits": 24,
-        "lines": 8269,
+        "commits": 25,
+        "lines": 8273,
         "path": "package-lock.json"
       },
       {
-        "commits": 21,
-        "lines": 67,
+        "commits": 22,
+        "lines": 69,
         "path": "package.json"
       },
       {
@@ -520,7 +456,7 @@
         "path": "site/check-a11y.mjs"
       },
       {
-        "commits": 2,
+        "commits": 1,
         "lines": 66,
         "path": "site/check-dashboard.mjs"
       },
@@ -576,7 +512,7 @@
       },
       {
         "commits": 4,
-        "lines": 78,
+        "lines": 88,
         "path": "src/adapters/local/local-ledger-store.ts"
       },
       {
@@ -610,8 +546,8 @@
         "path": "src/index.ts"
       },
       {
-        "commits": 3,
-        "lines": 66,
+        "commits": 4,
+        "lines": 79,
         "path": "src/kernel/cluster-kernel.ts"
       },
       {
@@ -631,6 +567,11 @@
       },
       {
         "commits": 1,
+        "lines": 36,
+        "path": "src/kernel/policy-enforced-kernel.ts"
+      },
+      {
+        "commits": 1,
         "lines": 31,
         "path": "src/mcp/config-validator.ts"
       },
@@ -640,8 +581,8 @@
         "path": "src/mcp/sanitize.ts"
       },
       {
-        "commits": 3,
-        "lines": 56,
+        "commits": 4,
+        "lines": 88,
         "path": "src/mcp/server.ts"
       },
       {
@@ -655,14 +596,24 @@
         "path": "src/ops/errors.ts"
       },
       {
-        "commits": 2,
-        "lines": 4,
+        "commits": 3,
+        "lines": 16,
         "path": "src/policy/redactor.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 26,
+        "path": "src/provenance/trace-builder.ts"
       },
       {
         "commits": 1,
         "lines": 12,
         "path": "src/resolver/cluster-resolver.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 2,
+        "path": "src/retrieval/retrieval-planner.ts"
       },
       {
         "commits": 2,
@@ -760,8 +711,8 @@
         "path": "test/coverage-indexer-content.test.ts"
       },
       {
-        "commits": 3,
-        "lines": 2088,
+        "commits": 4,
+        "lines": 2106,
         "path": "test/coverage-kernel-cluster.test.ts"
       },
       {
@@ -780,13 +731,13 @@
         "path": "test/coverage-mcp-server-lifecycle.test.ts"
       },
       {
-        "commits": 3,
-        "lines": 1020,
+        "commits": 4,
+        "lines": 1032,
         "path": "test/coverage-mcp-server-options.test.ts"
       },
       {
-        "commits": 3,
-        "lines": 546,
+        "commits": 4,
+        "lines": 557,
         "path": "test/coverage-mcp-server-stdio.test.ts"
       },
       {
@@ -840,8 +791,8 @@
         "path": "test/coverage-ops-verify.test.ts"
       },
       {
-        "commits": 3,
-        "lines": 1779,
+        "commits": 4,
+        "lines": 1795,
         "path": "test/coverage-provenance-trace-builder.test.ts"
       },
       {
@@ -863,6 +814,11 @@
         "commits": 3,
         "lines": 468,
         "path": "test/coverage-sdk-repo-knowledge-ingest.test.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 4,
+        "path": "test/dogfood-policy.test.ts"
       },
       {
         "commits": 1,
@@ -951,6 +907,11 @@
       },
       {
         "commits": 1,
+        "lines": 4,
+        "path": "test/phase11-proof.test.ts"
+      },
+      {
+        "commits": 1,
         "lines": 11,
         "path": "test/phase15-proof.test.ts"
       },
@@ -960,8 +921,8 @@
         "path": "test/phase9-proof.test.ts"
       },
       {
-        "commits": 1,
-        "lines": 938,
+        "commits": 2,
+        "lines": 951,
         "path": "test/policy-kernel-scoping.test.ts"
       },
       {
@@ -1065,8 +1026,8 @@
         "path": "test/wave-s2a1-contracts-regression.test.ts"
       },
       {
-        "commits": 2,
-        "lines": 24,
+        "commits": 3,
+        "lines": 28,
         "path": "test/wave-s2a2-fixup-regression.test.ts"
       },
       {
@@ -1078,6 +1039,16 @@
         "commits": 3,
         "lines": 0,
         "path": "test/wave-s2a2-policy-regression.test.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 8,
+        "path": "test/wave-s2a2-surfaces-regression.test.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 13,
+        "path": "test/wave-v1-retrieval-regression.test.ts"
       },
       {
         "commits": 1,
@@ -1093,6 +1064,16 @@
         "commits": 1,
         "lines": 324,
         "path": "test/wave25-fuzz-hardening.test.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 5,
+        "path": "test/wave5-redaction.test.ts"
+      },
+      {
+        "commits": 1,
+        "lines": 8,
+        "path": "test/wave6-policy-proof.test.ts"
       },
       {
         "commits": 1,
@@ -1115,9 +1096,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-29T18:23:52.349Z",
+  "generatedAt": "2026-12-29T23:13:44.220Z",
   "generatedFrom": {
-    "commit": "5333169233f8dc0cade2622ade09565648bd8632"
+    "commit": "4fb0944fc9b7b705f998764db4073524b630beeb"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -1208,9 +1189,9 @@
     {
       "a": "package-lock.json",
       "b": "package.json",
-      "either": 23,
-      "shared": 15,
-      "strength": 0.652174
+      "either": 24,
+      "shared": 16,
+      "strength": 0.666667
     },
     {
       "a": "src/cli.ts",
@@ -1230,16 +1211,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-29T13:23:43-05:00",
-    "inScopeFiles": 501,
+    "headDate": "2026-12-29T14:51:53-05:00",
+    "inScopeFiles": 463,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 81,
+    "qualifyingCommits": 82,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-02T18:23:43.000Z",
+    "since": "2026-07-02T19:51:53.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

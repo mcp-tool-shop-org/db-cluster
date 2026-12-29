@@ -4,13 +4,16 @@ import {
     writeFileSync,
     existsSync,
     mkdirSync,
+    readdirSync,
     renameSync,
+    statSync,
     unlinkSync,
     appendFileSync,
     openSync,
     fsyncSync,
     closeSync,
 } from 'node:fs';
+import { appendFile, open } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import type { ProvenanceEvent } from '../../types/provenance-event.js';
 import type { Receipt } from '../../types/receipt.js';
@@ -86,7 +89,9 @@ export class LocalLedgerStore implements LedgerStore {
     private events: ProvenanceEvent[];
     private receipts: Receipt[];
     private readonly eventsById = new Map<string, number>();
+    private readonly eventsBySubjectId = new Map<string, ProvenanceEvent[]>();
     private readonly receiptsById = new Map<string, number>();
+    private writeChain: Promise<void> = Promise.resolve();
 
     private eventFor(id: string): ProvenanceEvent | undefined {
         const index = this.eventsById.get(id);
@@ -98,11 +103,24 @@ export class LocalLedgerStore implements LedgerStore {
         return index === undefined ? undefined : this.receipts[index];
     }
 
+    private indexEvent(event: ProvenanceEvent, index: number): void {
+        if (!this.eventsById.has(event.id)) {
+            this.eventsById.set(event.id, index);
+        }
+        const bucket = this.eventsBySubjectId.get(event.subjectId);
+        if (bucket) {
+            bucket.push(event);
+        } else {
+            this.eventsBySubjectId.set(event.subjectId, [event]);
+        }
+    }
+
     private rebuildLookups(): void {
         this.eventsById.clear();
+        this.eventsBySubjectId.clear();
         this.receiptsById.clear();
         for (const [index, event] of this.events.entries()) {
-            if (!this.eventsById.has(event.id)) this.eventsById.set(event.id, index);
+            this.indexEvent(event, index);
         }
         for (const [index, receipt] of this.receipts.entries()) {
             if (!this.receiptsById.has(receipt.id)) this.receiptsById.set(receipt.id, index);
@@ -131,8 +149,6 @@ export class LocalLedgerStore implements LedgerStore {
             // name ends with `.<digits>-<alnum>.tmp` and whose mtime is
             // beyond the orphan threshold — same shape as `buildRandomTmpPath`.
             try {
-                // eslint-disable-next-line @typescript-eslint/no-require-imports
-                const { readdirSync, statSync, unlinkSync } = require('node:fs');
                 const ORPHAN_AGE_MS = 5 * 60 * 1000; // 5 minutes — matches cleanupOrphanTmpFiles default
                 const cutoff = Date.now() - ORPHAN_AGE_MS;
                 const tmpPattern = /\.\d+-[a-z0-9]+\.tmp$/;
@@ -199,7 +215,6 @@ export class LocalLedgerStore implements LedgerStore {
         for (const tail of [tailEvents, tailReceipts]) {
             if (tail.discarded === 0) continue;
             try {
-                // eslint-disable-next-line no-console
                 process.stderr.write(
                     `[ledger] tail corruption detected: discarded ${tail.discarded} ` +
                         `line(s) from ${tail.file}. The events file was loaded successfully; ` +
@@ -248,8 +263,8 @@ export class LocalLedgerStore implements LedgerStore {
                     },
                 });
                 this.events.push(recoveryEvent);
-                this.eventsById.set(recoveryEvent.id, this.events.length - 1);
-                this.appendOneEvent(recoveryEvent);
+                this.indexEvent(recoveryEvent, this.events.length - 1);
+                this.appendOneEventSync(recoveryEvent);
             } catch {
                 // best-effort: stderr is the durable signal even if append
                 // fails (e.g. read-only filesystem)
@@ -275,8 +290,8 @@ export class LocalLedgerStore implements LedgerStore {
             owner: 'ledger',
         });
         this.events.push(full);
-        this.eventsById.set(full.id, this.events.length - 1);
-        this.appendOneEvent(full);
+        this.indexEvent(full, this.events.length - 1);
+        await this.appendOneEvent(full);
         return full;
     }
 
@@ -291,21 +306,33 @@ export class LocalLedgerStore implements LedgerStore {
     }
 
     async listEvents(filter?: LedgerFilter): Promise<ProvenanceEvent[]> {
-        let results = [...this.events];
+        const source = filter?.subjectId
+            ? (this.eventsBySubjectId.get(filter.subjectId) ?? [])
+            : this.events;
 
-        if (filter?.subjectId) {
-            results = results.filter((e) => e.subjectId === filter.subjectId);
+        const needsFilter = Boolean(filter?.action || filter?.since);
+        let results: ProvenanceEvent[];
+        if (!needsFilter) {
+            results = source;
+        } else {
+            results = [];
+            for (const e of source) {
+                if (filter?.action && e.action !== filter.action) continue;
+                if (filter?.since && e.timestamp < filter.since) continue;
+                results.push(e);
+            }
         }
-        if (filter?.action) {
-            results = results.filter((e) => e.action === filter.action);
-        }
-        if (filter?.since) {
-            results = results.filter((e) => e.timestamp >= filter.since!);
+
+        if (filter?.offset !== undefined) {
+            const start = Math.max(0, filter.offset);
+            return filter.limit !== undefined
+                ? results.slice(start, start + filter.limit)
+                : results.slice(start);
         }
         if (filter?.limit) {
-            results = results.slice(-filter.limit);
+            return results.slice(-filter.limit);
         }
-        return results;
+        return needsFilter ? results : [...results];
     }
 
     async countEvents(filter?: LedgerFilter): Promise<number> {
@@ -385,7 +412,7 @@ export class LocalLedgerStore implements LedgerStore {
         });
         this.receipts.push(full);
         this.receiptsById.set(full.id, this.receipts.length - 1);
-        this.appendOneReceipt(full);
+        await this.appendOneReceipt(full);
         return full;
     }
 
@@ -398,18 +425,29 @@ export class LocalLedgerStore implements LedgerStore {
     }
 
     async listReceipts(filter?: ReceiptFilter): Promise<Receipt[]> {
-        let results = [...this.receipts];
-
-        if (filter?.commandId) {
-            results = results.filter((r) => r.commandId === filter.commandId);
+        const needsFilter = Boolean(filter?.commandId || filter?.since);
+        let results: Receipt[];
+        if (!needsFilter) {
+            results = this.receipts;
+        } else {
+            results = [];
+            for (const r of this.receipts) {
+                if (filter?.commandId && r.commandId !== filter.commandId) continue;
+                if (filter?.since && r.committedAt < filter.since) continue;
+                results.push(r);
+            }
         }
-        if (filter?.since) {
-            results = results.filter((r) => r.committedAt >= filter.since!);
+
+        if (filter?.offset !== undefined) {
+            const start = Math.max(0, filter.offset);
+            return filter.limit !== undefined
+                ? results.slice(start, start + filter.limit)
+                : results.slice(start);
         }
         if (filter?.limit) {
-            results = results.slice(-filter.limit);
+            return results.slice(-filter.limit);
         }
-        return results;
+        return needsFilter ? results : [...results];
     }
 
     /**
@@ -461,9 +499,41 @@ export class LocalLedgerStore implements LedgerStore {
             return existing;
         }
         this.events.push(snapshot);
-        this.eventsById.set(snapshot.id, this.events.length - 1);
-        this.appendOneEvent(snapshot);
+        this.indexEvent(snapshot, this.events.length - 1);
+        await this.appendOneEvent(snapshot);
         return snapshot;
+    }
+
+    async importEventBatch(events: readonly ProvenanceEvent[]): Promise<ProvenanceEvent[]> {
+        if (events.length === 0) return [];
+        const imported: ProvenanceEvent[] = [];
+        const toAppend: ProvenanceEvent[] = [];
+        for (const event of events) {
+            const snapshot: ProvenanceEvent = { ...event, owner: 'ledger' };
+            this.reconcileImportedEventIntegrity(snapshot);
+            const existing = this.eventFor(snapshot.id);
+            if (existing) {
+                assertContentMatch(
+                    'ledger.event',
+                    snapshot.id,
+                    existing as unknown as Record<string, unknown>,
+                    snapshot as unknown as Record<string, unknown>,
+                );
+                imported.push(existing);
+                continue;
+            }
+            this.events.push(snapshot);
+            this.indexEvent(snapshot, this.events.length - 1);
+            toAppend.push(snapshot);
+            imported.push(snapshot);
+        }
+        if (toAppend.length > 0) {
+            await this.appendLinesAsync(
+                this.eventsPath,
+                toAppend.map((e) => JSON.stringify(e)).join('\n') + '\n',
+            );
+        }
+        return imported;
     }
 
     /**
@@ -494,8 +564,40 @@ export class LocalLedgerStore implements LedgerStore {
         }
         this.receipts.push(snapshot);
         this.receiptsById.set(snapshot.id, this.receipts.length - 1);
-        this.appendOneReceipt(snapshot);
+        await this.appendOneReceipt(snapshot);
         return snapshot;
+    }
+
+    async importReceiptBatch(receipts: readonly Receipt[]): Promise<Receipt[]> {
+        if (receipts.length === 0) return [];
+        const imported: Receipt[] = [];
+        const toAppend: Receipt[] = [];
+        for (const receipt of receipts) {
+            const snapshot: Receipt = { ...receipt };
+            this.reconcileImportedReceiptIntegrity(snapshot);
+            const existing = this.receiptFor(snapshot.id);
+            if (existing) {
+                assertContentMatch(
+                    'ledger.receipt',
+                    snapshot.id,
+                    existing as unknown as Record<string, unknown>,
+                    snapshot as unknown as Record<string, unknown>,
+                );
+                imported.push(existing);
+                continue;
+            }
+            this.receipts.push(snapshot);
+            this.receiptsById.set(snapshot.id, this.receipts.length - 1);
+            toAppend.push(snapshot);
+            imported.push(snapshot);
+        }
+        if (toAppend.length > 0) {
+            await this.appendLinesAsync(
+                this.receiptsPath,
+                toAppend.map((r) => JSON.stringify(r)).join('\n') + '\n',
+            );
+        }
+        return imported;
     }
 
     /**
@@ -1036,21 +1138,45 @@ export class LocalLedgerStore implements LedgerStore {
         );
     }
 
-    /**
-     * O(1) NDJSON append + fsync. On Windows `appendFileSync` already opens
-     * with O_APPEND semantics under the hood; the explicit fsync ensures
-     * the bytes hit disk before we return.
-     */
-    private appendOneEvent(event: ProvenanceEvent): void {
+    private appendOneEventSync(event: ProvenanceEvent): void {
         const line = JSON.stringify(event) + '\n';
         appendFileSync(this.eventsPath, line);
         this.fsyncBestEffort(this.eventsPath);
     }
 
-    private appendOneReceipt(receipt: Receipt): void {
-        const line = JSON.stringify(receipt) + '\n';
-        appendFileSync(this.receiptsPath, line);
-        this.fsyncBestEffort(this.receiptsPath);
+    private appendLinesAsync(targetPath: string, content: string): Promise<void> {
+        const task = this.writeChain.then(async () => {
+            await appendFile(targetPath, content);
+            await this.fsyncBestEffortAsync(targetPath);
+        });
+        this.writeChain = task.catch(() => {});
+        return task;
+    }
+
+    private appendOneEvent(event: ProvenanceEvent): Promise<void> {
+        return this.appendLinesAsync(this.eventsPath, JSON.stringify(event) + '\n');
+    }
+
+    private appendOneReceipt(receipt: Receipt): Promise<void> {
+        return this.appendLinesAsync(this.receiptsPath, JSON.stringify(receipt) + '\n');
+    }
+
+    private async fsyncBestEffortAsync(path: string): Promise<void> {
+        let fh: Awaited<ReturnType<typeof open>> | null = null;
+        try {
+            fh = await open(path, 'r');
+            await fh.sync();
+        } catch {
+            // Best-effort.
+        } finally {
+            if (fh !== null) {
+                try {
+                    await fh.close();
+                } catch {
+                    // Best-effort.
+                }
+            }
+        }
     }
 
     /**

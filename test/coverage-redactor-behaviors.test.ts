@@ -457,15 +457,17 @@ describe('redactProvenanceActors', () => {
         expect(JSON.stringify(out)).not.toContain('bob@example.org');
     });
 
-    it('mask leaves labels/reasons but replaces actor metadata with the sentinel', () => {
+    it('mask scrubs labels and reasons and replaces actor metadata with the sentinel', () => {
         const out = redactProvenanceActors(graph, [rule('provenance_actors', 'mask')]);
-        expect(out.nodes[0].label).toBe('entity_created by alicedoe');
-        expect(out.edges[0].reason).toBe('created by bob@example.org');
+        expect(out.nodes[0].label).toBe('entity_created by [REDACTED]');
+        expect(out.edges[0].reason).toBe('created by [REDACTED]');
         expect(out.nodes[0].metadata).toEqual({
             actorId: REDACTED,
             proposedBy: REDACTED,
             action: 'entity_created',
         });
+        expect(JSON.stringify(out)).not.toContain('alicedoe');
+        expect(JSON.stringify(out)).not.toContain('bob@example.org');
     });
 
     it('does not mutate the input graph', () => {

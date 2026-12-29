@@ -14,6 +14,7 @@
 
 import type { Database } from 'better-sqlite3';
 import * as m001 from './001_init.js';
+import * as m002 from './002_perf_indexes.js';
 
 /** A single ordered, tracked schema migration. */
 export interface SqliteMigration {
@@ -24,4 +25,4 @@ export interface SqliteMigration {
 }
 
 /** Ordered migration registry. Append new migrations; never reorder. */
-export const MIGRATIONS: readonly SqliteMigration[] = [m001];
+export const MIGRATIONS: readonly SqliteMigration[] = [m001, m002];

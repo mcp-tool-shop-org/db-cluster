@@ -155,6 +155,40 @@ describe('TESTS-C-008 — Dashboard panels consume the StateBoundary contract', 
         );
         expect(indexHtml).toMatch(/state-boundary\.jsx/);
     });
+
+    it('Dashboard hides decorative glyphs, sets explicit ARIA roles on labeled containers, and renders text stage statuses', () => {
+        const inspector = readFileSync(join(ROOT, 'dashboard', 'ClusterTruthInspector.jsx'), 'utf-8');
+        const opsPanel = readFileSync(join(ROOT, 'dashboard', 'components', 'OperationsPanel.jsx'), 'utf-8');
+        const cmdPanel = readFileSync(join(ROOT, 'dashboard', 'components', 'CommandPreviewPanel.jsx'), 'utf-8');
+
+        // Decorative glyphs must be hidden from assistive technology (WCAG 1.1.1)
+        expect(inspector).toMatch(/<span aria-hidden="true"[^>]*>\{ACTION_GLYPH/);
+        expect(inspector).toMatch(/close <span aria-hidden="true">×<\/span>/);
+        expect(inspector).not.toMatch(/close ×<\/button>/);
+        expect(inspector).toMatch(/<span aria-hidden="true"[^>]*>▢<\/span>/);
+        expect(inspector).toMatch(/<span aria-hidden="true"[^>]*>→<\/span>/);
+        expect(inspector).toMatch(/<span aria-hidden="true"[^>]*>!<\/span>/);
+
+        expect(opsPanel).toMatch(/close <span aria-hidden="true">×<\/span>/);
+        expect(opsPanel).not.toMatch(/close ×<\/button>/);
+
+        expect(cmdPanel).toMatch(/close <span aria-hidden="true">×<\/span>/);
+        expect(cmdPanel).not.toMatch(/close ×<\/button>/);
+        // Lifecycle stages must expose visible text statuses (WCAG 1.4.1)
+        expect(cmdPanel).toMatch(/stageStatus\s*=/);
+        expect(cmdPanel).toMatch(/\{stageStatus\(idx\)\}/);
+
+        // Labeled <pre> containers must carry explicit role="region" (WAI-ARIA 1.2 Name Prohibited)
+        expect(inspector).toMatch(/<pre role="region" tabIndex=\{0\} aria-label="Command preview"/);
+        expect(cmdPanel).toMatch(/<pre role="region" tabIndex=\{0\} aria-label="Command preview"/);
+
+        // StateBoundary redacted container must carry role="status" and omit aria-label on generic div
+        const redactedIdx = stateBoundarySource.indexOf("case 'redacted':");
+        const readyIdx = stateBoundarySource.indexOf("case 'ready':");
+        const redactedSlice = stateBoundarySource.slice(redactedIdx, readyIdx);
+        expect(redactedSlice).toMatch(/role="status"/);
+        expect(redactedSlice).not.toMatch(/aria-label=/);
+    });
 });
 
 // ─── TESTS-C-008 ext — Simulated StateBoundary branch behavior ────────────

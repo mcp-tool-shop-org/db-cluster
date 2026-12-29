@@ -117,7 +117,8 @@ run('npm run build', 'npm run build', { stageNum: 1 });
 
 // 2. Test suite
 console.log('\n[2/9] Tests');
-run('vitest run', 'npx vitest run', { stageNum: 2, timeout: 300_000 });
+const maxWorkersArg = process.env.VITEST_MAX_WORKERS ? ` --maxWorkers=${process.env.VITEST_MAX_WORKERS}` : '';
+run('vitest run', `npx vitest run${maxWorkersArg}`, { stageNum: 2, timeout: 300_000 });
 
 // 3. Pack
 console.log('\n[3/9] Package');
@@ -222,11 +223,10 @@ run('completeness-checks', `node ${join(ROOT, 'scripts', 'completeness-checks.mj
 console.log('\n[8/9] Doc-drift');
 run('doc-drift', `node ${join(ROOT, 'scripts', 'doc-drift.mjs')}`, { stageNum: 8, timeout: 180_000 });
 
-// 9. JSDoc-completeness gate — Wave C1-Amend §2e. Forward-looking gate
-// verifying every symbol in REQUIRED_JSDOC_SYMBOLS carries @example + @throws
-// (or typed-promise @returns). New public methods must opt in explicitly.
-console.log('\n[9/9] JSDoc-completeness');
+// 9. JSDoc-completeness & manifest parity gates
+console.log('\n[9/9] JSDoc-completeness & manifest parity');
 run('jsdoc-gate', `node ${join(ROOT, 'scripts', 'jsdoc-gate.mjs')}`, { stageNum: 9, timeout: 60_000 });
+run('check-manifest', `node ${join(ROOT, 'scripts', 'check-manifest.mjs')}`, { stageNum: 9, timeout: 60_000 });
 
 // Verdict
 console.log('\n=== Verdict ===');

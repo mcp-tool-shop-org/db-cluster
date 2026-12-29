@@ -37,6 +37,8 @@ import { CANONICAL_TABLE } from './schema.js';
  *  stays in one place. Mirrors the Postgres COLUMNS constant. */
 const COLUMNS = 'id, version, kind, name, attributes, owner, created_at, updated_at';
 
+const ASCII_RE = /^[\x00-\x7F]*$/;
+
 /** The shape of a raw canonical_entities row as better-sqlite3 returns it. */
 interface CanonicalRow {
     id: string;
@@ -47,6 +49,10 @@ interface CanonicalRow {
     owner: string;
     created_at: string;
     updated_at: string;
+}
+
+interface CanonicalRowWithSeq extends CanonicalRow {
+    first_seq: number;
 }
 
 export class SqliteCanonicalStore implements CanonicalStore {
@@ -63,28 +69,26 @@ export class SqliteCanonicalStore implements CanonicalStore {
     }
 
     async list(filter?: EntityFilter): Promise<Entity[]> {
-        // Latest version of EACH id (one row per id), via a correlated subquery
-        // picking the max version per id. Ordered by each id's INSERTION order —
-        // the rowid of its FIRST (lowest) version — so the result, AND the subset
-        // returned under `limit`, matches LocalCanonicalStore's Map-insertion
-        // (creation) order EXACTLY, even when several entities share a created_at
-        // millisecond. (Ordering by created_at would tie-break nondeterministically
-        // vs local and return a DIFFERENT limited subset — Wave V3 parity finding
-        // F1. better-sqlite3 tables carry an implicit monotonic rowid; MIN(rowid)
-        // per id is the order the ids were first created.) kind is filtered in SQL
-        // (exact). cluster_contains uses the same JS case folding as local.
+        // Query indexed latest-entity rows ordered by first_seq (original
+        // insertion order of version 1), avoiding correlated MAX(version) and
+        // MIN(rowid) subqueries. ASCII nameContains uses native SQL INSTR/LOWER;
+        // non-ASCII queries fall back to cluster_contains for Unicode parity.
         const params: unknown[] = [];
-        let where = `e.version = (SELECT MAX(v.version) FROM ${CANONICAL_TABLE} v WHERE v.id = e.id)`;
+        const conditions: string[] = ['is_latest = 1'];
         if (filter?.kind) {
-            where += ` AND e.kind = ?`;
+            conditions.push('kind = ?');
             params.push(filter.kind);
         }
         if (filter?.nameContains) {
-            where += ' AND cluster_contains(e.name, ?)';
-            params.push(filter.nameContains.toLowerCase());
+            const lower = filter.nameContains.toLowerCase();
+            if (ASCII_RE.test(lower)) {
+                conditions.push('INSTR(LOWER(name), ?) > 0');
+            } else {
+                conditions.push('cluster_contains(name, ?)');
+            }
+            params.push(lower);
         }
-        let sql = `SELECT ${COLUMNS} FROM ${CANONICAL_TABLE} e WHERE ${where} ` +
-            `ORDER BY (SELECT MIN(v2.rowid) FROM ${CANONICAL_TABLE} v2 WHERE v2.id = e.id) ASC`;
+        let sql = `SELECT ${COLUMNS} FROM ${CANONICAL_TABLE} WHERE ${conditions.join(' AND ')} ORDER BY first_seq ASC`;
         const limit = filter?.limit;
         const paged = limit && limit > 0 && Number.isSafeInteger(limit);
         if (paged) {
@@ -92,7 +96,7 @@ export class SqliteCanonicalStore implements CanonicalStore {
             params.push(limit);
         }
         const rows = this.db.connection.prepare<unknown[], CanonicalRow>(sql).all(...params);
-        return (limit && !paged ? rows.slice(0, limit) : rows).map(row => this.rowToEntity(row));
+        return (limit && !paged ? rows.slice(0, limit) : rows).map((row) => this.rowToEntity(row));
     }
 
     async exists(id: string): Promise<boolean> {
@@ -104,12 +108,19 @@ export class SqliteCanonicalStore implements CanonicalStore {
         return row !== undefined;
     }
 
+    async count(): Promise<number> {
+        const row = this.db.connection
+            .prepare<[], { n: number }>(
+                `SELECT COUNT(*) AS n FROM ${CANONICAL_TABLE} WHERE is_latest = 1`,
+            )
+            .get();
+        return row?.n ?? 0;
+    }
+
     async create(
         input: Omit<Entity, 'id' | 'version' | 'createdAt' | 'updatedAt' | 'owner'>,
     ): Promise<Entity> {
         const now = new Date().toISOString();
-        // Spread first, then stamp generated fields — caller-supplied
-        // id/version/owner (via a raw cast) cannot override the store stamps.
         const entity: Entity = {
             ...input,
             id: randomUUID(),
@@ -118,12 +129,16 @@ export class SqliteCanonicalStore implements CanonicalStore {
             updatedAt: now,
             owner: 'canonical',
         };
-        this.db.connection
-            .prepare(
-                `INSERT INTO ${CANONICAL_TABLE} (id, version, kind, name, attributes, owner, created_at, updated_at) ` +
-                    `VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            )
-            .run(
+        const conn = this.db.connection;
+        const insert = conn.prepare(
+            `INSERT INTO ${CANONICAL_TABLE} (id, version, kind, name, attributes, owner, created_at, updated_at, is_latest, first_seq) ` +
+                `VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0)`,
+        );
+        const setSeq = conn.prepare(
+            `UPDATE ${CANONICAL_TABLE} SET first_seq = rowid WHERE rowid = ?`,
+        );
+        this.db.transaction(() => {
+            const info = insert.run(
                 entity.id,
                 entity.version,
                 entity.kind,
@@ -133,6 +148,8 @@ export class SqliteCanonicalStore implements CanonicalStore {
                 entity.createdAt,
                 entity.updatedAt,
             );
+            setSeq.run(info.lastInsertRowid);
+        });
         return entity;
     }
 
@@ -140,22 +157,21 @@ export class SqliteCanonicalStore implements CanonicalStore {
         id: string,
         patch: Partial<Pick<Entity, 'name' | 'attributes'>>,
     ): Promise<Entity> {
-        // Read latest → merge patch → INSERT N+1, all inside ONE transaction so a
-        // concurrent writer cannot collide on the same version (the composite PK
-        // would otherwise reject the duplicate). Prior rows are retained.
         const conn = this.db.connection;
-        const selectLatest = conn.prepare<[string], CanonicalRow>(
-            `SELECT ${COLUMNS} FROM ${CANONICAL_TABLE} WHERE id = ? ORDER BY version DESC LIMIT 1`,
+        const selectLatest = conn.prepare<[string], CanonicalRowWithSeq>(
+            `SELECT ${COLUMNS}, first_seq FROM ${CANONICAL_TABLE} WHERE id = ? ORDER BY version DESC LIMIT 1`,
+        );
+        const clearLatest = conn.prepare(
+            `UPDATE ${CANONICAL_TABLE} SET is_latest = 0 WHERE id = ? AND is_latest = 1`,
         );
         const insert = conn.prepare(
-            `INSERT INTO ${CANONICAL_TABLE} (id, version, kind, name, attributes, owner, created_at, updated_at) ` +
-                `VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO ${CANONICAL_TABLE} (id, version, kind, name, attributes, owner, created_at, updated_at, is_latest, first_seq) ` +
+                `VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
         );
 
         return this.db.transaction(() => {
             const row = selectLatest.get(id);
             if (!row) {
-                // Parity: local + postgres throw a plain Error on unknown id.
                 throw new Error(`Entity not found: ${id}`);
             }
             const current = this.rowToEntity(row);
@@ -165,6 +181,7 @@ export class SqliteCanonicalStore implements CanonicalStore {
                 version: current.version + 1,
                 updatedAt: new Date().toISOString(),
             };
+            clearLatest.run(id);
             insert.run(
                 next.id,
                 next.version,
@@ -174,6 +191,7 @@ export class SqliteCanonicalStore implements CanonicalStore {
                 next.owner,
                 next.createdAt,
                 next.updatedAt,
+                row.first_seq,
             );
             return next;
         });
@@ -209,6 +227,15 @@ export class SqliteCanonicalStore implements CanonicalStore {
      * (id, version) row is INSERTed.
      */
     async importSnapshot(entity: Entity): Promise<Entity> {
+        return this.db.transaction(() => this.importSnapshotInTx(entity));
+    }
+
+    async importSnapshotBatch(entities: readonly Entity[]): Promise<Entity[]> {
+        if (entities.length === 0) return [];
+        return this.db.transaction(() => entities.map((e) => this.importSnapshotInTx(e)));
+    }
+
+    private importSnapshotInTx(entity: Entity): Entity {
         const incomingVersion =
             typeof entity.version === 'number' && Number.isFinite(entity.version)
                 ? entity.version
@@ -219,7 +246,8 @@ export class SqliteCanonicalStore implements CanonicalStore {
             owner: 'canonical',
         };
 
-        const existingRow = this.db.connection
+        const conn = this.db.connection;
+        const existingRow = conn
             .prepare<[string, number], CanonicalRow>(
                 `SELECT ${COLUMNS} FROM ${CANONICAL_TABLE} WHERE id = ? AND version = ?`,
             )
@@ -227,10 +255,6 @@ export class SqliteCanonicalStore implements CanonicalStore {
 
         if (existingRow) {
             const existing = this.rowToEntity(existingRow);
-            // Same (id, version) already present — assert content equality
-            // (tampered-backup detection); idempotent on a true match. Both
-            // sides go through rowToEntity-shaped objects so JSON.stringify
-            // (key order = source enumeration order) compares apples to apples.
             assertContentMatch(
                 'canonical',
                 `${entity.id}@${incomingVersion}`,
@@ -240,10 +264,23 @@ export class SqliteCanonicalStore implements CanonicalStore {
             return existing;
         }
 
-        this.db.connection
+        const meta = conn
+            .prepare<[string], { max_ver: number | null; first_seq: number | null }>(
+                `SELECT MAX(version) AS max_ver, MIN(first_seq) AS first_seq FROM ${CANONICAL_TABLE} WHERE id = ?`,
+            )
+            .get(snapshot.id);
+
+        const isNewLatest = meta?.max_ver === null || meta?.max_ver === undefined || incomingVersion > meta.max_ver;
+        if (isNewLatest && meta?.max_ver !== null && meta?.max_ver !== undefined) {
+            conn.prepare(
+                `UPDATE ${CANONICAL_TABLE} SET is_latest = 0 WHERE id = ? AND is_latest = 1`,
+            ).run(snapshot.id);
+        }
+
+        const info = conn
             .prepare(
-                `INSERT INTO ${CANONICAL_TABLE} (id, version, kind, name, attributes, owner, created_at, updated_at) ` +
-                    `VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO ${CANONICAL_TABLE} (id, version, kind, name, attributes, owner, created_at, updated_at, is_latest, first_seq) ` +
+                    `VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
                 snapshot.id,
@@ -254,7 +291,15 @@ export class SqliteCanonicalStore implements CanonicalStore {
                 snapshot.owner,
                 snapshot.createdAt,
                 snapshot.updatedAt,
+                isNewLatest ? 1 : 0,
+                meta?.first_seq ?? 0,
             );
+
+        if (meta?.first_seq === null || meta?.first_seq === undefined || meta.first_seq === 0) {
+            conn.prepare(
+                `UPDATE ${CANONICAL_TABLE} SET first_seq = ? WHERE id = ?`,
+            ).run(info.lastInsertRowid, snapshot.id);
+        }
         return snapshot;
     }
 

@@ -45,7 +45,6 @@ import { createCluster, backendConfigFromEnv } from './adapters/factory.js';
 import type { ClusterWithPool } from './adapters/factory.js';
 import { ClusterKernel } from './kernel/cluster-kernel.js';
 import { PolicyEnforcedKernel } from './kernel/policy-enforced-kernel.js';
-import { formatClusterUri, parseClusterUri, isClusterUri } from './uri/index.js';
 import { evaluatePolicy, explainPolicyDecision, checkVisibility } from './policy/policy-engine.js';
 import { DEFAULT_POLICIES, DEFAULT_TRUST_ZONES, DEFAULT_VISIBILITY_RULES } from './policy/default-policies.js';
 import { INTERNAL_TRUSTED_PRINCIPAL } from './policy/index.js';
@@ -265,14 +264,14 @@ function loadPolicyConfig(): PolicyConfig | null {
     let raw: string;
     try {
         raw = readFileSync(POLICIES_FILE, 'utf-8');
-    } catch (err: any) {
-        throw new PolicyConfigError(POLICIES_FILE, `read failed: ${err.message}`);
+    } catch (err: unknown) {
+        throw new PolicyConfigError(POLICIES_FILE, `read failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     let parsed: unknown;
     try {
         parsed = JSON.parse(raw);
-    } catch (err: any) {
-        throw new PolicyConfigError(POLICIES_FILE, `JSON.parse failed: ${err.message}`);
+    } catch (err: unknown) {
+        throw new PolicyConfigError(POLICIES_FILE, `JSON.parse failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     // validatePolicyConfig throws PolicyConfigError on structural defects —
     // the cliCommand wrapper catches and maps to exit code 78.
@@ -389,21 +388,14 @@ function checkSelfApproval(
     );
 }
 
-function safeJsonParse(input: string, what: string): any {
+function safeJsonParse(input: string, what: string): unknown {
     try {
-        return JSON.parse(input);
-    } catch (err: any) {
-        // SURFACE-C-021 (Wave C1-Amend): pre-fix echoed V8's
-        // "Unexpected token } at position 42" without context. Operators
-        // counting characters into a multi-line CLI argument struggled.
-        // Post-fix:
-        //   - Echo a window of the input around the error position
-        //   - Show a caret pointing at the bad character (à la jq)
-        //   - Surface a sample of valid JSON shape per `what`
-        //   - Keep V8's original message at the top for completeness
-        process.stderr.write(`Invalid JSON for ${what}: ${err.message}\n`);
+        return JSON.parse(input) as unknown;
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        process.stderr.write(`Invalid JSON for ${what}: ${message}\n`);
 
-        const pos = locateJsonErrorPosition(input, err.message);
+        const pos = locateJsonErrorPosition(input, message);
         if (pos !== null && Number.isFinite(pos) && pos >= 0 && pos <= input.length) {
             // Show 40 chars of context on each side of the failing position.
             const winStart = Math.max(0, pos - 40);
@@ -818,7 +810,7 @@ function remediationForCode(code: string): string | undefined {
         case 'INVALID_REDACTION_RULE':
             return 'A redaction rule is malformed. Inspect the relevant policy file and correct the rule shape.';
         case 'INVALID_ROTATE_TIMESTAMP':
-            return 'Pass an ISO-8601 timestamp to the ledger rotate command.';
+            return 'Pass an ISO-8601 timestamp to LedgerStore.rotate(beforeTimestamp).';
         case 'ROTATE_BOUNDARY_IN_FUTURE':
             return 'Ledger rotate boundary cannot be in the future. Pass a past timestamp.';
         case 'INVALID_CLUSTER_URI':
@@ -1148,6 +1140,7 @@ program
         '  1   general failure (NOT_FOUND, COMMAND_NOT_VALIDATED, …)\n' +
         '  65  EX_DATAERR  — content/hash mismatches, import conflicts\n' +
         '  70  EX_SOFTWARE — corrupted store, command-queue corruption\n' +
+        '  73  EX_CANTCREAT — backup target already exists (pass --force)\n' +
         '  77  EX_NOPERM   — POLICY_DENIED\n' +
         '  78  EX_CONFIG   — invalid policy config or redaction rule\n' +
         'CI scripts can branch on these. Pass --help-exit-codes for the full table.',
@@ -1292,7 +1285,7 @@ entity
     .action(cliCommand(async (opts: { kind: string; name: string; attr: string }) => {
         const kernel = getKernel();
         const operator = resolveOperator(rootActor());
-        const attributes = safeJsonParse(opts.attr, '--attr');
+        const attributes = safeJsonParse(opts.attr, '--attr') as Record<string, unknown>;
 
         const result = await kernel.createEntity({
             kind: opts.kind,
@@ -1379,7 +1372,11 @@ program
     .action(cliCommand(async (commandJson: string) => {
         const kernel = getKernel();
         const operator = resolveOperator(rootActor());
-        const { verb, targetStore, payload } = safeJsonParse(commandJson, 'command JSON');
+        const { verb, targetStore, payload } = safeJsonParse(commandJson, 'command JSON') as {
+            verb: ClusterCommand['verb'];
+            targetStore: ClusterCommand['targetStore'];
+            payload: Record<string, unknown>;
+        };
 
         const command = await kernel.proposeMutation({
             verb,
@@ -1392,7 +1389,8 @@ program
         console.log(`  verb:   ${command.verb}`);
         console.log(`  target: ${command.targetStore}`);
         console.log(`  status: ${command.status}`);
-        console.log(`\nTo commit: db-cluster commit ${command.id}`);
+        console.log(`\nTo commit (dual-actor):   db-cluster commit ${command.id} --actor <approver-id>`);
+        console.log(`To commit (single-actor): db-cluster commit ${command.id} --self-approve --accept-soft-duty-bypass`);
     }));
 
 // --- commit ---
@@ -1771,17 +1769,8 @@ program
         );
 
         const { ClusterSDK } = await import('./sdk/cluster-sdk.js');
-        const { sanitizeArtifactForOutput, sanitizeEntityForOutput, sanitizeReceiptForOutput }
-            = await import('./mcp/sanitize.js');
-        const { sanitizeIndexRecordForOutput, sanitizeProvenanceEventForOutput }
-            = await import('./policy/store-output-sanitizers.js');
+        const { sanitizeResolvedObject } = await import('./policy/store-output-sanitizers.js');
 
-        // SURFACE-B-009 (Wave B1-Amend): pre-fix substituted
-        // `INTERNAL_TRUSTED_PRINCIPAL` here as well, suppressing the SDK
-        // warning. Now pass `config.principal` through unchanged — the
-        // SDK's `ClusterSDK` constructor emits the no-principal warning
-        // (cluster-sdk.ts:159-162) when policies are configured but no
-        // principal was supplied.
         const { backends, postgresUrl } = backendConfigFromEnv(CLUSTER_DIR);
         const sdk = policyConfigured
             ? new ClusterSDK({
@@ -1797,32 +1786,10 @@ program
         process.once('exit', () => sdk.sqliteDb?.close());
 
         const resolved = await sdk.resolve(uri);
-        // Belt-and-suspenders: even on the no-policy SDK path the CLI
-        // must not print `storagePath` (artifact) or raw ledger payload.
-        // SDK.resolve already sanitizes when policy-enforced; this is
-        // the unconditional CLI-output baseline.
-        // AGG-003 fix-up (Wave A3): cover all 5 store types. The
-        // pre-fix CLI baseline-sanitization only covered 3 of 5
-        // (artifact + canonical + receipt) and `cluster://index/<id>`
-        // / `cluster://ledger/<id>` printed raw IndexRecord.metadata
-        // / ProvenanceEvent.actorId+detail to stdout — captured in CI
-        // logs / shell history / piped consumers. Now mirrors the
-        // SDK's 5-arm coverage (which is unconditional after AGG-002).
-        let object: unknown = resolved.object;
-        if (resolved.store === 'artifact') {
-            object = sanitizeArtifactForOutput(resolved.object as any);
-        } else if (resolved.store === 'canonical') {
-            object = sanitizeEntityForOutput(resolved.object as any);
-        } else if (resolved.store === 'receipt') {
-            object = sanitizeReceiptForOutput(resolved.object as any);
-        } else if (resolved.store === 'index') {
-            object = sanitizeIndexRecordForOutput(resolved.object as any);
-        } else if (resolved.store === 'ledger') {
-            object = sanitizeProvenanceEventForOutput(resolved.object as any);
-        }
+        const sanitized = sanitizeResolvedObject(resolved);
         console.log(`Resolved: ${uri}`);
-        console.log(`  store: ${resolved.store}`);
-        console.log(`  object: ${JSON.stringify(object, null, 2)}`);
+        console.log(`  store: ${sanitized.store}`);
+        console.log(`  object: ${JSON.stringify(sanitized.object, null, 2)}`);
     }));
 
 // --- retrieve ---
@@ -2191,20 +2158,15 @@ stores
                     console.log('    Run: db-cluster stores migrate');
                 }
                 await pool.end();
-            } catch (err: any) {
-                // EGRESS-003 (Wave S2-A2): scrub absolute paths (e.g. a
-                // unix-socket path `/var/run/postgresql/.s.PGSQL.5432`) out of
-                // the surfaced connection error before printing.
+            } catch (err: unknown) {
                 console.error(`  ✗ Postgres connection failed: ${redactErrorMessage(err)}`);
                 process.exit(1);
             }
         } else if (canonicalBackend === 'sqlite') {
-            // Opening the database runs its migrations and proves the driver
-            // loads; a missing driver is SqliteDriverUnavailableError.
             try {
                 openStores();
                 console.log('  ✓ SQLite database: .db-cluster/sqlite/cluster.db');
-            } catch (err: any) {
+            } catch (err: unknown) {
                 console.error(`  ✗ SQLite backend unavailable: ${redactErrorMessage(err)}`);
                 process.exit(1);
             }
@@ -2560,17 +2522,14 @@ program
             throw new InvalidBackupError(`expected a backup object, got ${got}`);
         }
         if (opts.dryRun) {
-            // Dry-run path: parse the backup and report what WOULD be
-            // restored without invoking the mutation path. The Stores
-            // agent owns restore() itself; until it ships a `dryRun`
-            // option there, we surface a structural preview here.
+            const record = data as Record<string, unknown>;
             const preview = {
                 dryRun: true,
                 wouldRestore: {
-                    entities: Array.isArray((data as any).entities) ? (data as any).entities.length : 0,
-                    events: Array.isArray((data as any).events) ? (data as any).events.length : 0,
-                    receipts: Array.isArray((data as any).receipts) ? (data as any).receipts.length : 0,
-                    artifacts: Array.isArray((data as any).artifacts) ? (data as any).artifacts.length : 0,
+                    entities: Array.isArray(record.entities) ? record.entities.length : 0,
+                    events: Array.isArray(record.events) ? record.events.length : 0,
+                    receipts: Array.isArray(record.receipts) ? record.receipts.length : 0,
+                    artifacts: Array.isArray(record.artifacts) ? record.artifacts.length : 0,
                 },
             };
             if (opts.json) {
@@ -2581,7 +2540,7 @@ program
             }
             return;
         }
-        const result = await restore(stores, data);
+        const result = await restore(stores, data as import('./ops/backup.js').ClusterBackup);
         if (opts.json) {
             console.log(JSON.stringify(result, null, 2));
         } else if (!cliQuiet) {

@@ -44,7 +44,9 @@ import {
     checkCommandReceiptBijection,
     checkProvenanceReferencesValid,
     checkReceiptsProvenanceValid,
+    createIntegrityCheckContext,
 } from './integrity-checks.js';
+import { mapConcurrent } from '../util/concurrency.js';
 
 export interface VerifyOptions {
     /** Max records to sample per store (default: 100) */
@@ -114,6 +116,7 @@ export interface VerifyOptions {
 export async function verify(stores: ClusterStores, options?: VerifyOptions): Promise<ClusterHealth> {
     const limit = options?.sampleLimit ?? 100;
     const checks: HealthCheck[] = [];
+    const checkCtx = createIntegrityCheckContext();
     const onProgress = options?.onProgress;
     // 4 legacy checks + 4 new integrity checks (PROV-003).
     const totalSteps = 8;
@@ -132,45 +135,45 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
     try {
         const records = await stores.index.search({ limit });
         let staleCount = 0;
-        let missingCount = 0;
 
-        for (const record of records) {
+        const missingFlags = await mapConcurrent(records, 12, async (record) => {
             if (record.sourceStore === 'canonical') {
-                const exists = await stores.canonical.exists(record.sourceId);
-                if (!exists) {
-                    missingCount++;
-                }
-            } else if (record.sourceStore === 'artifact') {
-                const exists = await stores.artifact.exists(record.sourceId);
-                if (!exists) {
-                    missingCount++;
-                }
-            } else if (record.sourceStore === 'ledger') {
-                // RETR-006: ledger-sourced index records were silently skipped.
-                // A ledger record pointing at a deleted event is a missing
-                // reference, mirroring the canonical/artifact arms. getEvent
-                // throws on tamper (PROV-004) — an integrity concern handled by
-                // the ledger-chain walk, not an orphan — so treat a throw as
-                // "present".
-                let present = true;
+                return !(await stores.canonical.exists(record.sourceId));
+            }
+            if (record.sourceStore === 'artifact') {
+                return !(await stores.artifact.exists(record.sourceId));
+            }
+            if (record.sourceStore === 'ledger') {
                 try {
-                    present = (await stores.ledger.getEvent(record.sourceId)) !== null;
+                    return (await stores.ledger.getEvent(record.sourceId)) === null;
                 } catch {
-                    present = true;
-                }
-                if (!present) {
-                    missingCount++;
+                    return false;
                 }
             }
-        }
+            return false;
+        });
+        const missingCount = missingFlags.filter(Boolean).length;
 
-        // Check staleness for canonical entities
+        // Check staleness for canonical entities using an in-memory map built
+        // from index records — zero per-entity index.search calls in the loop.
         const entities = await stores.canonical.list({ limit });
+        const canonicalRecords =
+            records.length < limit
+                ? records.filter((r) => r.sourceStore === 'canonical')
+                : await stores.index.search({ sourceStore: 'canonical', limit: 100_000 });
+        const textsByCanonicalId = new Map<string, Set<string>>();
+        for (const rec of canonicalRecords) {
+            let texts = textsByCanonicalId.get(rec.sourceId);
+            if (!texts) {
+                texts = new Set();
+                textsByCanonicalId.set(rec.sourceId, texts);
+            }
+            texts.add(rec.text);
+        }
         for (const entity of entities) {
             const expectedText = `${entity.kind}: ${entity.name}`;
-            const indexResults = await stores.index.search({ text: expectedText, limit: 1 });
-            const match = indexResults.find((r) => r.sourceId === entity.id);
-            if (!match) {
+            const texts = textsByCanonicalId.get(entity.id);
+            if (!texts || !texts.has(expectedText)) {
                 staleCount++;
             }
         }
@@ -214,13 +217,13 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
                 repairAvailable: false,
             });
         }
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'index_references_valid',
             store: 'index',
             status: 'unreachable',
             severity: 'error',
-            message: `Index verification failed: ${err.message}`,
+            message: `Index verification failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the index file under the cluster data directory.',
@@ -237,7 +240,7 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
     // role, alongside receipts_provenance_valid, in catching a single-store
     // ledger head-truncation that ledger_integrity_chain is blind to.
     tick('provenance_references_valid');
-    checks.push(await checkProvenanceReferencesValid(stores, limit));
+    checks.push(await checkProvenanceReferencesValid(stores, limit, checkCtx));
 
     // --- No orphaned mutations (STORES-R2-003) ---
     // Wave A2 added mutation_orphaned events on receipt failure (KERNEL-R009)
@@ -258,12 +261,6 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
     try {
         const orphanCount = await stores.ledger.countEvents({
             action: 'mutation_orphaned',
-        });
-        // Keep the sample-fetch bounded so callers that override `limit`
-        // still control memory pressure during verify().
-        await stores.ledger.listEvents({
-            action: 'mutation_orphaned',
-            limit,
         });
 
         if (orphanCount > 0) {
@@ -294,13 +291,13 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
                 repairAvailable: false,
             });
         }
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'no_orphaned_mutations',
             store: 'ledger',
             status: 'unreachable',
             severity: 'error',
-            message: `Orphan verification failed: ${err.message}`,
+            message: `Orphan verification failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the ledger events.json file for corruption.',
@@ -316,7 +313,7 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
     // receipt's provenanceEventId no longer resolves — even though
     // ledger_integrity_chain (relaxed-genesis) is blind to the truncated head.
     tick('receipts_provenance_valid');
-    checks.push(await checkReceiptsProvenanceValid(stores, limit));
+    checks.push(await checkReceiptsProvenanceValid(stores, limit, checkCtx));
 
     // =====================================================================
     // Wave S2-A1 (PROV-003) — tamper-detecting checks. These prove the bytes
@@ -340,7 +337,7 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
     // legitimate rotate() — whose first retained record points at an archived
     // predecessor — no longer false-flags as corrupt; see that helper's doc.
     tick('ledger_integrity_chain');
-    checks.push(await checkLedgerIntegrityChain(stores));
+    checks.push(await checkLedgerIntegrityChain(stores, checkCtx));
 
     // --- (7) Command ↔ receipt bijection (BOTH directions, PROV-003) ---
     // Every committed command has exactly one receipt; every receipt's
@@ -363,7 +360,7 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
     // the pinned check-set contract (7 checks, no bijection) holds.
     tick('command_receipt_bijection');
     if (options?.commandQueue) {
-        checks.push(await checkCommandReceiptBijection(stores, options.commandQueue));
+        checks.push(await checkCommandReceiptBijection(stores, options.commandQueue, checkCtx));
     }
 
     // --- (8) Canonical lineage intact (version-chain gaps + missing `previous`) ---
@@ -384,23 +381,19 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
         // (a) Version-chain gaps. `listVersions` is capability-guarded so an
         // adapter that has not yet adopted versioning is reported as unverified
         // rather than crashing.
-        const hasListVersions = typeof (stores.canonical as any).listVersions === 'function';
+        const hasListVersions = typeof (stores.canonical as { listVersions?: unknown }).listVersions === 'function';
         if (hasListVersions) {
             const entities = await stores.canonical.list({ limit });
-            const seenIds = new Set<string>();
-            for (const entity of entities) {
-                if (seenIds.has(entity.id)) continue;
-                seenIds.add(entity.id);
+            const uniqueEntities = Array.from(new Map(entities.map((e) => [e.id, e])).values());
+            const versionResults = await mapConcurrent(uniqueEntities, 12, async (entity) => {
                 const versions = await stores.canonical.listVersions(entity.id);
-                if (versions.length === 0) continue;
+                if (versions.length === 0) return null;
                 const nums = versions
                     .map((v) => v.version)
                     .filter((n) => typeof n === 'number')
                     .sort((a, b) => a - b);
-                if (nums.length === 0) continue;
+                if (nums.length === 0) return null;
                 const maxVersion = nums[nums.length - 1];
-                // Expect a contiguous 1..maxVersion run with no duplicates and
-                // no holes.
                 const expected = new Set<number>();
                 for (let v = 1; v <= maxVersion; v++) expected.add(v);
                 const present = new Set(nums);
@@ -409,13 +402,17 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
                     if (!present.has(v)) missing.push(v);
                 }
                 if (missing.length > 0 || present.size !== expected.size) {
+                    return (
+                        `entity ${entity.id}: have versions [${nums.join(',')}], expected 1..${maxVersion}` +
+                        (missing.length ? ` (missing ${missing.join(',')})` : '')
+                    );
+                }
+                return null;
+            });
+            for (const detail of versionResults) {
+                if (detail) {
                     versionGapCount++;
-                    if (gapDetails.length < 5) {
-                        gapDetails.push(
-                            `entity ${entity.id}: have versions [${nums.join(',')}], expected 1..${maxVersion}` +
-                                (missing.length ? ` (missing ${missing.join(',')})` : ''),
-                        );
-                    }
+                    if (gapDetails.length < 5) gapDetails.push(detail);
                 }
             }
         }
@@ -487,13 +484,13 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
                 repairAvailable: false,
             });
         }
-    } catch (err: any) {
+    } catch (err: unknown) {
         checks.push({
             name: 'canonical_lineage_intact',
             store: 'canonical',
             status: 'unreachable',
             severity: 'error',
-            message: `Canonical lineage verification failed: ${err.message}`,
+            message: `Canonical lineage verification failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the canonical entities.json file for corruption.',

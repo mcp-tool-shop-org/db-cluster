@@ -4,7 +4,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ClusterStores } from '../contracts/index.js';
 import type { Entity } from '../types/entity.js';
@@ -14,6 +14,7 @@ import type { Receipt } from '../types/receipt.js';
 import type { Command } from '../types/command.js';
 import { ImportSnapshotNotSupportedError, InvalidBackupError } from './errors.js';
 import { assertContentMatch, BackupTargetExistsError } from '../adapters/local/errors.js';
+import { buildRandomTmpPath } from '../util/tmp-paths.js';
 
 /**
  * Extract the stable identity-bearing fields from an Artifact metadata record
@@ -218,7 +219,22 @@ export async function backup(stores: ClusterStores, options?: BackupOptions): Pr
     const includeContent = options?.includeContent ?? true;
     const onProgress = options?.onProgress;
 
-    const entities = await stores.canonical.list({});
+    const latestEntities = await stores.canonical.list({});
+    const entities: Entity[] = [];
+    const canonicalListVersions = (
+        stores.canonical as { listVersions?: (id: string) => Promise<Entity[]> }
+    ).listVersions;
+    for (const latest of latestEntities) {
+        if (typeof canonicalListVersions === 'function') {
+            const versions = await canonicalListVersions.call(stores.canonical, latest.id);
+            if (versions.length > 0) {
+                const sorted = [...versions].sort((a, b) => (a.version ?? 1) - (b.version ?? 1));
+                entities.push(...sorted);
+                continue;
+            }
+        }
+        entities.push(latest);
+    }
     const artifacts = await stores.artifact.list({});
     const events = await stores.ledger.listEvents({});
     const receipts = await stores.ledger.listReceipts({});
@@ -311,10 +327,12 @@ export async function backup(stores: ClusterStores, options?: BackupOptions): Pr
         staging,
     };
 
-    // STORES-C-006: optional library-level write. The overwrite guard ran
-    // above; this is just the materialization.
+    // STORES-C-006: optional library-level atomic write. The overwrite guard ran
+    // above; write to a random sibling .tmp and rename atomically into place.
     if (options?.outputPath) {
-        writeFileSync(options.outputPath, JSON.stringify(result, null, 2), 'utf-8');
+        const tmpPath = buildRandomTmpPath(options.outputPath);
+        writeFileSync(tmpPath, JSON.stringify(result, null, 2), 'utf-8');
+        renameSync(tmpPath, options.outputPath);
         try {
             onProgress?.(total, total, `wrote ${options.outputPath}`);
         } catch {
@@ -413,34 +431,61 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
     if (typeof canonicalImport !== 'function') {
         throw new ImportSnapshotNotSupportedError('canonical', 'importSnapshot');
     }
-    for (const entity of data.entities) {
+    const canonicalGetVersion = (
+        stores.canonical as { getVersion?: (id: string, version: number) => Promise<Entity | null> }
+    ).getVersion;
+    const seenEntityVersions = new Map<string, Entity>();
+    const toImportEntities: Entity[] = [];
+    for (const rawEntity of data.entities) {
+        const version = rawEntity.version ?? 1;
+        const entity: Entity = rawEntity.version === undefined ? { ...rawEntity, version } : rawEntity;
+        const versionKey = `${entity.id}@${version}`;
         try {
-            const existsAlready = await stores.canonical.exists(entity.id);
-            if (existsAlready) {
-                // STORES-B-003 / Wave A4 fix-up: verify byte-equivalence before
-                // declaring an idempotent skip. Pre-fix, restore() short-circuited
-                // on exists() without ever calling importSnapshot() — so the new
-                // ImportConflictError path inside the adapter was unreachable from
-                // the end-to-end backup→restore flow, and a tampered backup with
-                // a matching id but altered fields still silently masked. Calling
-                // assertContentMatch here surfaces the mismatch via the
-                // surrounding try/catch into result.entities.errors[].
-                const existing = await stores.canonical.get(entity.id);
-                if (existing) {
-                    assertContentMatch('canonical', entity.id, existing as unknown as Record<string, unknown>, entity as unknown as Record<string, unknown>);
+            let existing: Entity | null = seenEntityVersions.get(versionKey) ?? null;
+            if (!existing) {
+                if (typeof canonicalGetVersion === 'function') {
+                    existing = await canonicalGetVersion.call(stores.canonical, entity.id, version);
+                } else if (await stores.canonical.exists(entity.id)) {
+                    const current = await stores.canonical.get(entity.id);
+                    if (current && (current.version ?? 1) === version) {
+                        existing = current;
+                    }
                 }
+            }
+            if (existing) {
+                const normalizedExisting =
+                    existing.version === undefined ? { ...existing, version: 1 } : existing;
+                assertContentMatch(
+                    'canonical',
+                    versionKey,
+                    normalizedExisting as unknown as Record<string, unknown>,
+                    entity as unknown as Record<string, unknown>,
+                );
                 result.entities.skipped++;
             } else {
+                seenEntityVersions.set(versionKey, entity);
                 if (!dryRun) {
-                    await canonicalImport.call(stores.canonical, entity);
+                    toImportEntities.push(entity);
                 }
                 result.entities.created++;
             }
-        } catch (err: any) {
-            result.entities.errors.push(`Entity ${entity.id}: ${err.message}`);
+        } catch (err: unknown) {
+            result.entities.errors.push(`Entity ${entity.id}: ${err instanceof Error ? err.message : String(err)}`);
         }
         current++;
-        tick(`entity ${entity.id}`);
+        tick(`entity ${versionKey}`);
+    }
+    if (!dryRun && toImportEntities.length > 0) {
+        const canonicalImportBatch = (
+            stores.canonical as { importSnapshotBatch?: (items: Entity[]) => Promise<Entity[]> }
+        ).importSnapshotBatch;
+        if (typeof canonicalImportBatch === 'function') {
+            await canonicalImportBatch.call(stores.canonical, toImportEntities);
+        } else {
+            for (const entity of toImportEntities) {
+                await canonicalImport.call(stores.canonical, entity);
+            }
+        }
     }
 
     // Restore artifacts (from snapshots if available, otherwise metadata-only).
@@ -500,8 +545,8 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
                         `Artifact ${snapshot.metadata.id}: no content in backup (metadata-only)`,
                     );
                 }
-            } catch (err: any) {
-                result.artifacts.errors.push(`Artifact ${snapshot.metadata.id}: ${err.message}`);
+            } catch (err: unknown) {
+                result.artifacts.errors.push(`Artifact ${snapshot.metadata.id}: ${err instanceof Error ? err.message : String(err)}`);
             }
             current++;
             tick(`artifact ${snapshot.metadata.id}`);
@@ -516,29 +561,36 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
     if (data.events.length > 0 && typeof ledgerImportEvent !== 'function') {
         throw new ImportSnapshotNotSupportedError('ledger', 'importEvent');
     }
+    const toImportEvents: ProvenanceEvent[] = [];
     for (const event of data.events) {
         try {
             const existing = await stores.ledger.getEvent(event.id);
             if (existing) {
-                // STORES-B-003 / Wave A4 fix-up: events are append-only by
-                // intent, but a tampered backup could still try to overlay an
-                // existing event id with altered detail/actorId/parentEventId.
-                // Apply the same byte-equivalence gate as entities/artifacts
-                // for symmetry — the silent first-write-wins hole would
-                // otherwise persist on this arm.
                 assertContentMatch('ledger-event', event.id, existing as unknown as Record<string, unknown>, event as unknown as Record<string, unknown>);
                 result.events.skipped++;
             } else {
                 if (!dryRun) {
-                    await ledgerImportEvent!.call(stores.ledger, event);
+                    toImportEvents.push(event);
                 }
                 result.events.created++;
             }
-        } catch (err: any) {
-            result.events.errors.push(`Event ${event.id}: ${err.message}`);
+        } catch (err: unknown) {
+            result.events.errors.push(`Event ${event.id}: ${err instanceof Error ? err.message : String(err)}`);
         }
         current++;
         tick(`event ${event.id}`);
+    }
+    if (!dryRun && toImportEvents.length > 0) {
+        const ledgerImportEventBatch = (
+            stores.ledger as { importEventBatch?: (items: ProvenanceEvent[]) => Promise<ProvenanceEvent[]> }
+        ).importEventBatch;
+        if (typeof ledgerImportEventBatch === 'function') {
+            await ledgerImportEventBatch.call(stores.ledger, toImportEvents);
+        } else {
+            for (const event of toImportEvents) {
+                await ledgerImportEvent!.call(stores.ledger, event);
+            }
+        }
     }
 
     // Restore receipts — same story as events: `appendReceipt()` re-numbers
@@ -547,26 +599,36 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
     if (data.receipts.length > 0 && typeof ledgerImportReceipt !== 'function') {
         throw new ImportSnapshotNotSupportedError('ledger', 'importReceipt');
     }
+    const toImportReceipts: Receipt[] = [];
     for (const receipt of data.receipts) {
         try {
             const existing = await stores.ledger.getReceipt(receipt.id);
             if (existing) {
-                // STORES-B-003 / Wave A4 fix-up: same byte-equivalence gate
-                // as events for symmetry. A tampered backup could overlay an
-                // existing receipt id with altered resultSummary/affectedIds.
                 assertContentMatch('ledger-receipt', receipt.id, existing as unknown as Record<string, unknown>, receipt as unknown as Record<string, unknown>);
                 result.receipts.skipped++;
             } else {
                 if (!dryRun) {
-                    await ledgerImportReceipt!.call(stores.ledger, receipt);
+                    toImportReceipts.push(receipt);
                 }
                 result.receipts.created++;
             }
-        } catch (err: any) {
-            result.receipts.errors.push(`Receipt ${receipt.id}: ${err.message}`);
+        } catch (err: unknown) {
+            result.receipts.errors.push(`Receipt ${receipt.id}: ${err instanceof Error ? err.message : String(err)}`);
         }
         current++;
         tick(`receipt ${receipt.id}`);
+    }
+    if (!dryRun && toImportReceipts.length > 0) {
+        const ledgerImportReceiptBatch = (
+            stores.ledger as { importReceiptBatch?: (items: Receipt[]) => Promise<Receipt[]> }
+        ).importReceiptBatch;
+        if (typeof ledgerImportReceiptBatch === 'function') {
+            await ledgerImportReceiptBatch.call(stores.ledger, toImportReceipts);
+        } else {
+            for (const receipt of toImportReceipts) {
+                await ledgerImportReceipt!.call(stores.ledger, receipt);
+            }
+        }
     }
 
     // Rebuild index after restore (skipped on dry-run).
@@ -580,8 +642,13 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
     // Restore commands if command queue provided
     if (data.commands && options?.commandQueue) {
         if (!dryRun) {
-            for (const command of data.commands) {
-                options.commandQueue.save(command);
+            const cq = options.commandQueue as { save(command: Command): void; saveBatch?: (commands: Command[]) => void; list(): Command[] };
+            if (typeof cq.saveBatch === 'function') {
+                cq.saveBatch(data.commands);
+            } else {
+                for (const command of data.commands) {
+                    cq.save(command);
+                }
             }
         }
         result.commands = { restored: data.commands.length };
@@ -624,11 +691,13 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
                     continue;
                 }
                 if (!dryRun) {
-                    writeFileSync(targetPath, buf);
+                    const tmpPath = buildRandomTmpPath(targetPath);
+                    writeFileSync(tmpPath, buf);
+                    renameSync(tmpPath, targetPath);
                 }
                 stagingResult.restored++;
-            } catch (err: any) {
-                stagingResult.errors.push(`Staging entry ${entry.contentHash}: ${err.message}`);
+            } catch (err: unknown) {
+                stagingResult.errors.push(`Staging entry ${entry.contentHash}: ${err instanceof Error ? err.message : String(err)}`);
             }
             current++;
             tick(`staging ${entry.contentHash.slice(0, 8)}`);

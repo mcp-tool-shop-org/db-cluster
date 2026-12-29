@@ -6,19 +6,19 @@ Complete list of tools exposed by `db-cluster-mcp`.
 
 | Tool | Parameters | Returns |
 |------|-----------|---------|
-| `cluster_find_sources` | `query: string`, `limit?: number` | Index records + resolved entities + artifacts |
-| `cluster_retrieve_bundle` | `query: string`, `limit?: number` | Evidence bundle (owner truth, freshness, gaps, confidence) |
+| `cluster_find_sources` | `query: string`, `limit?: number`, `offset?: number` | Index records + resolved entities + artifacts |
+| `cluster_retrieve_bundle` | `query: string`, `limit?: number`, `offset?: number` | Evidence bundle (owner truth, freshness, gaps, confidence) |
 | `cluster_explain_retrieval` | `query: string`, `limit?: number` | Summary, resolved count, missing count, freshness |
 | `cluster_resolve` | `uri: string` | Store name + owner-store object |
-| `cluster_trace` | `uri: string`, `depth?: number` | Provenance graph (nodes + edges) |
+| `cluster_trace` | `uri: string`, `direction?: 'backward' \| 'forward' \| 'bidirectional'`, `depth?: number` | Provenance graph (nodes + edges) |
 | `cluster_why` | `uri: string` | Human-readable explanation string |
 | `cluster_inspect_command` | `commandId: string` | Full command lifecycle state |
-| `cluster_list_receipts` | `limit?: number`, `since?: string` | Array of mutation receipts |
+| `cluster_list_receipts` | `commandId?: string`, `limit?: number` | Array of mutation receipts |
 | `cluster_list_entity_versions` | `id: string` | Array of entity versions (oldest-first, redacted per version) |
 | `cluster_get_entity_version` | `id: string`, `version: number` | One entity version (redacted) or null |
 | `cluster_list_commands` | `status?: string` | Array of commands (per-item gated + redacted) |
-| `cluster_policy_explain` | `principal: Principal`, `resource?: string` | Policy decision explanation |
-| `cluster_policy_test` | `principal: Principal`, `actions: Action[]` | Per-action decision results |
+| `cluster_policy_explain` | `principal: Principal`, `capability: Capability`, `resourceUri?: string`, `ownerStore?: string`, `entityKind?: string`, `commandVerb?: string` | Policy decision explanation |
+| `cluster_policy_test` | `scenario: string`, `principal: Principal`, `actions: Action[]` | Per-action decision results |
 
 ## Staged-only tools (no store writes)
 

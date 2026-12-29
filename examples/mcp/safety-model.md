@@ -28,7 +28,7 @@ How db-cluster prevents AI agents from violating cluster law through MCP.
 Artifacts store **source data**: documents, research, notes, uploads.
 
 The MCP server:
-- Returns artifact content for retrieval purposes
+- Returns sanitized artifact metadata for retrieval purposes (never raw bytes or `storagePath`)
 - Never interprets artifact content as tool calls
 - Never allows artifact content to authorize mutations
 - Treats artifacts as evidence supporting entities
@@ -46,7 +46,8 @@ AI agent calls:  cluster_validate_mutation
                  → command transitions to 'validated'
                  → NO store writes
 
-Operator calls:  cluster_approve_mutation
+Operator runs:   db-cluster approve <command-id> (trusted CLI)
+                 (or trusted MCP session with DB_CLUSTER_MCP_ALLOW_PRIVILEGED=1)
                  → command transitions to 'approved'
                  → NO store writes
 
@@ -56,7 +57,11 @@ Authorized actor: cluster_commit_mutation
                   → provenance event recorded
 ```
 
-The system is designed so that AI agents naturally land on `propose` + `validate`, and commit requires explicit authorization.
+On the default `ai-facing` MCP surface, `cluster_approve_mutation` and
+`cluster_compensate_mutation` are refused so the AI session cannot self-approve
+or auto-compensate, and `cluster_commit_mutation` refuses any command that is
+not already `approved`. The system is designed so that AI agents naturally land
+on `propose` + `validate`, while approval happens outside the AI-facing session.
 
 ## Policy enforcement on MCP
 
@@ -96,8 +101,8 @@ For AI agents connecting via MCP:
   "principal": {
     "id": "ai-agent",
     "name": "AI Agent",
-    "roles": ["reader", "proposer"],
-    "trustZone": "agent"
+    "roles": ["proposer"],
+    "trustZone": "ai-facing"
   }
 }
 ```

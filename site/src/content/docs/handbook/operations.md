@@ -20,7 +20,7 @@ npx db-cluster doctor [--json]
 - Index store reachable, count consistent.
 - Ledger store reachable, last event timestamp readable.
 - Postgres (when `DB_CLUSTER_CANONICAL_BACKEND=postgres`) — the pool answers a query and the required tables exist.
-- Policy file loadable (if `DB_CLUSTER_POLICIES_FILE` set).
+- Policy file loadable (when `<CLUSTER_DIR>/policies.json` is present).
 
 Output is a list of `HealthCheck` objects (`status` ∈ `healthy | degraded | unverified | missing | stale | unreachable | corrupt`), with the cluster-level worst-of severity ordering applied.
 

@@ -54,9 +54,9 @@ const sdk = new ClusterSDK({
 
 ### Postgres canonical backend
 
-For a Postgres canonical backend, configure the cluster directory's adapter
-factory (see `docs/store-contracts.md` and `createCluster`). The SDK reads
-the resulting cluster from `clusterDir`.
+Pass `backends: { canonical: 'postgres' }` and `postgresUrl` in `SDKOptions`
+(or `backends: { canonical: 'sqlite' }` for SQLite). Call `await sdk.close()`
+when finished to release the Postgres pool or SQLite handle.
 
 ## Methods
 
@@ -125,7 +125,7 @@ Get the full provenance graph for an object.
 ```typescript
 const graph = await sdk.traceObject('cluster://canonical/entity-id');
 for (const node of graph.nodes) {
-    console.log(node.action, node.actorId, node.timestamp);
+    console.log(node.type, node.uri, node.ownerStore, node.label);
 }
 ```
 
@@ -238,10 +238,11 @@ const result = sdk.policyExplain({
     principal: {
         id: 'agent',
         name: 'Agent',
-        roles: ['agent'],
-        trustZone: 'agent',
+        roles: ['observer'],
+        trustZone: 'ai-facing',
     },
-    resource: 'cluster://canonical/entity-id',
+    capability: 'read_owner_truth',
+    resourceUri: 'cluster://canonical/entity-id',
 });
 ```
 
@@ -251,15 +252,16 @@ Test policy actions.
 
 ```typescript
 const result = sdk.policyTest({
+    scenario: 'external-read-vs-commit',
     principal: {
         id: 'external',
         name: 'External Caller',
-        roles: ['external'],
+        roles: ['observer'],
         trustZone: 'external',
     },
     actions: [
-        { verb: 'read', store: 'canonical' },
-        { verb: 'write', store: 'canonical' },
+        { capability: 'read_owner_truth', ownerStore: 'canonical' },
+        { capability: 'commit_command', ownerStore: 'canonical' },
     ],
 });
 // result.results[0].decision === 'allow'

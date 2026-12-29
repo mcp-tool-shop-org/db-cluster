@@ -68,20 +68,16 @@ export function buildArtifactIndexText(artifact: Artifact, content: string): str
 export async function indexArtifactContent(stores: ClusterStores): Promise<ContentIndexResult> {
     const artifacts = await stores.artifact.list({});
     const errors: string[] = [];
-    let indexed = 0;
+    const pendingRecords: Array<{
+        sourceId: string;
+        sourceStore: 'artifact';
+        text: string;
+        metadata: Record<string, unknown>;
+    }> = [];
 
     for (const artifact of artifacts) {
         try {
-            // PROV-001 (Wave S2-A1): the hardened getContent re-hashes the
-            // on-disk bytes vs contentHash and THROWS on mismatch. A throw is
-            // caught below and surfaced LOUDLY — the artifact is NOT indexed,
-            // so poisoned content can never enter the search index.
             const contentBuf = await stores.artifact.getContent(artifact.id);
-            // PROV-001 defense-in-depth: re-hash the returned bytes against the
-            // recorded contentHash with an adjacent `createHash('sha256')` check
-            // before indexing. A tampered blob is refused even if the adapter
-            // has not yet adopted verify-on-read — poisoned content never enters
-            // the search index. Throwing routes into the integrity-aware catch.
             if (contentBuf) {
                 const actualHash = createHash('sha256').update(contentBuf).digest('hex');
                 if (actualHash !== artifact.contentHash) {
@@ -99,11 +95,10 @@ export async function indexArtifactContent(stores: ClusterStores): Promise<Conte
                 const content = contentBuf.toString('utf-8');
                 indexText = buildArtifactIndexText(artifact, content);
             } else {
-                // Non-text artifacts: index by filename and version only
                 indexText = `${artifact.filename} v${artifact.version}`;
             }
 
-            await stores.index.index({
+            pendingRecords.push({
                 sourceId: artifact.id,
                 sourceStore: 'artifact',
                 text: indexText,
@@ -113,16 +108,41 @@ export async function indexArtifactContent(stores: ClusterStores): Promise<Conte
                     version: artifact.version,
                 },
             });
-            indexed++;
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : String(err);
             if (isContentIntegrityError(err)) {
                 errors.push(
                     `Refusing to index artifact ${artifact.id} (${artifact.filename}): content integrity ` +
                         `check failed — the on-disk bytes do not hash to the recorded contentHash ` +
-                        `(tampered blob). ${err.message ?? ''}`.trim(),
+                        `(tampered blob). ${message}`.trim(),
                 );
             } else {
-                errors.push(`Failed to index artifact ${artifact.id}: ${err.message}`);
+                errors.push(`Failed to index artifact ${artifact.id}: ${message}`);
+            }
+        }
+    }
+
+    let indexed = 0;
+    if (pendingRecords.length > 0) {
+        if (typeof stores.index.indexBatch === 'function') {
+            try {
+                await stores.index.indexBatch(pendingRecords);
+                indexed = pendingRecords.length;
+            } catch (err: unknown) {
+                const message = err instanceof Error ? err.message : String(err);
+                for (const rec of pendingRecords) {
+                    errors.push(`Failed to index artifact ${rec.sourceId}: ${message}`);
+                }
+            }
+        } else {
+            for (const rec of pendingRecords) {
+                try {
+                    await stores.index.index(rec);
+                    indexed++;
+                } catch (err: unknown) {
+                    const message = err instanceof Error ? err.message : String(err);
+                    errors.push(`Failed to index artifact ${rec.sourceId}: ${message}`);
+                }
             }
         }
     }

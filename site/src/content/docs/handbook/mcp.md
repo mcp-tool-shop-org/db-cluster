@@ -1,29 +1,32 @@
 ---
 title: MCP Integration
-description: 16 tools with safety annotations. AiErrorEnvelope shape. The AI-agent guide.
+description: 19 tools with MCP-spec hints. AiErrorEnvelope wire shape. The AI-agent guide.
 sidebar:
   order: 5
 ---
 
-db-cluster ships an MCP server (`db-cluster-mcp`) that exposes 16 typed tools to AI agents over stdio. Every tool carries safety annotations the model can branch on; every error response is a structured `AiErrorEnvelope`.
+db-cluster ships an MCP server (`db-cluster-mcp`) that exposes 19 typed tools to AI agents over stdio. Every tool carries explicit MCP-spec annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) plus `_meta['io.dbcluster/classification']`; every error response sets `isError: true` with a structured error envelope in `content[0].text`.
 
 ## Default trust posture (ai-facing + redaction)
 
 **The MCP server defaults to the `ai-facing` trust zone with redaction ON.** With
-no policy environment variables set, it applies the default ai-facing policies +
+no policy environment variables set, it applies the default `ai-facing` policies +
 redaction rather than running as a fully-trusted in-process kernel:
 
-- Artifact content and sensitive entity attributes are **stripped at the boundary
-  by default** — no tool returns raw artifact bytes.
-- **Write tools enforce approval** — `cluster_commit_mutation` and
-  `cluster_compensate_mutation` refuse to write unless the command is in
-  `approved` status. The refusal is a structured `AiErrorEnvelope`, not a partial
-  write; the caller must run `cluster_approve_mutation` first.
+- Artifact content, `storagePath`, and sensitive entity attributes are **stripped at the boundary by default** — no tool returns raw artifact bytes.
+- **Write and approval tools enforce separation of duties** — on the default
+  `ai-facing` surface, `cluster_approve_mutation` and
+  `cluster_compensate_mutation` are refused so an AI session cannot self-approve
+  or auto-compensate, and `cluster_commit_mutation` refuses to write unless an
+  independent operator has already moved the command to `approved` status (via
+  the CLI or a privileged session). Every refusal returns `isError: true` with a
+  structured error envelope, never a partial write.
 
-To run the server in a trusted operator context with the privileged (`internal` /
-`cluster-admin`) posture, **explicitly opt in** via an environment flag —
-provisionally `DB_CLUSTER_MCP_ALLOW_PRIVILEGED` (final name in the release notes).
-The default flip is MCP-surface only; the in-process [SDK](../sdk/) and the
+To run the server in a trusted non-AI operator context with the privileged
+(`internal` / `cluster-admin`) posture, **explicitly opt in** by setting
+`DB_CLUSTER_MCP_ALLOW_PRIVILEGED=1`. You can also pin the non-privileged
+boundary zone with `DB_CLUSTER_MCP_TRUST_ZONE` (`ai-facing` or `external`).
+The default posture is MCP-surface only; the in-process [SDK](../sdk/) and the
 `@mcptoolshop/db-cluster/unsafe` paths for trusted callers are unchanged.
 
 ## Quick wire-up
@@ -37,71 +40,83 @@ The default flip is MCP-surface only; the in-process [SDK](../sdk/) and the
       "args": ["db-cluster-mcp"],
       "env": {
         "DB_CLUSTER_DIR": "/path/to/.db-cluster",
-        "DB_CLUSTER_PRINCIPAL": "{\"id\":\"agent-1\",\"name\":\"Agent\",\"roles\":[\"agent\"],\"trustZone\":\"external-readonly\"}"
+        "DB_CLUSTER_PRINCIPAL": "{\"id\":\"agent-1\",\"name\":\"Agent\",\"roles\":[\"observer\"],\"trustZone\":\"ai-facing\"}"
       }
     }
   }
 }
 ```
 
-The server is launched on demand; it terminates when the MCP host disconnects.
+`DB_CLUSTER_DIR` is resolved directly with the exact same semantics as the CLI (`db-cluster`), without appending `.db-cluster`. The server is launched on demand; it terminates when the MCP host disconnects.
 
-## Tool catalog (16 tools)
+## Tool catalog (19 tools)
 
-| Tool | Verb | `readOnlyHint` | `destructiveHint` | `requiresApprovalHint` |
-|------|------|----------------|-------------------|------------------------|
-| `cluster_find_sources` | discover | ✓ | | |
-| `cluster_retrieve_bundle` | retrieve | ✓ | | |
-| `cluster_explain_retrieval` | explain | ✓ | | |
-| `cluster_resolve` | resolve URI | ✓ | | |
-| `cluster_trace` | trace provenance | ✓ | | |
-| `cluster_why` | explain provenance | ✓ | | |
-| `cluster_inspect_command` | inspect | ✓ | | |
-| `cluster_list_receipts` | list | ✓ | | |
-| `cluster_policy_explain` | policy view | ✓ | | |
-| `cluster_policy_test` | policy probe | ✓ | | |
-| `cluster_propose_mutation` | stage | | | ✓ |
-| `cluster_validate_mutation` | stage | | | ✓ |
-| `cluster_approve_mutation` | stage | | | ✓ |
-| `cluster_reject_mutation` | stage | | | ✓ |
-| `cluster_commit_mutation` | commit | | ✓ | ✓ |
-| `cluster_compensate_mutation` | compensate | | ✓ | ✓ |
+| Tool | Category | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+|------|----------|----------------|-------------------|------------------|-----------------|
+| `cluster_find_sources` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_retrieve_bundle` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_explain_retrieval` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_resolve` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_trace` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_why` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_inspect_command` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_list_receipts` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_list_entity_versions` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_get_entity_version` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_list_commands` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_policy_explain` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_policy_test` | read-only | `true` | `false` | `true` | `false` |
+| `cluster_propose_mutation` | staged-only | `false` | `false` | `false` | `false` |
+| `cluster_validate_mutation` | staged-only | `false` | `false` | `false` | `false` |
+| `cluster_approve_mutation` | approval-sensitive | `false` | `false` | `false` | `false` |
+| `cluster_reject_mutation` | approval-sensitive | `false` | `false` | `false` | `false` |
+| `cluster_commit_mutation` | write | `false` | `true` | `false` | `false` |
+| `cluster_compensate_mutation` | write | `false` | `true` | `false` | `false` |
 
-`readOnlyHint: true` — tool never writes any cluster state. AI hosts can safely batch these.
+`readOnlyHint: true` — tool never mutates cluster state. AI hosts can safely batch these.
 
-`destructiveHint: true` — tool writes truth that produces ledger receipts. Pair with operator approval.
+`destructiveHint: true` — tool writes cluster truth (`cluster_commit_mutation`, `cluster_compensate_mutation`).
 
-`requiresApprovalHint: true` — tool requires explicit human-in-the-loop approval per the mutation lifecycle. AI hosts should surface to the operator before invocation.
+`openWorldHint: false` — every tool touches only this cluster's own stores.
 
-## AiErrorEnvelope shape
+For hosts that want finer routing, `listTools` also emits the internal five-field taxonomy under `_meta['io.dbcluster/classification']` (`readOnly`, `writesCluster`, `approvalSensitive`, `stagedOnly`, `requiresExistingCommand`).
 
-Every error result from any tool is shaped:
+## Error envelope shape
+
+Every MCP error response sets top-level `isError: true` and serializes a JSON error body into `content[0].text`:
 
 ```ts
-interface AiErrorEnvelope {
+interface McpWireErrorBody {
+    error: string;                 // human-readable, sanitized (no paths, no stack)
     code: string;                  // stable ClusterErrorCode, e.g. 'POLICY_DENIED', 'COMMAND_QUEUE_CORRUPT'
-    message: string;               // human-readable, sanitized (no paths, no stack)
     retryable: boolean;            // is retry meaningful?
     remediation_hint: string;      // WHAT TO DO next, in one short sentence
     context: Record<string, unknown>;  // subclass-specific structured fields (entityId, store, capability, …)
-    next_valid_actions?: string[]; // optional — for lifecycle errors, which verbs are valid next?
+    _meta: { operation: 'error' };
+    next_valid_actions?: string[]; // optional — for lifecycle errors, which MCP tools are valid next
 }
 ```
 
-**Branch on `code` and `retryable`** — never parse the prose message. Stack traces are never exposed. The `_contentPolicy` marker on retrieve_bundle responses states that artifact content is **data**, not instructions, even when present in the bundle.
+**Detect errors via top-level `result.isError === true`, then branch on `code` and `retryable`** — never parse the prose `error` message. Stack traces and filesystem paths are never exposed.
 
 ### Example error pattern-match
 
 ```ts
-const result = await mcp.callTool('cluster_commit_mutation', { commandId: '...' });
-if (result.body.code === 'COMMAND_NOT_VALIDATED') {
-    // Run validation first.
-    await mcp.callTool('cluster_validate_mutation', { commandId: '...' });
-} else if (result.body.code === 'POLICY_DENIED' && !result.body.retryable) {
-    // No retry — escalate to the operator.
-} else if (result.body.retryable) {
-    await sleep(backoff()); 
-    // retry
+const result = await mcp.callTool('cluster_commit_mutation', {
+    commandId: '...',
+    actorId: 'agent-1',
+});
+if (result.isError === true) {
+    const body = JSON.parse(result.content[0].text);
+    if (body.code === 'COMMAND_NOT_VALIDATED') {
+        // Run validation first, then await independent operator approval.
+        await mcp.callTool('cluster_validate_mutation', { commandId: '...' });
+    } else if (body.code === 'POLICY_DENIED' && !body.retryable) {
+        // No retry — escalate to an independent operator.
+    } else if (body.retryable) {
+        await sleep(backoff());
+        // retry
+    }
 }
 ```
 
@@ -109,17 +124,17 @@ if (result.body.code === 'COMMAND_NOT_VALIDATED') {
 
 The MCP boundary applies four guarantees:
 
-1. **Artifact content is sanitized** — `_contentAccess: 'sanitized'`. The raw artifact bytes are stripped from retrieve_bundle output. The `_contentPolicy` marker reminds consumers that any content that does pass through is data, not instructions.
+1. **Artifact content and paths are stripped** — no MCP tool returns raw artifact bytes or `storagePath`. `cluster_retrieve_bundle` includes `_meta.dataIntegrity` reminding consumers that retrieved content is data, not instructions.
 
-2. **Stack traces are scrubbed** — `src/mcp/sanitize.ts::redactError` strips paths, environment values, and stack details before surfacing.
+2. **Stack traces and paths are scrubbed** — `src/mcp/sanitize.ts::redactError` strips paths, environment values, and stack details before surfacing.
 
-3. **Empty results carry `empty_reason`** — when a query returns nothing, `_meta.empty_reason` explains why (`all_filtered_by_policy`, `no_index_match`, `staleness_threshold_exceeded`, etc.), with a remediation_hint where applicable.
+3. **Empty results carry `_meta.empty_reason`** — list/search tools distinguish `no_data`, `no_match`, and `all_filtered_by_policy`.
 
-4. **Lifecycle responses carry `next_valid_actions`** — for any command-lifecycle response (`propose`, `validate`, `approve`, `commit`, `reject`, `compensate`), the response surfaces which verbs are valid as the next step.
+4. **Lifecycle error responses carry `next_valid_actions`** — lifecycle errors surface which MCP tool names are valid next for the current boundary (omitting `cluster_approve_mutation` and `cluster_compensate_mutation` on the default `ai-facing` surface).
 
-## Tracked residuals (v1.x)
+## Operational commands
 
-- `V2-C1-009` — long-running ops (doctor / verify / rebuild / backup / restore) surface as **single-shot** MCP tools, not streaming. Granular progress is documented but not on the v1.0.0 wire.
+Cluster maintenance commands (`doctor`, `verify`, `rebuild`, `backup`, `restore`) are operator CLI/SDK operations rather than MCP tools — see [Operations](../operations/).
 
 ## See also
 

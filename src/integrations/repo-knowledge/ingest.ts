@@ -109,7 +109,7 @@ function warnIfNoPolicy(kernel: IngestKernel): void {
     _policyWarningEmitted = true;
     console.warn(
         '[repo-knowledge/ingest] WARNING: ingestRepoKnowledge is running through a raw ClusterKernel — no policy layer engaged. ' +
-        'Production callers should wrap with PolicyEnforcedKernel. See docs/policy.md.',
+        'Production callers should wrap with PolicyEnforcedKernel. See docs/policy-and-redaction.md.',
     );
 }
 
@@ -152,8 +152,11 @@ async function runMutation(
  * SURFACE-C-016 (Wave C1-Amend): added @example below to align with the
  * JSDoc discipline used elsewhere in the SDK surface.
  *
+ * Internal adapter (not exported on the public package surface — see
+ * `docs/package-boundary.md`).
+ *
  * @example
- * import { ingestRepoKnowledge } from '@mcptoolshop/db-cluster/integrations/repo-knowledge';
+ * import { ingestRepoKnowledge } from './src/integrations/repo-knowledge/ingest.js';
  *
  * const result = await ingestRepoKnowledge(kernel, [
  *   { kind: 'memory_file', path: 'memory/full-treatment.md', content: '...' },

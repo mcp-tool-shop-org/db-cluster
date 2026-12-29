@@ -217,8 +217,6 @@ export function rejectCommand(command: Command, rejectedBy: string, reason: stri
     };
 }
 
-const REJECTABLE_FROM: CommandStatus[] = ['proposed', 'validated', 'approved'];
-
 export function markCommitted(command: Command, committedBy?: string): Command {
     if (command.status !== 'validated' && command.status !== 'approved') {
         // SHA-KERNEL-C-001: was bare `new Error(...)` — typed now.

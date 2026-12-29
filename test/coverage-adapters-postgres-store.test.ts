@@ -141,11 +141,11 @@ describe('PostgresCanonicalStore (fake pool)', () => {
             expect(entities.map((e) => e.name)).toEqual(['Alpha', 'Beta']);
         });
 
-        it('binds kind, a lower-cased name pattern and the limit as numbered parameters in order', async () => {
+        it('binds kind, a lower-cased name pattern and the limit as numbered parameters on the outer latest query', async () => {
             pool.enqueue([row()]);
             await store.list({ kind: 'concept', nameContains: 'AlPhA', limit: 5 });
             const { sql, params } = pool.calls[0];
-            expect(sql).toContain('WHERE kind = $1 AND LOWER(name) LIKE $2');
+            expect(sql).toContain(') latest WHERE kind = $1 AND LOWER(name) LIKE $2 ORDER BY created_at ASC');
             expect(sql.endsWith('LIMIT $3')).toBe(true);
             expect(params).toEqual(['concept', '%alpha%', 5]);
         });
@@ -153,13 +153,19 @@ describe('PostgresCanonicalStore (fake pool)', () => {
         it('numbers parameters from $1 when only some filters are present', async () => {
             pool.enqueue([], []);
             await store.list({ nameContains: 'x' });
-            expect(pool.calls[0].sql).toContain('WHERE LOWER(name) LIKE $1');
+            expect(pool.calls[0].sql).toContain(') latest WHERE LOWER(name) LIKE $1 ORDER BY created_at ASC');
             expect(pool.calls[0].params).toEqual(['%x%']);
 
             await store.list({ limit: 2 });
             expect(pool.calls[1].sql).not.toContain('WHERE');
             expect(pool.calls[1].sql.endsWith('LIMIT $1')).toBe(true);
             expect(pool.calls[1].params).toEqual([2]);
+        });
+
+        it('count() returns the distinct entity count via SQL aggregate', async () => {
+            pool.enqueue([{ cnt: 42 }]);
+            expect(await store.count()).toBe(42);
+            expect(pool.calls[0].sql).toBe(`SELECT COUNT(DISTINCT id)::int AS cnt FROM ${CANONICAL_TABLE}`);
         });
 
         it('never interpolates filter values into the SQL text', async () => {
@@ -192,53 +198,47 @@ describe('PostgresCanonicalStore (fake pool)', () => {
     });
 
     describe('update()', () => {
-        it('reads the latest version then inserts max(version)+1 carrying forward kind and createdAt', async () => {
-            const latest = row({ version: 3, name: 'Old', attributes: { keep: 1 } });
-            pool.enqueue([latest], [row({ version: 4, name: 'New', attributes: { keep: 1 } })]);
+        it('issues a single atomic INSERT ... SELECT carrying forward kind, unpatched fields, and createdAt', async () => {
+            pool.enqueue([row({ version: 4, name: 'New', attributes: { keep: 1 } })]);
             const updated = await store.update('abc', { name: 'New' });
-            expect(pool.calls).toHaveLength(2);
-            expect(pool.calls[0].sql).toContain('ORDER BY version DESC LIMIT 1');
-            const insert = pool.calls[1];
+            expect(pool.calls).toHaveLength(1);
+            const insert = pool.calls[0];
             expect(insert.sql).toContain(`INSERT INTO ${CANONICAL_TABLE}`);
-            expect(insert.sql).toContain('COALESCE(MAX(version), 0) + 1');
-            expect(insert.sql).toContain(`FROM ${CANONICAL_TABLE} WHERE id = $1 RETURNING`);
+            expect(insert.sql).toContain('version + 1');
+            expect(insert.sql).toContain('COALESCE($2::text, name)');
+            expect(insert.sql).toContain('COALESCE($3::jsonb, attributes)');
+            expect(insert.sql).toContain('ORDER BY version DESC LIMIT 1');
             expect(insert.params![0]).toBe('abc');
-            expect(insert.params![1]).toBe('concept');            // kind carried forward
-            expect(insert.params![2]).toBe('New');                // patched name
-            expect(insert.params![3]).toBe(JSON.stringify({ keep: 1 })); // attributes untouched
-            expect(insert.params![4]).toBe('2026-01-02T03:04:05.000Z');  // created_at carried forward
+            expect(insert.params![1]).toBe('New');
+            expect(insert.params![2]).toBeNull();
+            expect(new Date(insert.params![3] as string).toISOString()).toBe(insert.params![3]);
             expect(updated.version).toBe(4);
         });
 
-        it('replaces attributes wholesale when the patch supplies them and keeps the name otherwise', async () => {
-            pool.enqueue([row()], [row({ version: 2, attributes: { fresh: true } })]);
+        it('binds null for name when only attributes are patched', async () => {
+            pool.enqueue([row({ version: 2, attributes: { fresh: true } })]);
             await store.update('abc', { attributes: { fresh: true } });
-            const insert = pool.calls[1];
-            expect(insert.params![2]).toBe('Alpha');
-            expect(insert.params![3]).toBe(JSON.stringify({ fresh: true }));
+            const insert = pool.calls[0];
+            expect(insert.params![1]).toBeNull();
+            expect(insert.params![2]).toBe(JSON.stringify({ fresh: true }));
         });
 
-        it('an explicitly empty-string name is a real patch, not "unchanged"', async () => {
-            pool.enqueue([row()], [row({ version: 2, name: '' })]);
-            await store.update('abc', { name: '' });
-            expect(pool.calls[1].params![2]).toBe('');
+        it('an explicitly empty-string name and empty-object attributes bind non-null parameters', async () => {
+            pool.enqueue([row({ version: 2, name: '', attributes: {} })]);
+            await store.update('abc', { name: '', attributes: {} });
+            expect(pool.calls[0].params![1]).toBe('');
+            expect(pool.calls[0].params![2]).toBe('{}');
         });
 
-        it('throws when the entity does not exist and issues no INSERT', async () => {
+        it('throws Entity not found when RETURNING yields zero rows (missing or deleted entity)', async () => {
             pool.enqueue([]);
             await expect(store.update('ghost', { name: 'x' })).rejects.toThrow('Entity not found: ghost');
             expect(pool.calls).toHaveLength(1);
         });
 
-        it('throws when the row vanishes between the read and the INSERT', async () => {
-            pool.enqueue([row()], []);
-            await expect(store.update('abc', { name: 'x' })).rejects.toThrow('Entity not found: abc');
-            expect(pool.calls).toHaveLength(2);
-        });
-
-        it('surfaces a unique-violation from a concurrent writer to the caller', async () => {
+        it('surfaces a unique-violation (23505) from a concurrent writer to the caller', async () => {
             const conflict = Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
-            pool.enqueue([row()], conflict);
+            pool.enqueue(conflict);
             await expect(store.update('abc', { name: 'x' })).rejects.toBe(conflict);
         });
     });

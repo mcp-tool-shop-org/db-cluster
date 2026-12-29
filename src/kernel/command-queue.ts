@@ -99,6 +99,8 @@ function cleanupOrphanTmpFiles(dir: string, baseName: string): void {
 export class CommandQueue {
     private readonly filePath: string;
     private readonly markerPath: string;
+    private cachedCommands: Map<string, Command> | null = null;
+    private cachedStatKey: string | null = null;
 
     constructor(dataDir: string) {
         mkdirSync(dataDir, { recursive: true });
@@ -143,6 +145,18 @@ export class CommandQueue {
         this.persist(commands);
     }
 
+    /**
+     * Save multiple commands with a single atomic file rewrite.
+     */
+    saveBatch(batch: readonly Command[]): void {
+        if (batch.length === 0) return;
+        const commands = this.load();
+        for (const command of batch) {
+            commands.set(command.id, command);
+        }
+        this.persist(commands);
+    }
+
     remove(id: string): void {
         const commands = this.load();
         commands.delete(id);
@@ -155,6 +169,8 @@ export class CommandQueue {
 
         // Cold start: no marker, no queue file — legitimate empty state.
         if (!queueExists && !markerExists) {
+            this.cachedCommands = null;
+            this.cachedStatKey = null;
             return new Map();
         }
 
@@ -163,6 +179,8 @@ export class CommandQueue {
         // typed signal instead of a silent empty Map masquerading as a
         // legitimate state.
         if (!queueExists && markerExists) {
+            this.cachedCommands = null;
+            this.cachedStatKey = null;
             throw new CommandQueuePersistenceLostError(this.filePath, this.markerPath);
         }
 
@@ -177,10 +195,26 @@ export class CommandQueue {
             }
         }
 
+        // Stat-validated cache: avoid reparsing pending-commands.json when the
+        // file on disk has not changed since our last read or persist, while
+        // still detecting external cross-process writes immediately.
+        let statKey: string | null = null;
+        try {
+            const st = statSync(this.filePath);
+            statKey = `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`;
+            if (this.cachedCommands && this.cachedStatKey === statKey) {
+                return new Map(this.cachedCommands);
+            }
+        } catch {
+            statKey = null;
+        }
+
         let raw: string;
         try {
             raw = readFileSync(this.filePath, 'utf-8');
         } catch (err) {
+            this.cachedCommands = null;
+            this.cachedStatKey = null;
             throw new CommandQueueCorruptError(this.filePath, err);
         }
         try {
@@ -188,8 +222,13 @@ export class CommandQueue {
             if (!Array.isArray(arr)) {
                 throw new Error(`expected JSON array, got ${typeof arr}`);
             }
-            return new Map(arr.map((c) => [c.id, c]));
+            const loaded = new Map(arr.map((c) => [c.id, c]));
+            this.cachedCommands = new Map(loaded);
+            this.cachedStatKey = statKey;
+            return loaded;
         } catch (err) {
+            this.cachedCommands = null;
+            this.cachedStatKey = null;
             throw new CommandQueueCorruptError(this.filePath, err);
         }
     }
@@ -208,6 +247,15 @@ export class CommandQueue {
         // if the marker already exists.
         if (!existsSync(this.markerPath)) {
             writeFileSync(this.markerPath, '');
+        }
+
+        try {
+            const st = statSync(this.filePath);
+            this.cachedCommands = new Map(commands);
+            this.cachedStatKey = `${st.size}:${st.mtimeMs}:${st.ctimeMs}:${st.ino}`;
+        } catch {
+            this.cachedCommands = null;
+            this.cachedStatKey = null;
         }
     }
 }

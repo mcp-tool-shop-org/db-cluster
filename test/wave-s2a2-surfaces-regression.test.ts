@@ -64,9 +64,11 @@ const COMMAND_LIFECYCLE_TOOLS = new Set([
     'cluster_inspect_command',
 ]);
 
-function lifecycleNextValidActions(code: string, context?: Record<string, unknown>): string[] | undefined {
+function lifecycleNextValidActions(code: string, context?: Record<string, unknown>, aiFacingGate = false): string[] | undefined {
     if (code !== 'POLICY_DENIED') return undefined;
-    if (context?.requiredStatus === 'approved') return ['cluster_approve_mutation'];
+    if (context?.requiredStatus === 'approved') {
+        return aiFacingGate ? ['cluster_inspect_command'] : ['cluster_approve_mutation'];
+    }
     if (context?.surface === 'ai-facing' || context?.requiresPrivileged === true) return ['cluster_inspect_command'];
     return undefined;
 }
@@ -96,7 +98,7 @@ async function callToolEnvelope(
             _meta: { operation: 'error' as const },
         };
         if (COMMAND_LIFECYCLE_TOOLS.has(name)) {
-            const nva = lifecycleNextValidActions(sanitized.code, sanitized.context);
+            const nva = lifecycleNextValidActions(sanitized.code, sanitized.context, Boolean(boundary?.aiFacingGate));
             if (nva !== undefined) body.next_valid_actions = nva;
         }
         return { body, isError: true };
@@ -378,7 +380,8 @@ describe('INJECT-001 — MCP commit refuses non-approved command under ai-facing
         expect(typeof refused.remediation_hint).toBe('string');
         expect((refused.remediation_hint as string).toLowerCase()).toMatch(/approve/);
         expect(Array.isArray(refused.next_valid_actions)).toBe(true);
-        expect(refused.next_valid_actions).toContain('cluster_approve_mutation');
+        expect(refused.next_valid_actions).toContain('cluster_inspect_command');
+        expect(refused.next_valid_actions).not.toContain('cluster_approve_mutation');
         // The commit-gate context carries requiredStatus === 'approved'.
         expect((refused.context as Record<string, unknown>).requiredStatus).toBe('approved');
 

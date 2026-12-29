@@ -1,10 +1,6 @@
 {
   "authored": [
     ".github/",
-    ".stage-b-amend/",
-    ".stage-b-audit/",
-    ".verifier-outputs-b1/",
-    ".verifier-outputs/",
     "docs/",
     "root",
     "site/"
@@ -13,6 +9,8 @@
     {
       "doors": 8,
       "importedBy": [
+        "dashboard",
+        "examples",
         "scripts"
       ],
       "importedByTests": [
@@ -38,18 +36,7 @@
       "partLabel": "scripts"
     },
     {
-      "doors": 3,
-      "importedBy": [],
-      "importedByTests": [],
-      "kind": "part",
-      "name": "test",
-      "partLabel": "test",
-      "spawnedBy": [
-        "scripts"
-      ]
-    },
-    {
-      "doors": 3,
+      "doors": 2,
       "importedBy": [],
       "importedByTests": [
         "test"
@@ -73,44 +60,138 @@
       "kind": "part",
       "name": "root",
       "partLabel": "the repository root"
+    },
+    {
+      "doors": 2,
+      "importedBy": [],
+      "importedByTests": [],
+      "kind": "part",
+      "name": "test",
+      "partLabel": "test"
     }
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 8,
       "assigned": 0,
-      "changed": 2,
+      "changed": 105,
       "moved": 0,
-      "parts": 2,
-      "removed": 0,
+      "parts": 13,
+      "removed": 46,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "import-removed",
-        "sentence": "dashboard no longer imports src.",
+        "kind": "import-added",
+        "sentence": "dashboard now imports src.",
         "subjects": [
           "dashboard",
           "src"
         ]
       },
       {
-        "kind": "import-removed",
-        "sentence": "examples no longer imports src.",
+        "kind": "import-added",
+        "sentence": "examples now imports src.",
         "subjects": [
           "examples",
           "src"
         ]
       },
       {
+        "kind": "door",
+        "sentence": "CI's push trigger no longer names `**/*.md`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI now also runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, test/round2-concurrency-backup-perf.test.ts and 1 more.",
+        "subjects": [
+          ".github/workflows/ci.yml",
+          "scripts/check-manifest.mjs",
+          "scripts/doc-drift.mjs",
+          "test/round2-concurrency-backup-perf.test.ts",
+          "test/round2-type-narrowing.test.ts"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "Release Gate now also runs scripts/check-manifest.mjs.",
+        "subjects": [
+          ".github/workflows/release-gate.yml",
+          "scripts/check-manifest.mjs"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "And 2 more changes to doors.",
+        "subjects": []
+      },
+      {
+        "kind": "landing",
+        "sentence": "dashboard/ClusterTruthInspector.jsx is now also read by test/wave-c1-tests-dashboard-render.test.ts.",
+        "subjects": [
+          "dashboard/ClusterTruthInspector.jsx",
+          "test/wave-c1-tests-dashboard-render.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "docs/mcp.md is now also read by scripts/doc-drift.mjs.",
+        "subjects": [
+          "docs/mcp.md",
+          "scripts/doc-drift.mjs"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "docs/policy-and-redaction.md is now also read by test/repo-knowledge-ingest.test.ts.",
+        "subjects": [
+          "docs/policy-and-redaction.md",
+          "test/repo-knowledge-ingest.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 5 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
+        "kind": "part",
+        "sentence": ".stage-b-amend is no longer a part.",
+        "subjects": [
+          ".stage-b-amend"
+        ]
+      },
+      {
+        "kind": "part",
+        "sentence": ".stage-b-audit is no longer a part.",
+        "subjects": [
+          ".stage-b-audit"
+        ]
+      },
+      {
+        "kind": "part",
+        "sentence": ".verifier-outputs is no longer a part.",
+        "subjects": [
+          ".verifier-outputs"
+        ]
+      },
+      {
+        "kind": "part",
+        "sentence": "And 1 more change to the parts.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "2 files changed content, across 2 parts.",
+        "sentence": "8 files added, 46 removed and 105 changed content, across 13 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "12fecdefc0427514af39c04f164a4b979af61588",
-      "generatedAt": "2026-12-29T18:22:01.526Z"
+      "commit": "5333169233f8dc0cade2622ade09565648bd8632",
+      "generatedAt": "2026-12-29T18:23:52.349Z"
     },
     "unchanged": false
   },
@@ -136,9 +217,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "5333169233f8dc0cade2622ade09565648bd8632",
+  "commit": "4fb0944fc9b7b705f998764db4073524b630beeb",
   "defaultBranch": "main",
-  "derived": "13 parts, mostly TypeScript (294 files), JavaScript (20), CSS (3), Astro (1) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
+  "derived": "9 parts, mostly TypeScript (293 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
     {
       "builds": [
@@ -188,17 +269,17 @@
         {
           "boundary": "scripts",
           "depth": 0,
-          "files": 7
+          "files": 9
         },
         {
           "boundary": "src",
           "depth": 0,
-          "files": 99
+          "files": 101
         },
         {
           "boundary": "test",
           "depth": 0,
-          "files": 164
+          "files": 166
         },
         {
           "boundary": "dashboard",
@@ -207,6 +288,8 @@
         }
       ],
       "runs": [
+        "scripts/check-manifest.mjs",
+        "scripts/doc-drift.mjs",
         "scripts/merge-child-coverage.mjs",
         "test/actor-required-regression.test.ts",
         "test/adapters.test.ts",
@@ -299,442 +382,8 @@
         "test/resolver.test.ts",
         "test/restore-artifacts.test.ts",
         "test/retrieval.test.ts",
-        "test/sql-injection.test.ts",
-        "test/sqlite-driver-presence.test.ts",
-        "test/stryker-exclusions.test.ts",
-        "test/stryker-trust-check.test.ts",
-        "test/typed-error-regression.test.ts",
-        "test/uri-errors-typed-regression.test.ts",
-        "test/uri.test.ts",
-        "test/validate-before-write-regression.test.ts",
-        "test/verb-parity.test.ts",
-        "test/wave-a3-kernel-regression.test.ts",
-        "test/wave-a3-stores-regression.test.ts",
-        "test/wave-a3-surface-regression.test.ts",
-        "test/wave-a3-tests-regression.test.ts",
-        "test/wave-a4-fixup-regression.test.ts",
-        "test/wave-a4-kernel-regression.test.ts",
-        "test/wave-a4-stores-regression.test.ts",
-        "test/wave-a4-surface-regression.test.ts",
-        "test/wave-a4-tests-regression.test.ts",
-        "test/wave-b1-cidocs-regression.test.ts",
-        "test/wave-b1-fixup-regression.test.ts",
-        "test/wave-b1-kernel-regression.test.ts",
-        "test/wave-b1-stores-regression.test.ts",
-        "test/wave-b1-surface-regression.test.ts",
-        "test/wave-b2-cli-defects-regression.test.ts",
-        "test/wave-c1-cidocs-regression.test.ts",
-        "test/wave-c1-fixup-regression.test.ts",
-        "test/wave-c1-kernel-regression.test.ts",
-        "test/wave-c1-stores-regression.test.ts",
-        "test/wave-c1-surface-regression.test.ts",
-        "test/wave-c1-tests-cli-snapshots.test.ts",
-        "test/wave-c1-tests-dashboard-render.test.ts",
-        "test/wave-c1-tests-exit-codes.test.ts",
-        "test/wave-c1-tests-jsdoc-examples.test.ts",
-        "test/wave-c1-tests-mcp-envelope.test.ts",
-        "test/wave-phase-10-cli-color.test.ts",
-        "test/wave-s2a1-contracts-regression.test.ts",
-        "test/wave-s2a1-fixup-ops-regression.test.ts",
-        "test/wave-s2a1-fixup-wiring-regression.test.ts",
-        "test/wave-s2a1-kernel-regression.test.ts",
-        "test/wave-s2a1-local-adapters-regression.test.ts",
-        "test/wave-s2a1-ops-regression.test.ts",
-        "test/wave-s2a1-surface-regression.test.ts",
-        "test/wave-s2a2-cli-ops-regression.test.ts",
-        "test/wave-s2a2-docs-regression.test.ts",
-        "test/wave-s2a2-fixup-regression.test.ts",
-        "test/wave-s2a2-gating-regression.test.ts",
-        "test/wave-s2a2-policy-regression.test.ts",
-        "test/wave-s2a2-surfaces-regression.test.ts",
-        "test/wave-v1-callsite-regression.test.ts",
-        "test/wave-v1-ranker-regression.test.ts",
-        "test/wave-v1-retrieval-regression.test.ts",
-        "test/wave-v1-store-regression.test.ts",
-        "test/wave-v1-tests-regression.test.ts",
-        "test/wave-v2-kernel-reads.test.ts",
-        "test/wave-v2-mcp-cli.test.ts",
-        "test/wave-v2-policy-versions.test.ts",
-        "test/wave-v2-sdk.test.ts",
-        "test/wave-v2-tests-regression.test.ts",
-        "test/wave-v3-cross-adapter-integrity.test.ts",
-        "test/wave-v3-sqlite-canonical-artifact.test.ts",
-        "test/wave-v3-sqlite-foundation.test.ts",
-        "test/wave-v3-sqlite-hardening.test.ts",
-        "test/wave-v3-sqlite-index-ledger.test.ts",
-        "test/wave-v3-sqlite-parity.test.ts",
-        "test/wave-v4-cli-exit-codes.test.ts",
-        "test/wave-v4-mcp-gate-iserror.test.ts",
-        "test/wave-v5-snippet-redaction.test.ts",
-        "test/wave25-fuzz-hardening.test.ts",
-        "test/wave5-parity.test.ts",
-        "test/wave5-redaction.test.ts",
-        "test/wave6-policy-proof.test.ts",
-        "test/wave6-proof.test.ts"
-      ],
-      "runsCount": 164,
-      "runsMore": 161,
-      "sends": [
-        "uploads coverage to Codecov"
-      ],
-      "stages": [],
-      "triggers": [
-        "on a pull request",
-        "on a push except when only **/*.md or LICENSE change",
-        "or by hand"
-      ],
-      "untracked": "examples/dogfood-project-memory/.db-cluster, which is not tracked"
-    },
-    {
-      "builds": [
-        "src/"
-      ],
-      "checks": [
-        "examples/"
-      ],
-      "checksCount": 1,
-      "checksMore": 0,
-      "file": ".github/workflows/release.yml",
-      "id": ".github/workflows/release.yml",
-      "landings": [],
-      "name": "Release",
-      "pushes": false,
-      "reach": [
-        {
-          "boundary": "examples",
-          "depth": 0,
-          "files": 7
-        },
-        {
-          "boundary": "src",
-          "depth": 0,
-          "files": 99
-        },
-        {
-          "boundary": "test",
-          "depth": 0,
-          "files": 164
-        },
-        {
-          "boundary": "dashboard",
-          "depth": 1,
-          "files": 1
-        },
-        {
-          "boundary": "scripts",
-          "depth": 1,
-          "files": 7
-        }
-      ],
-      "runs": [
-        "test/actor-required-regression.test.ts",
-        "test/adapters.test.ts",
-        "test/backend-env-surfaces.test.ts",
-        "test/backend-parity.test.ts",
-        "test/cli-docs.test.ts",
-        "test/cli.test.ts",
-        "test/command-index-consistency.test.ts",
-        "test/command-persistence.test.ts",
-        "test/content-index.test.ts",
-        "test/contracts.test.ts",
-        "test/coverage-adapters-factory.test.ts",
-        "test/coverage-adapters-local-artifact.test.ts",
-        "test/coverage-adapters-local-ledger-recovery.test.ts",
-        "test/coverage-adapters-local-ledger.test.ts",
-        "test/coverage-adapters-postgres-store.test.ts",
-        "test/coverage-cli-config.test.ts",
-        "test/coverage-cli-data-commands.test.ts",
-        "test/coverage-cli-error-wrappers.test.ts",
-        "test/coverage-cli-ops.test.ts",
-        "test/coverage-cli-postgres-wire.test.ts",
-        "test/coverage-indexer-content.test.ts",
-        "test/coverage-kernel-cluster.test.ts",
-        "test/coverage-kernel-queue.test.ts",
-        "test/coverage-mcp-config-validator.test.ts",
-        "test/coverage-mcp-server-lifecycle.test.ts",
-        "test/coverage-mcp-server-options.test.ts",
-        "test/coverage-mcp-server-stdio.test.ts",
-        "test/coverage-mcp-server-tools.test.ts",
-        "test/coverage-ops-backup.test.ts",
-        "test/coverage-ops-dashboard-inspector.test.ts",
-        "test/coverage-ops-dashboard-model.test.ts",
-        "test/coverage-ops-dashboard-trace.test.ts",
-        "test/coverage-ops-doctor-policy.test.ts",
-        "test/coverage-ops-doctor.test.ts",
-        "test/coverage-ops-integrity.test.ts",
-        "test/coverage-ops-rebuild.test.ts",
-        "test/coverage-ops-verify.test.ts",
-        "test/coverage-provenance-trace-builder.test.ts",
-        "test/coverage-redactor-behaviors.test.ts",
-        "test/coverage-scripts-dashboard-snapshot.test.ts",
-        "test/coverage-sdk-cluster.test.ts",
-        "test/coverage-sdk-repo-knowledge-ingest.test.ts",
-        "test/dashboard-command-preview.test.ts",
-        "test/dashboard-model.test.ts",
-        "test/dashboard-ops.test.ts",
-        "test/dashboard-policy-view.test.ts",
-        "test/dashboard-snapshot.test.ts",
-        "test/doctor-head-truncation-regression.test.ts",
-        "test/dogfood-mutation.test.ts",
-        "test/dogfood-ops.test.ts",
-        "test/dogfood-policy.test.ts",
-        "test/dogfood-replay.test.ts",
-        "test/dogfood-retrieval.test.ts",
-        "test/dogfood-trace.test.ts",
-        "test/exit-code-tables-regression.test.ts",
-        "test/explain.test.ts",
-        "test/install-smoke.test.ts",
-        "test/kernel-errors-contract.test.ts",
-        "test/kernel.test.ts",
-        "test/mcp-tool-hints-complete.test.ts",
-        "test/merge-child-coverage.test.ts",
-        "test/path-traversal.test.ts",
-        "test/phase10-proof.test.ts",
-        "test/phase11-proof.test.ts",
-        "test/phase12-proof.test.ts",
-        "test/phase13-proof.test.ts",
-        "test/phase14-proof.test.ts",
-        "test/phase15-proof.test.ts",
-        "test/phase2-proof.test.ts",
-        "test/phase3-proof.test.ts",
-        "test/phase4-proof.test.ts",
-        "test/phase5-proof.test.ts",
-        "test/phase8-proof.test.ts",
-        "test/phase9-proof.test.ts",
-        "test/policy-engine.test.ts",
-        "test/policy-kernel-scoping.test.ts",
-        "test/policy-kernel.test.ts",
-        "test/policy-surface.test.ts",
-        "test/postgres-canonical-store.test.ts",
-        "test/postgres-kernel-regression.test.ts",
-        "test/proof.test.ts",
-        "test/rebuild.test.ts",
-        "test/repo-knowledge-dashboard.test.ts",
-        "test/repo-knowledge-ingest.test.ts",
-        "test/repo-knowledge-mapping.test.ts",
-        "test/repo-knowledge-mutation.test.ts",
-        "test/repo-knowledge-ops.test.ts",
-        "test/repo-knowledge-retrieval.test.ts",
-        "test/resolver.test.ts",
-        "test/restore-artifacts.test.ts",
-        "test/retrieval.test.ts",
-        "test/sql-injection.test.ts",
-        "test/sqlite-driver-presence.test.ts",
-        "test/stryker-exclusions.test.ts",
-        "test/stryker-trust-check.test.ts",
-        "test/typed-error-regression.test.ts",
-        "test/uri-errors-typed-regression.test.ts",
-        "test/uri.test.ts",
-        "test/validate-before-write-regression.test.ts",
-        "test/verb-parity.test.ts",
-        "test/wave-a3-kernel-regression.test.ts",
-        "test/wave-a3-stores-regression.test.ts",
-        "test/wave-a3-surface-regression.test.ts",
-        "test/wave-a3-tests-regression.test.ts",
-        "test/wave-a4-fixup-regression.test.ts",
-        "test/wave-a4-kernel-regression.test.ts",
-        "test/wave-a4-stores-regression.test.ts",
-        "test/wave-a4-surface-regression.test.ts",
-        "test/wave-a4-tests-regression.test.ts",
-        "test/wave-b1-cidocs-regression.test.ts",
-        "test/wave-b1-fixup-regression.test.ts",
-        "test/wave-b1-kernel-regression.test.ts",
-        "test/wave-b1-stores-regression.test.ts",
-        "test/wave-b1-surface-regression.test.ts",
-        "test/wave-b2-cli-defects-regression.test.ts",
-        "test/wave-c1-cidocs-regression.test.ts",
-        "test/wave-c1-fixup-regression.test.ts",
-        "test/wave-c1-kernel-regression.test.ts",
-        "test/wave-c1-stores-regression.test.ts",
-        "test/wave-c1-surface-regression.test.ts",
-        "test/wave-c1-tests-cli-snapshots.test.ts",
-        "test/wave-c1-tests-dashboard-render.test.ts",
-        "test/wave-c1-tests-exit-codes.test.ts",
-        "test/wave-c1-tests-jsdoc-examples.test.ts",
-        "test/wave-c1-tests-mcp-envelope.test.ts",
-        "test/wave-phase-10-cli-color.test.ts",
-        "test/wave-s2a1-contracts-regression.test.ts",
-        "test/wave-s2a1-fixup-ops-regression.test.ts",
-        "test/wave-s2a1-fixup-wiring-regression.test.ts",
-        "test/wave-s2a1-kernel-regression.test.ts",
-        "test/wave-s2a1-local-adapters-regression.test.ts",
-        "test/wave-s2a1-ops-regression.test.ts",
-        "test/wave-s2a1-surface-regression.test.ts",
-        "test/wave-s2a2-cli-ops-regression.test.ts",
-        "test/wave-s2a2-docs-regression.test.ts",
-        "test/wave-s2a2-fixup-regression.test.ts",
-        "test/wave-s2a2-gating-regression.test.ts",
-        "test/wave-s2a2-policy-regression.test.ts",
-        "test/wave-s2a2-surfaces-regression.test.ts",
-        "test/wave-v1-callsite-regression.test.ts",
-        "test/wave-v1-ranker-regression.test.ts",
-        "test/wave-v1-retrieval-regression.test.ts",
-        "test/wave-v1-store-regression.test.ts",
-        "test/wave-v1-tests-regression.test.ts",
-        "test/wave-v2-kernel-reads.test.ts",
-        "test/wave-v2-mcp-cli.test.ts",
-        "test/wave-v2-policy-versions.test.ts",
-        "test/wave-v2-sdk.test.ts",
-        "test/wave-v2-tests-regression.test.ts",
-        "test/wave-v3-cross-adapter-integrity.test.ts",
-        "test/wave-v3-sqlite-canonical-artifact.test.ts",
-        "test/wave-v3-sqlite-foundation.test.ts",
-        "test/wave-v3-sqlite-hardening.test.ts",
-        "test/wave-v3-sqlite-index-ledger.test.ts",
-        "test/wave-v3-sqlite-parity.test.ts",
-        "test/wave-v4-cli-exit-codes.test.ts",
-        "test/wave-v4-mcp-gate-iserror.test.ts",
-        "test/wave-v5-snippet-redaction.test.ts",
-        "test/wave25-fuzz-hardening.test.ts",
-        "test/wave5-parity.test.ts",
-        "test/wave5-redaction.test.ts",
-        "test/wave6-policy-proof.test.ts",
-        "test/wave6-proof.test.ts"
-      ],
-      "runsCount": 163,
-      "runsMore": 160,
-      "sends": [
-        "publishes to npm",
-        "creates a GitHub release"
-      ],
-      "stages": [],
-      "triggers": [
-        "when a tag matching `v*` is pushed",
-        "or by hand"
-      ],
-      "untracked": "examples/dogfood-project-memory/.db-cluster, which is not tracked"
-    },
-    {
-      "builds": [
-        "src/"
-      ],
-      "checks": [],
-      "checksCount": 0,
-      "checksMore": 0,
-      "file": ".github/workflows/release-gate.yml",
-      "id": ".github/workflows/release-gate.yml",
-      "landings": [],
-      "name": "Release Gate",
-      "pushes": false,
-      "reach": [
-        {
-          "boundary": "scripts",
-          "depth": 0,
-          "files": 13
-        },
-        {
-          "boundary": "src",
-          "depth": 0,
-          "files": 99
-        },
-        {
-          "boundary": "test",
-          "depth": 0,
-          "files": 164
-        },
-        {
-          "boundary": "dashboard",
-          "depth": 1,
-          "files": 1
-        }
-      ],
-      "runs": [
-        "scripts/completeness-checks.mjs",
-        "scripts/doc-drift.mjs",
-        "scripts/jsdoc-gate.mjs",
-        "scripts/release-gate.mjs",
-        "scripts/smoke-install.mjs",
-        "test/actor-required-regression.test.ts",
-        "test/adapters.test.ts",
-        "test/backend-env-surfaces.test.ts",
-        "test/backend-parity.test.ts",
-        "test/cli-docs.test.ts",
-        "test/cli.test.ts",
-        "test/command-index-consistency.test.ts",
-        "test/command-persistence.test.ts",
-        "test/content-index.test.ts",
-        "test/contracts.test.ts",
-        "test/coverage-adapters-factory.test.ts",
-        "test/coverage-adapters-local-artifact.test.ts",
-        "test/coverage-adapters-local-ledger-recovery.test.ts",
-        "test/coverage-adapters-local-ledger.test.ts",
-        "test/coverage-adapters-postgres-store.test.ts",
-        "test/coverage-cli-config.test.ts",
-        "test/coverage-cli-data-commands.test.ts",
-        "test/coverage-cli-error-wrappers.test.ts",
-        "test/coverage-cli-ops.test.ts",
-        "test/coverage-cli-postgres-wire.test.ts",
-        "test/coverage-indexer-content.test.ts",
-        "test/coverage-kernel-cluster.test.ts",
-        "test/coverage-kernel-queue.test.ts",
-        "test/coverage-mcp-config-validator.test.ts",
-        "test/coverage-mcp-server-lifecycle.test.ts",
-        "test/coverage-mcp-server-options.test.ts",
-        "test/coverage-mcp-server-stdio.test.ts",
-        "test/coverage-mcp-server-tools.test.ts",
-        "test/coverage-ops-backup.test.ts",
-        "test/coverage-ops-dashboard-inspector.test.ts",
-        "test/coverage-ops-dashboard-model.test.ts",
-        "test/coverage-ops-dashboard-trace.test.ts",
-        "test/coverage-ops-doctor-policy.test.ts",
-        "test/coverage-ops-doctor.test.ts",
-        "test/coverage-ops-integrity.test.ts",
-        "test/coverage-ops-rebuild.test.ts",
-        "test/coverage-ops-verify.test.ts",
-        "test/coverage-provenance-trace-builder.test.ts",
-        "test/coverage-redactor-behaviors.test.ts",
-        "test/coverage-scripts-dashboard-snapshot.test.ts",
-        "test/coverage-sdk-cluster.test.ts",
-        "test/coverage-sdk-repo-knowledge-ingest.test.ts",
-        "test/dashboard-command-preview.test.ts",
-        "test/dashboard-model.test.ts",
-        "test/dashboard-ops.test.ts",
-        "test/dashboard-policy-view.test.ts",
-        "test/dashboard-snapshot.test.ts",
-        "test/doctor-head-truncation-regression.test.ts",
-        "test/dogfood-mutation.test.ts",
-        "test/dogfood-ops.test.ts",
-        "test/dogfood-policy.test.ts",
-        "test/dogfood-replay.test.ts",
-        "test/dogfood-retrieval.test.ts",
-        "test/dogfood-trace.test.ts",
-        "test/exit-code-tables-regression.test.ts",
-        "test/explain.test.ts",
-        "test/install-smoke.test.ts",
-        "test/kernel-errors-contract.test.ts",
-        "test/kernel.test.ts",
-        "test/mcp-tool-hints-complete.test.ts",
-        "test/merge-child-coverage.test.ts",
-        "test/path-traversal.test.ts",
-        "test/phase10-proof.test.ts",
-        "test/phase11-proof.test.ts",
-        "test/phase12-proof.test.ts",
-        "test/phase13-proof.test.ts",
-        "test/phase14-proof.test.ts",
-        "test/phase15-proof.test.ts",
-        "test/phase2-proof.test.ts",
-        "test/phase3-proof.test.ts",
-        "test/phase4-proof.test.ts",
-        "test/phase5-proof.test.ts",
-        "test/phase8-proof.test.ts",
-        "test/phase9-proof.test.ts",
-        "test/policy-engine.test.ts",
-        "test/policy-kernel-scoping.test.ts",
-        "test/policy-kernel.test.ts",
-        "test/policy-surface.test.ts",
-        "test/postgres-canonical-store.test.ts",
-        "test/postgres-kernel-regression.test.ts",
-        "test/proof.test.ts",
-        "test/rebuild.test.ts",
-        "test/repo-knowledge-dashboard.test.ts",
-        "test/repo-knowledge-ingest.test.ts",
-        "test/repo-knowledge-mapping.test.ts",
-        "test/repo-knowledge-mutation.test.ts",
-        "test/repo-knowledge-ops.test.ts",
-        "test/repo-knowledge-retrieval.test.ts",
-        "test/resolver.test.ts",
-        "test/restore-artifacts.test.ts",
-        "test/retrieval.test.ts",
+        "test/round2-concurrency-backup-perf.test.ts",
+        "test/round2-type-narrowing.test.ts",
         "test/sql-injection.test.ts",
         "test/sqlite-driver-presence.test.ts",
         "test/stryker-exclusions.test.ts",
@@ -810,14 +459,237 @@
       ],
       "runsCount": 168,
       "runsMore": 165,
-      "sends": [],
+      "sends": [
+        "uploads coverage to Codecov"
+      ],
       "stages": [],
       "triggers": [
-        "on a push to main except when only **/*.md, .gitignore or LICENSE change",
+        "on a pull request",
+        "on a push except when only LICENSE changes",
+        "or by hand"
+      ],
+      "untracked": ".doc-drift-extract/ and examples/dogfood-project-memory/.db-cluster, which are not tracked"
+    },
+    {
+      "builds": [
+        "src/"
+      ],
+      "checks": [
+        "examples/"
+      ],
+      "checksCount": 1,
+      "checksMore": 0,
+      "file": ".github/workflows/release.yml",
+      "id": ".github/workflows/release.yml",
+      "landings": [],
+      "name": "Release",
+      "pushes": false,
+      "reach": [
+        {
+          "boundary": "examples",
+          "depth": 0,
+          "files": 7
+        },
+        {
+          "boundary": "src",
+          "depth": 0,
+          "files": 101
+        },
+        {
+          "boundary": "test",
+          "depth": 0,
+          "files": 166
+        },
+        {
+          "boundary": "dashboard",
+          "depth": 1,
+          "files": 1
+        },
+        {
+          "boundary": "scripts",
+          "depth": 1,
+          "files": 8
+        }
+      ],
+      "runs": [
+        "test/actor-required-regression.test.ts",
+        "test/adapters.test.ts",
+        "test/backend-env-surfaces.test.ts",
+        "test/backend-parity.test.ts",
+        "test/cli-docs.test.ts",
+        "test/cli.test.ts",
+        "test/command-index-consistency.test.ts",
+        "test/command-persistence.test.ts",
+        "test/content-index.test.ts",
+        "test/contracts.test.ts",
+        "test/coverage-adapters-factory.test.ts",
+        "test/coverage-adapters-local-artifact.test.ts",
+        "test/coverage-adapters-local-ledger-recovery.test.ts",
+        "test/coverage-adapters-local-ledger.test.ts",
+        "test/coverage-adapters-postgres-store.test.ts",
+        "test/coverage-cli-config.test.ts",
+        "test/coverage-cli-data-commands.test.ts",
+        "test/coverage-cli-error-wrappers.test.ts",
+        "test/coverage-cli-ops.test.ts",
+        "test/coverage-cli-postgres-wire.test.ts",
+        "test/coverage-indexer-content.test.ts",
+        "test/coverage-kernel-cluster.test.ts",
+        "test/coverage-kernel-queue.test.ts",
+        "test/coverage-mcp-config-validator.test.ts",
+        "test/coverage-mcp-server-lifecycle.test.ts",
+        "test/coverage-mcp-server-options.test.ts",
+        "test/coverage-mcp-server-stdio.test.ts",
+        "test/coverage-mcp-server-tools.test.ts",
+        "test/coverage-ops-backup.test.ts",
+        "test/coverage-ops-dashboard-inspector.test.ts",
+        "test/coverage-ops-dashboard-model.test.ts",
+        "test/coverage-ops-dashboard-trace.test.ts",
+        "test/coverage-ops-doctor-policy.test.ts",
+        "test/coverage-ops-doctor.test.ts",
+        "test/coverage-ops-integrity.test.ts",
+        "test/coverage-ops-rebuild.test.ts",
+        "test/coverage-ops-verify.test.ts",
+        "test/coverage-provenance-trace-builder.test.ts",
+        "test/coverage-redactor-behaviors.test.ts",
+        "test/coverage-scripts-dashboard-snapshot.test.ts",
+        "test/coverage-sdk-cluster.test.ts",
+        "test/coverage-sdk-repo-knowledge-ingest.test.ts",
+        "test/dashboard-command-preview.test.ts",
+        "test/dashboard-model.test.ts",
+        "test/dashboard-ops.test.ts",
+        "test/dashboard-policy-view.test.ts",
+        "test/dashboard-snapshot.test.ts",
+        "test/doctor-head-truncation-regression.test.ts",
+        "test/dogfood-mutation.test.ts",
+        "test/dogfood-ops.test.ts",
+        "test/dogfood-policy.test.ts",
+        "test/dogfood-replay.test.ts",
+        "test/dogfood-retrieval.test.ts",
+        "test/dogfood-trace.test.ts",
+        "test/exit-code-tables-regression.test.ts",
+        "test/explain.test.ts",
+        "test/install-smoke.test.ts",
+        "test/kernel-errors-contract.test.ts",
+        "test/kernel.test.ts",
+        "test/mcp-tool-hints-complete.test.ts",
+        "test/merge-child-coverage.test.ts",
+        "test/path-traversal.test.ts",
+        "test/phase10-proof.test.ts",
+        "test/phase11-proof.test.ts",
+        "test/phase12-proof.test.ts",
+        "test/phase13-proof.test.ts",
+        "test/phase14-proof.test.ts",
+        "test/phase15-proof.test.ts",
+        "test/phase2-proof.test.ts",
+        "test/phase3-proof.test.ts",
+        "test/phase4-proof.test.ts",
+        "test/phase5-proof.test.ts",
+        "test/phase8-proof.test.ts",
+        "test/phase9-proof.test.ts",
+        "test/policy-engine.test.ts",
+        "test/policy-kernel-scoping.test.ts",
+        "test/policy-kernel.test.ts",
+        "test/policy-surface.test.ts",
+        "test/postgres-canonical-store.test.ts",
+        "test/postgres-kernel-regression.test.ts",
+        "test/proof.test.ts",
+        "test/rebuild.test.ts",
+        "test/repo-knowledge-dashboard.test.ts",
+        "test/repo-knowledge-ingest.test.ts",
+        "test/repo-knowledge-mapping.test.ts",
+        "test/repo-knowledge-mutation.test.ts",
+        "test/repo-knowledge-ops.test.ts",
+        "test/repo-knowledge-retrieval.test.ts",
+        "test/resolver.test.ts",
+        "test/restore-artifacts.test.ts",
+        "test/retrieval.test.ts",
+        "test/round2-concurrency-backup-perf.test.ts",
+        "test/round2-type-narrowing.test.ts",
+        "test/sql-injection.test.ts",
+        "test/sqlite-driver-presence.test.ts",
+        "test/stryker-exclusions.test.ts",
+        "test/stryker-trust-check.test.ts",
+        "test/typed-error-regression.test.ts",
+        "test/uri-errors-typed-regression.test.ts",
+        "test/uri.test.ts",
+        "test/validate-before-write-regression.test.ts",
+        "test/verb-parity.test.ts",
+        "test/wave-a3-kernel-regression.test.ts",
+        "test/wave-a3-stores-regression.test.ts",
+        "test/wave-a3-surface-regression.test.ts",
+        "test/wave-a3-tests-regression.test.ts",
+        "test/wave-a4-fixup-regression.test.ts",
+        "test/wave-a4-kernel-regression.test.ts",
+        "test/wave-a4-stores-regression.test.ts",
+        "test/wave-a4-surface-regression.test.ts",
+        "test/wave-a4-tests-regression.test.ts",
+        "test/wave-b1-cidocs-regression.test.ts",
+        "test/wave-b1-fixup-regression.test.ts",
+        "test/wave-b1-kernel-regression.test.ts",
+        "test/wave-b1-stores-regression.test.ts",
+        "test/wave-b1-surface-regression.test.ts",
+        "test/wave-b2-cli-defects-regression.test.ts",
+        "test/wave-c1-cidocs-regression.test.ts",
+        "test/wave-c1-fixup-regression.test.ts",
+        "test/wave-c1-kernel-regression.test.ts",
+        "test/wave-c1-stores-regression.test.ts",
+        "test/wave-c1-surface-regression.test.ts",
+        "test/wave-c1-tests-cli-snapshots.test.ts",
+        "test/wave-c1-tests-dashboard-render.test.ts",
+        "test/wave-c1-tests-exit-codes.test.ts",
+        "test/wave-c1-tests-jsdoc-examples.test.ts",
+        "test/wave-c1-tests-mcp-envelope.test.ts",
+        "test/wave-phase-10-cli-color.test.ts",
+        "test/wave-s2a1-contracts-regression.test.ts",
+        "test/wave-s2a1-fixup-ops-regression.test.ts",
+        "test/wave-s2a1-fixup-wiring-regression.test.ts",
+        "test/wave-s2a1-kernel-regression.test.ts",
+        "test/wave-s2a1-local-adapters-regression.test.ts",
+        "test/wave-s2a1-ops-regression.test.ts",
+        "test/wave-s2a1-surface-regression.test.ts",
+        "test/wave-s2a2-cli-ops-regression.test.ts",
+        "test/wave-s2a2-docs-regression.test.ts",
+        "test/wave-s2a2-fixup-regression.test.ts",
+        "test/wave-s2a2-gating-regression.test.ts",
+        "test/wave-s2a2-policy-regression.test.ts",
+        "test/wave-s2a2-surfaces-regression.test.ts",
+        "test/wave-v1-callsite-regression.test.ts",
+        "test/wave-v1-ranker-regression.test.ts",
+        "test/wave-v1-retrieval-regression.test.ts",
+        "test/wave-v1-store-regression.test.ts",
+        "test/wave-v1-tests-regression.test.ts",
+        "test/wave-v2-kernel-reads.test.ts",
+        "test/wave-v2-mcp-cli.test.ts",
+        "test/wave-v2-policy-versions.test.ts",
+        "test/wave-v2-sdk.test.ts",
+        "test/wave-v2-tests-regression.test.ts",
+        "test/wave-v3-cross-adapter-integrity.test.ts",
+        "test/wave-v3-sqlite-canonical-artifact.test.ts",
+        "test/wave-v3-sqlite-foundation.test.ts",
+        "test/wave-v3-sqlite-hardening.test.ts",
+        "test/wave-v3-sqlite-index-ledger.test.ts",
+        "test/wave-v3-sqlite-parity.test.ts",
+        "test/wave-v4-cli-exit-codes.test.ts",
+        "test/wave-v4-mcp-gate-iserror.test.ts",
+        "test/wave-v5-snippet-redaction.test.ts",
+        "test/wave25-fuzz-hardening.test.ts",
+        "test/wave5-parity.test.ts",
+        "test/wave5-redaction.test.ts",
+        "test/wave6-policy-proof.test.ts",
+        "test/wave6-proof.test.ts"
+      ],
+      "runsCount": 165,
+      "runsMore": 162,
+      "sends": [
+        "publishes to npm",
+        "creates a GitHub release"
+      ],
+      "stages": [],
+      "triggers": [
         "when a tag matching `v*` is pushed",
         "or by hand"
       ],
-      "untracked": ".doc-drift-extract/, .release-gate-output/ and examples/dogfood-project-memory/.db-cluster, which are not tracked"
+      "untracked": "examples/dogfood-project-memory/.db-cluster, which is not tracked"
     },
     {
       "builds": [
@@ -840,7 +712,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 99
+          "files": 101
         }
       ],
       "runs": [
@@ -885,7 +757,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 99
+          "files": 101
         }
       ],
       "runs": [
@@ -904,6 +776,49 @@
       "untracked": "examples/dogfood-project-memory/.db-cluster, which is not tracked"
     },
     {
+      "builds": [
+        "src/"
+      ],
+      "checks": [],
+      "checksCount": 0,
+      "checksMore": 0,
+      "file": ".github/workflows/release-gate.yml",
+      "id": ".github/workflows/release-gate.yml",
+      "landings": [],
+      "name": "Release Gate",
+      "pushes": false,
+      "reach": [
+        {
+          "boundary": "scripts",
+          "depth": 0,
+          "files": 7
+        },
+        {
+          "boundary": "src",
+          "depth": 0,
+          "files": 101
+        }
+      ],
+      "runs": [
+        "scripts/check-manifest.mjs",
+        "scripts/completeness-checks.mjs",
+        "scripts/doc-drift.mjs",
+        "scripts/jsdoc-gate.mjs",
+        "scripts/release-gate.mjs",
+        "scripts/smoke-install.mjs"
+      ],
+      "runsCount": 6,
+      "runsMore": 3,
+      "sends": [],
+      "stages": [],
+      "triggers": [
+        "on a push to main except when only **/*.md, .gitignore or LICENSE change",
+        "when a tag matching `v*` is pushed",
+        "or by hand"
+      ],
+      "untracked": ".doc-drift-extract/, .release-gate-output/ and examples/dogfood-project-memory/.db-cluster, which are not tracked"
+    },
+    {
       "checks": [],
       "checksCount": 0,
       "checksMore": 0,
@@ -916,7 +831,7 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 7
         }
       ],
       "runs": [
@@ -972,7 +887,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 83
+          "files": 85
         }
       ],
       "runs": [
@@ -1031,7 +946,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 76
+          "files": 78
         }
       ],
       "runs": [
@@ -1049,6 +964,16 @@
   "duplicatesLead": null,
   "duplicatesNote": [],
   "edges": [
+    {
+      "from": "dashboard",
+      "fromTests": false,
+      "to": "src"
+    },
+    {
+      "from": "examples",
+      "fromTests": false,
+      "to": "src"
+    },
     {
       "from": "root",
       "fromTests": false,
@@ -1077,15 +1002,14 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-29T18:23:52.349Z",
+  "generatedAt": "2026-12-29T23:13:44.220Z",
   "limits": [
-    "17 imports could not be resolved: `dashboard/lib/apply-redaction.d.ts` imports `../../dist/dashboard/dashboard-model.js`, which a build generates; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/policy`, which a build generates, twice; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/sdk`, which a build generates; and 13 more.",
-    "5 writes and 15 reads use paths built at run time and are not named here.",
-    "7 writes go to places this repository does not track, so they are not listed as generated.",
-    "50 writes and 106 reads go to a path their caller passes, not to this repository.",
+    "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
+    "5 writes and 18 reads use paths built at run time and are not named here.",
+    "6 writes go to places this repository does not track, so they are not listed as generated.",
+    "52 writes and 133 reads go to a path their caller passes, not to this repository.",
     "6 writes and 3 reads go to a temporary directory, not to this repository.",
     "2 reads go to the directory the command is run in, not to this repository.",
-    "1 read goes to the directory the command is run in (.db-cluster) or a path its caller passes, not to this repository.",
     "1 write goes to a temporary directory or a path its caller passes, not to this repository.",
     "1 command is built at run time and not followed, and it is in tests.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
@@ -1093,10 +1017,6 @@
   "mainDoor": ".github/workflows/ci.yml",
   "partLabels": {
     ".github": ".github",
-    ".stage-b-amend": ".stage-b-amend",
-    ".stage-b-audit": ".stage-b-audit",
-    ".verifier-outputs": ".verifier-outputs",
-    ".verifier-outputs-b1": ".verifier-outputs-b1",
     "dashboard": "dashboard",
     "docs": "docs",
     "examples": "examples",
@@ -1106,7 +1026,7 @@
     "src": "src",
     "test": "test"
   },
-  "parts": 13,
+  "parts": 9,
   "readers": [],
   "repo": "mcp-tool-shop-org/db-cluster",
   "sequences": [],
@@ -1119,12 +1039,12 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 178,
+  "testFiles": 180,
   "testedBy": {
     "dashboard": 3,
     "examples": 0,
-    "scripts": 18,
-    "src": 157
+    "scripts": 19,
+    "src": 159
   },
   "testedCodeParts": 4,
   "unnamedWrites": 5,

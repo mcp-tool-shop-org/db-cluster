@@ -1172,9 +1172,9 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         return { ...explanation, sourceObject };
     }
 
-    async listStaleRecords(): Promise<StaleRecord[]> {
+    async listStaleRecords(options?: import('./cluster-kernel.js').ListStaleRecordsOptions): Promise<StaleRecord[]> {
         this.enforce('explain_retrieval', { ownerStore: 'index' });
-        const records = await this.kernel.listStaleRecords();
+        const records = await this.kernel.listStaleRecords(options);
 
         // Filter stale records to not expose hidden source URIs
         return records.filter((r) => {

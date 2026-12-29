@@ -14,8 +14,7 @@
 
 import type { ClusterStores } from '../contracts/index.js';
 import type { HealthCheck } from '../types/health.js';
-import type { ProvenanceEvent } from '../types/provenance-event.js';
-import { computeIntegrityHash } from '../types/integrity.js';
+import { buildTamperEvidenceCheck, type IntegrityRecord } from './integrity-checks.js';
 
 export interface ProvenanceCheckResult {
     total: number;
@@ -95,50 +94,14 @@ export async function checkProvenance(stores: ClusterStores, options?: { limit?:
         });
     }
 
-    // Wave S2-A1 (PROV-004): tamper-evidence. Recompute the integrity hash on
-    // every stamped event. Un-stamped events (pre-tamper-evidence ledger) are
-    // skipped so we never raise a false alarm.
-    const tamperErrors = collectEventTamperErrors(events);
-    if (tamperErrors.length > 0) {
-        for (const e of tamperErrors) errors.push(e);
-        checks.push({
-            name: 'provenance_tamper_evidence',
-            store: 'ledger',
-            status: 'corrupt',
-            severity: 'error',
-            message:
-                `${tamperErrors.length} provenance event(s) failed tamper-evidence verification: their stored ` +
-                `integrityHash does not match the recomputed hash. The events were edited after being written.`,
-            repairAvailable: false,
-            suggestedCommand: 'db-cluster restore <backup.json>',
-            details: tamperErrors.slice(0, 10).join('\n'),
-            nextSteps: [
-                'The append-only event ledger has been hand-edited.',
-                'Inspect events.json for altered records.',
-                'Restore from a known-good backup (`db-cluster restore <backup.json>`).',
-            ],
-        });
+    const tamper = buildTamperEvidenceCheck(
+        events as unknown as IntegrityRecord[],
+        'provenance',
+    );
+    if (tamper.check) {
+        errors.push(...tamper.errors);
+        checks.push(tamper.check);
     }
 
     return { total: events.length, valid, orphans, errors, checks };
-}
-
-/**
- * Recompute `computeIntegrityHash` for each stamped event and return a
- * violation string per mismatch. Un-stamped events are skipped.
- */
-function collectEventTamperErrors(events: ProvenanceEvent[]): string[] {
-    const out: string[] = [];
-    for (const event of events) {
-        const stored = event.integrityHash;
-        if (typeof stored !== 'string' || stored.length === 0) continue;
-        const recomputed = computeIntegrityHash(event as unknown as Record<string, unknown>);
-        if (recomputed !== stored) {
-            out.push(
-                `Provenance event ${event.id} failed integrity check: stored integrityHash does not match ` +
-                    `recomputed hash (the record content was tampered with).`,
-            );
-        }
-    }
-    return out;
 }
