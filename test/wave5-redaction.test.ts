@@ -491,13 +491,14 @@ describe('Wave 5 — Redaction and Existence Leakage', () => {
 
             // 3 nodes still present (one is placeholder)
             expect(redacted.nodes).toHaveLength(3);
-            const placeholder = redacted.nodes.find((n) => n.uri === 'cluster://canonical/e-2');
+            expect(JSON.stringify(redacted)).not.toContain('cluster://canonical/e-2');
+            const placeholder = redacted.nodes.find((n) => n.label === '[Access restricted]');
             expect(placeholder!.label).toBe('[Access restricted]');
             expect(placeholder!.isGap).toBe(true);
             expect(placeholder!.ownerStore).toBeNull();
 
             // Edge referencing hidden node has redacted reason
-            const hiddenEdge = redacted.edges.find((e) => e.to === 'cluster://canonical/e-2');
+            const hiddenEdge = redacted.edges.find((e) => e.to === placeholder!.uri);
             expect(hiddenEdge!.reason).toBe('[Restricted]');
             expect(hiddenEdge!.sourceEventId).toBeUndefined();
 

@@ -496,15 +496,17 @@ export function redactGraphNodes(
 ): ProvenanceGraph {
     const visibleNodes: ProvenanceNode[] = [];
     const hiddenUris = new Set<string>();
+    const placeholders = new Map<string, string>();
 
     for (const node of graph.nodes) {
         if (isNodeVisible(node)) {
             visibleNodes.push(node);
         } else {
             hiddenUris.add(node.uri);
-            // Insert a redacted placeholder node
+            const uri = 'restricted:' + hiddenUris.size;
+            placeholders.set(node.uri, uri);
             visibleNodes.push({
-                uri: node.uri,
+                uri,
                 type: node.type,
                 ownerStore: null,
                 isSourceTruth: false,
@@ -517,7 +519,8 @@ export function redactGraphNodes(
     // Edges referencing hidden nodes: keep structure but redact reason
     const edges = graph.edges.map((e) => {
         if (hiddenUris.has(e.from) || hiddenUris.has(e.to)) {
-            return { ...e, reason: '[Restricted]', sourceEventId: undefined };
+            return { ...e, from: placeholders.get(e.from) ?? e.from, to: placeholders.get(e.to) ?? e.to,
+                reason: '[Restricted]', sourceEventId: undefined };
         }
         return e;
     });
@@ -528,12 +531,15 @@ export function redactGraphNodes(
 
     return {
         ...graph,
+        focalUri: placeholders.get(graph.focalUri) ?? graph.focalUri,
         nodes: visibleNodes,
         edges,
         gaps,
         warnings,
         summary: {
             ...graph.summary,
+            focalUri: placeholders.get(graph.summary.focalUri) ?? graph.summary.focalUri,
+            oneLiner: hiddenUris.size ? 'Restricted trace' : graph.summary.oneLiner,
             nodeCount: visibleNodes.length,
             edgeCount: edges.length,
             gapCount: gaps.length,

@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-    mkdtempSync, rmSync, existsSync, readdirSync, writeFileSync, utimesSync, readFileSync,
+    mkdirSync, mkdtempSync, rmSync, existsSync, readdirSync, writeFileSync, utimesSync, readFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -282,6 +282,22 @@ describe('ClusterKernel — ingest_artifact content handling', () => {
         expect(caught).toBeInstanceOf(ContentHashMismatchError);
         expect((caught as ContentHashMismatchError).code).toBe('CONTENT_HASH_MISMATCH');
         expect(await stores.artifact.list()).toEqual([]);
+    });
+
+    it('only treats canonical SHA-256 keys as staged files', async () => {
+        const dataDir = join(dir, 'staging-test');
+        const kernel = new ClusterKernel(stores, { dataDir });
+        const command = await kernel.proposeMutation({
+            verb: 'ingest_artifact', targetStore: 'artifact', proposedBy: ACTOR,
+            payload: { filename: 'sample.txt', content: 'sample', contentHash: 'sample', mimeType: 'text/plain' },
+        });
+        const file = join(dataDir, 'pending-content', 'sample');
+        mkdirSync(join(dataDir, 'pending-content'), { recursive: true });
+        writeFileSync(file, 'unchanged');
+        await kernel.validateMutation(command.id);
+        await expect(kernel.commitMutation(command.id, ACTOR)).rejects.toMatchObject({ actualHash: '<invalid>' });
+        await kernel.rejectMutation(command.id, ACTOR, 'invalid');
+        expect(readFileSync(file, 'utf8')).toBe('unchanged');
     });
 
     it('dataDir kernel: propose stages the bytes, rejects a wrong claimed hash, and commit consumes the staging file', async () => {

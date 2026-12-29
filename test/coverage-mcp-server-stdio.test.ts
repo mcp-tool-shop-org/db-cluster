@@ -102,6 +102,17 @@ function freshCluster(label: string, withCluster = true): string {
 }
 
 describe('MCP server over stdio (built entry point)', () => {
+    it('requires a separate operator for approval on the default boundary', async () => {
+        const { responses } = await runServer({}, freshCluster('approval'), [
+            INIT, INITIALIZED,
+            { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'cluster_approve_mutation',
+                arguments: { commandId: 'sample', approvedBy: 'reviewer' } } },
+        ]);
+        const result = responses.find(r => r.id === 2)!.result;
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toContain('independent operator');
+    });
+
     it('answers the handshake, lists tools and serves a tool call, then exits cleanly when stdin closes', async () => {
         const dir = freshCluster('ok');
         const { responses, code } = await runServer({}, dir, [

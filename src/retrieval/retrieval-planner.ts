@@ -203,6 +203,7 @@ export class RetrievalPlanner {
      * gate. Non-text artifacts also yield `undefined`.
      */
     private async buildSnippet(artifact: Artifact, query: string): Promise<string | undefined> {
+        if (!this.isTextArtifact(artifact)) return undefined;
         let buf: Buffer | null;
         try {
             buf = await this.stores.artifact.getContent(artifact.id);
@@ -213,7 +214,6 @@ export class RetrievalPlanner {
         // Defense in depth: refuse content whose bytes don't hash to the record.
         const actualHash = createHash('sha256').update(buf).digest('hex');
         if (actualHash !== artifact.contentHash) return undefined;
-        if (!this.isTextArtifact(artifact)) return undefined;
         return extractSnippet(buf.toString('utf-8'), query);
     }
 

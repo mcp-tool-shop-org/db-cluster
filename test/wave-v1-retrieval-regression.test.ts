@@ -11,7 +11,7 @@
  *  - RETR-005: offset paginates the RANKED result in the retrieval path
  *  - RETR-006: an indexed `ledger` (or otherwise unresolved) sourceStore surfaces MissingContext
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -75,6 +75,17 @@ describe('Wave V1 — ranked retrieval + score/snippet (RETR-001/004/005/006)', 
         expect(art.score).toBeGreaterThan(0);
         expect(art.snippet).toBeDefined();
         expect((art.snippet ?? '').toLowerCase()).toContain('provenance');
+    });
+
+    it('resolves binary metadata without reading bytes for a snippet', async () => {
+        await kernel.ingestArtifact({ filename: 'diagram.png', content: Buffer.from([0, 1]),
+            mimeType: 'image/png', actorId: 'u' });
+        const reads = vi.spyOn(cluster.artifact, 'getContent');
+        const bundle = await new RetrievalPlanner(cluster).plan('diagram');
+        expect(bundle.resolvedArtifacts).toHaveLength(1);
+        expect(bundle.resolvedArtifacts[0].snippet).toBeUndefined();
+        expect(reads).not.toHaveBeenCalled();
+        reads.mockRestore();
     });
 
     it('omits the snippet (never a raw read) when artifact content fails integrity', async () => {

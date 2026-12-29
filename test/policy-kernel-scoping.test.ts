@@ -602,6 +602,7 @@ describe('retrieveBundle carries evidence only for objects the caller may read',
         expect(bundle.resolvedEntities.map((r) => r.object.id)).toEqual([f.entity.id]);
         expect(bundle.resolvedArtifacts.map((r) => r.object.id)).toEqual([f.artifact.id]);
         expect(bundle.resolvedArtifacts[0].snippet).toContain('zebra stripes');
+        expect(bundle.indexRecords.length).toBeGreaterThan(0);
         expect(sourceIds(bundle.indexRecords)).toEqual([f.artifact.id, f.entity.id].sort());
         expect(bundle.provenanceEvents.map((e) => e.subjectId).sort()).toEqual([f.artifact.id, f.entity.id].sort());
     });
@@ -635,6 +636,8 @@ describe('retrieveBundle carries evidence only for objects the caller may read',
         expect(bundle.resolvedEntities[0].object.attributes).toEqual({});
         expect(bundle.resolvedArtifacts[0].object.storagePath).not.toBe(REDACTED);
         expect(bundle.resolvedArtifacts[0].snippet).toContain('zebra stripes');
+        expect(bundle.indexRecords.length).toBeGreaterThan(0);
+        for (const record of bundle.indexRecords) expect(record.metadata).toEqual({});
     });
 
     it('a redaction on the retrieval grant itself applies to every object in the bundle', async () => {
@@ -821,8 +824,9 @@ describe('traceObject hides the nodes visibility rules hide', () => {
         const hideArtifacts: VisibilityRule = { id: 'hide-artifacts', scope: { stores: ['artifact'] }, existenceVisible: false, emitPlaceholder: true };
         const graph = await policed(f, [allow('trace', ['trace_provenance'])], { visibilityRules: [hideArtifacts, ALL_VISIBLE] })
             .traceObject(f.entityUri);
-        const artifactNode = graph.nodes.find((n) => n.uri === f.artifactUri);
+        const artifactNode = graph.nodes.find((n) => n.label === '[Access restricted]');
         expect(artifactNode?.label).toBe('[Access restricted]');
+        expect(JSON.stringify(graph)).not.toContain(f.artifactUri);
         expect(graph.nodes.find((n) => n.uri === f.entityUri)?.label).toBe('concept: Zebra Handbook');
     });
 });
@@ -883,11 +887,14 @@ describe('traceBundle applies the same visibility and actor redaction as traceOb
         const hideArtifacts: VisibilityRule = { id: 'hide-artifacts', scope: { stores: ['artifact'] }, existenceVisible: false, emitPlaceholder: true };
         const graph = await policed(f, [allow('trace', ['trace_provenance'], {}, 20, strip('provenance_actors'))], { visibilityRules: [hideArtifacts, ALL_VISIBLE] })
             .traceBundle(bundle);
-        expect(graph.nodes.find((n) => n.uri === f.artifactUri)?.label).toBe('[Access restricted]');
+        expect(graph.nodes.find((n) => n.label === '[Access restricted]')?.label).toBe('[Access restricted]');
         expect(graph.nodes.find((n) => n.uri === f.entityUri)?.label).toBe('concept: Zebra Handbook');
         const events = graph.nodes.filter((n) => n.type === 'provenance_event');
         expect(events.length).toBeGreaterThan(0);
-        for (const n of events) expect(n.label).not.toContain('operator');
+        for (const n of events) {
+            expect(n.label).not.toContain('operator');
+            expect(n.metadata).toBeUndefined();
+        }
     });
 });
 

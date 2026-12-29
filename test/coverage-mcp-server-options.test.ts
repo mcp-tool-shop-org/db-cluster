@@ -132,9 +132,17 @@ describe('buildSDKOptions — defaults and principal handling', () => {
         expect(() => buildSDKOptions()).toThrow(/Refusing to honor a privileged trust zone/);
     });
 
+    it.each([{ ...aiPrincipal, roles: ['cluster-admin'] }, { ...aiPrincipal, id: 'cluster-admin' },
+        { ...aiPrincipal, trustZone: 'unknown' }])('refuses untrusted privilege claims', principal => {
+        process.env.DB_CLUSTER_PRINCIPAL = JSON.stringify(principal);
+        expect(() => buildSDKOptions()).toThrow(/DB_CLUSTER_MCP_ALLOW_PRIVILEGED/);
+    });
+
     it('DB_CLUSTER_MCP_TRUST_ZONE pins the boundary zone onto the principal', () => {
         process.env.DB_CLUSTER_PRINCIPAL = JSON.stringify(aiPrincipal);
         process.env.DB_CLUSTER_MCP_TRUST_ZONE = ' partner-zone ';
+        expect(() => buildSDKOptions()).toThrow(/privileged trust zone/);
+        process.env.DB_CLUSTER_MCP_ALLOW_PRIVILEGED = '1';
         const principal = buildSDKOptions().principal!;
         expect(principal.trustZone).toBe('partner-zone');
         expect(principal.id).toBe('agent-1');
@@ -186,9 +194,9 @@ describe('mcpCommitGateActive', () => {
         expect(mcpCommitGateActive()).toBe(false);
     });
 
-    it.each(['internal', 'cluster-admin'])('is relaxed by a pinned privileged zone (%s)', (zone) => {
+    it.each(['internal', 'cluster-admin'])('stays active without opt-in even for a pinned privileged zone (%s)', (zone) => {
         process.env.DB_CLUSTER_MCP_TRUST_ZONE = zone;
-        expect(mcpCommitGateActive()).toBe(false);
+        expect(mcpCommitGateActive()).toBe(true);
     });
 
     it('stays active for a pinned non-privileged zone and for a "false" opt-in', () => {

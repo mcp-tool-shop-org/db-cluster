@@ -84,10 +84,7 @@ function mcpAllowPrivileged(): boolean {
  * boundary) are unaffected.
  */
 function mcpCommitGateActive(): boolean {
-    if (mcpAllowPrivileged()) return false;
-    const zoneOverride = process.env.DB_CLUSTER_MCP_TRUST_ZONE?.trim();
-    if (zoneOverride && MCP_PRIVILEGED_ZONES.has(zoneOverride)) return false;
-    return true;
+    return !mcpAllowPrivileged();
 }
 
 /**
@@ -120,7 +117,9 @@ const AI_FACING_DEFAULT_PRINCIPAL: Principal = {
 function enforceMcpTrustZone(principal: Principal): Principal {
     const zoneOverride = process.env.DB_CLUSTER_MCP_TRUST_ZONE?.trim();
     const effectiveZone = zoneOverride && zoneOverride !== '' ? zoneOverride : principal.trustZone;
-    if (MCP_PRIVILEGED_ZONES.has(effectiveZone) && !mcpAllowPrivileged()) {
+    const privileged = MCP_PRIVILEGED_ZONES.has(effectiveZone) ||
+        principal.roles.includes('cluster-admin') || principal.id === 'cluster-admin';
+    if ((privileged || !['ai-facing', 'external'].includes(effectiveZone)) && !mcpAllowPrivileged()) {
         throw new Error(
             `[db-cluster MCP] Refusing to honor a privileged trust zone ('${effectiveZone}') on the ` +
             'AI-facing MCP surface. The MCP server defaults to the redacting `ai-facing` zone; a ' +
@@ -307,12 +306,16 @@ export function buildSDKOptions(): SDKOptions {
         // boundary still redacts. If it omits trust zones, fall back to the
         // canonical defaults so the ai-facing zone (with its strip rule) exists.
         const fileTrustZones = parsed.trustZones ?? DEFAULT_TRUST_ZONES;
+        const effectivePrincipal = enforceMcpTrustZone(resolvedPrincipal ?? AI_FACING_DEFAULT_PRINCIPAL);
+        if (!mcpAllowPrivileged() && !fileTrustZones.some(zone => zone.id === effectivePrincipal.trustZone)) {
+            throw new Error('MCP principal has no configured trust zone');
+        }
         return {
             ...base,
             policies: parsed.policies ?? DEFAULT_POLICIES,
             trustZones: fileTrustZones,
             visibilityRules: parsed.visibilityRules ?? DEFAULT_VISIBILITY_RULES,
-            principal: resolvedPrincipal ?? AI_FACING_DEFAULT_PRINCIPAL,
+            principal: effectivePrincipal,
         };
     }
 
@@ -330,7 +333,7 @@ export function buildSDKOptions(): SDKOptions {
         visibilityRules: DEFAULT_VISIBILITY_RULES,
         // A supplied (non-privileged, already zone-enforced) principal is
         // honored; otherwise the AI-facing default principal applies.
-        principal: principal ?? AI_FACING_DEFAULT_PRINCIPAL,
+        principal: enforceMcpTrustZone(principal ?? AI_FACING_DEFAULT_PRINCIPAL),
     };
 }
 
@@ -979,6 +982,13 @@ export async function handleTool(
         }
 
         case 'cluster_approve_mutation': {
+            if (boundary?.aiFacingGate) {
+                throw new ApprovalGateDeniedError(
+                    'Approval requires an independent operator outside the AI-facing session.',
+                    'Ask an operator to review and approve the command through the trusted CLI.',
+                    { commandId: args.commandId as string, surface: 'ai-facing', requiresPrivileged: true },
+                );
+            }
             const command = await sdk.approveMutation(args.commandId as string, args.approvedBy as string, args.note as string | undefined);
             return {
                 _meta: {
@@ -1080,7 +1090,7 @@ export async function handleTool(
                         'Commit refused on the AI-facing MCP surface: the command is in ' +
                             `'${currentStatus}' status, not 'approved'. The AI surface enforces ` +
                             'approve-before-commit (separation of duties).',
-                        'Call cluster_approve_mutation on this command first, then retry ' +
+                        'Have an independent operator approve via the CLI or trusted cluster_approve_mutation, then retry ' +
                             'cluster_commit_mutation.',
                         { commandId: args.commandId as string, currentStatus, requiredStatus: 'approved' },
                     );

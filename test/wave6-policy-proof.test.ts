@@ -338,7 +338,9 @@ describe('Wave 6 — Phase 7 Proof Suite: Destructive Policy Proofs', () => {
             const restrictedK = makeKernel(stores, restricted);
             const graph = await restrictedK.traceObject(`cluster://canonical/${entity.id}`);
 
-            expect(graph.focalUri).toBe(`cluster://canonical/${entity.id}`);
+            // No visibility rule grants existence, even with trace permission.
+            expect(graph.focalUri).toMatch(/^restricted:/);
+            expect(graph.summary.focalUri).toBe(graph.focalUri);
             expect(graph.nodes.length).toBeGreaterThan(0);
             // Graph structure preserved — edges reference node URIs
             for (const edge of graph.edges) {
@@ -759,7 +761,9 @@ describe('Wave 6 — Phase 7 Proof Suite: Destructive Policy Proofs', () => {
 
             const graph = await adminK.traceObject(`cluster://canonical/${entity.id}`);
             expect(graph.nodes.length).toBeGreaterThan(0);
-            expect(graph.focalUri).toBe(`cluster://canonical/${entity.id}`);
+            // No visibility rule grants existence, even with trace permission.
+            expect(graph.focalUri).toMatch(/^restricted:/);
+            expect(graph.summary.focalUri).toBe(graph.focalUri);
         });
 
         it('mutation lifecycle: rejected commands cannot be committed', async () => {
