@@ -191,7 +191,7 @@ function SectionHead({ children, hint, right }) {
   return (
     <div className="flex items-center justify-between mb-2.5">
       <div className="flex items-baseline gap-2">
-        <h3 className="mono text-[10.5px] uppercase tracking-[0.16em] text-ink-400">{children}</h3>
+        <h2 className="mono text-[10.5px] uppercase tracking-[0.16em] text-ink-400">{children}</h2>
         {hint && <span className="text-[11px] text-ink-500">{hint}</span>}
       </div>
       {right}
@@ -261,8 +261,8 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
   const focalPos = positions[focal.uri];
 
   return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} className="block">
+    <div className="relative overflow-x-auto">
+      <svg role="group" aria-label="Cross-store relationships" style={{ minWidth: width }} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} className="block">
         {/* lane backgrounds + labels */}
         {STORES.map((s, i) => {
           const y = i * laneH;
@@ -279,7 +279,7 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
                 {s.label.toUpperCase()}
               </text>
               <text x="26" y={y + laneH / 2 + 9} fontFamily="JetBrains Mono" fontSize="9.5"
-                    fill="#6b7282">{s.kind}</text>
+                    fill="#b1baca">{s.kind}</text>
               {/* dashed connector tail at right edge to suggest the lane continues */}
               <line x1={width - 12} y1={y + laneH / 2} x2={width} y2={y + laneH / 2}
                     stroke="#262b34" strokeDasharray="2 3" />
@@ -308,7 +308,7 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
               />
               {/* edge label */}
               <text x={mx} y={my - 4} fontFamily="JetBrains Mono" fontSize="9.5"
-                    textAnchor="middle" fill="#8a91a1">{p.edge}</text>
+                    textAnchor="middle" fill="#bcc6d8">{p.edge}</text>
             </g>
           );
         })}
@@ -336,8 +336,16 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
           const pos = positions[p.uri];
           const stroke = STORE_STROKE[p.owner];
           return (
-            <g key={p.uri} style={{ cursor: p.focal ? 'default' : 'pointer' }}
+            <g key={p.uri} role={p.focal ? 'img' : 'button'} aria-label={p.label}
+               tabIndex={p.focal ? undefined : 0}
+               onKeyDown={(e) => {
+                 if (!p.focal && (e.key === 'Enter' || e.key === ' ')) {
+                   e.preventDefault();
+                   onPick(p.uri);
+                 }
+               }} style={{ cursor: p.focal ? 'default' : 'pointer' }}
                onClick={() => !p.focal && onPick(p.uri)}>
+              {!p.focal && <circle cx={pos.x} cy={pos.y} r="14" fill="transparent" />}
               {/* outer glow ring for focal */}
               {p.focal && (
                 <circle cx={pos.x} cy={pos.y} r="12" fill="none" stroke={stroke} strokeOpacity="0.25" strokeWidth="3" />
@@ -423,14 +431,14 @@ function ProvenanceTimeline({ focal, expanded, onToggle, receipts }) {
               <div className="mt-1.5 flex items-center gap-2 mono text-[10.5px]">
                 <span className="text-ok">receipt</span>
                 <span className="text-ink-400">{receipt.id}</span>
-                <span className="text-ink-500">·</span>
+                <span aria-hidden="true" className="text-ink-500">·</span>
                 <span className="text-ink-400">{receipt.verb}</span>
               </div>
             )}
           </div>
         );
       })}
-      <button onClick={onToggle}
+      <button aria-expanded={expanded} onClick={onToggle}
               className="w-full mt-2 py-1.5 mono text-[10.5px] uppercase tracking-[0.1em] text-ink-400 hover:text-ink-100 border border-ink-800 rounded hover:border-ink-700 transition">
         {expanded ? 'collapse trace' : 'expand full trace'}
       </button>
@@ -495,6 +503,8 @@ function ProposeMutationPanel({ focal, onClose }) {
   const [verb, setVerb] = React.useState('update_entity');
   const [field, setField] = React.useState('attributes.maturity');
   const [value, setValue] = React.useState('"phase-2"');
+  let invalid = false;
+  try { JSON.parse(value); } catch { invalid = true; }
   const verbs = ['update_entity', 'link_evidence', 'reindex', 'propose_mutation'];
 
   // Wave C1-Amend fix-up (Cluster E — V1-C1-009 + V3-C1-003): route
@@ -531,22 +541,23 @@ function ProposeMutationPanel({ focal, onClose }) {
       <div className="grid grid-cols-[260px,1fr]">
         <div className="p-4 border-r border-ink-800 space-y-3">
           <div>
-            <label className="mono text-[10px] uppercase tracking-[0.1em] text-ink-500 block mb-1">verb</label>
-            <select value={verb} onChange={(e) => setVerb(e.target.value)}
+            <label htmlFor="mutation-verb" className="mono text-[10px] uppercase tracking-[0.1em] text-ink-500 block mb-1">verb</label>
+            <select id="mutation-verb" value={verb} onChange={(e) => setVerb(e.target.value)}
                     className="w-full bg-ink-900 border border-ink-800 rounded px-2 py-1.5 mono text-[12px] text-ink-100 focus:outline-none focus:border-warn">
               {verbs.map((v) => <option key={v} value={v}>{v}</option>)}
             </select>
           </div>
           <div>
-            <label className="mono text-[10px] uppercase tracking-[0.1em] text-ink-500 block mb-1">target field</label>
-            <input value={field} onChange={(e) => setField(e.target.value)}
+            <label htmlFor="mutation-field" className="mono text-[10px] uppercase tracking-[0.1em] text-ink-500 block mb-1">target field</label>
+            <input id="mutation-field" value={field} onChange={(e) => setField(e.target.value)}
                    className="w-full bg-ink-900 border border-ink-800 rounded px-2 py-1.5 mono text-[12px] text-ink-100 focus:outline-none focus:border-warn" />
           </div>
           <div>
-            <label className="mono text-[10px] uppercase tracking-[0.1em] text-ink-500 block mb-1">new value (JSON)</label>
-            <input value={value} onChange={(e) => setValue(e.target.value)}
+            <label htmlFor="mutation-value" className="mono text-[10px] uppercase tracking-[0.1em] text-ink-500 block mb-1">new value (JSON)</label>
+            <input id="mutation-value" aria-invalid={invalid} aria-describedby="value-help" value={value} onChange={(e) => setValue(e.target.value)}
                    className="w-full bg-ink-900 border border-ink-800 rounded px-2 py-1.5 mono text-[12px] text-ink-100 focus:outline-none focus:border-warn" />
           </div>
+          <p id="value-help" role="status">{invalid ? 'Invalid JSON. Wrap text in double quotes.' : ''}</p>
           <div className="pt-2 border-t border-ink-800">
             <div className="mono text-[10px] uppercase tracking-[0.1em] text-ink-500 mb-1.5">flow</div>
             <ol className="mono text-[11px] text-ink-400 space-y-1">
@@ -562,7 +573,7 @@ function ProposeMutationPanel({ focal, onClose }) {
             <span className="mono text-[10.5px] uppercase tracking-[0.12em] text-ink-400">command preview</span>
             <span className="mono text-[10.5px] text-ink-500">/.db-cluster/queue/proposed</span>
           </div>
-          <pre className="mono text-[11.5px] leading-relaxed text-ink-200 bg-ink-900 border border-ink-800 rounded p-3 overflow-auto">{cmdJson}</pre>
+          <pre tabIndex={0} aria-label="Command preview" className="mono text-[11.5px] leading-relaxed text-ink-200 bg-ink-900 border border-ink-800 rounded p-3 overflow-auto">{invalid ? 'Preview unavailable until JSON is valid.' : cmdJson}</pre>
           <div className="flex items-center gap-2 mt-3">
             <button disabled
               className="mono text-[11px] px-3 py-1.5 rounded border border-warn-line text-warn bg-warn-soft/60 cursor-not-allowed">
@@ -581,7 +592,7 @@ function tryPayload(verb, field, value) {
   try {
     return { field, value: JSON.parse(value) };
   } catch {
-    return { field, value };
+    return null;
   }
 }
 
@@ -601,17 +612,18 @@ function ActionButton({ icon, label, hint, onClick, tone = 'neutral', active, di
   // add cursor-not-allowed, and use the title attribute for a tooltip
   // that names the equivalent CLI command operators should run instead.
   const activeRing = active ? 'ring-1 ring-inset ring-ink-650' : '';
-  const disabledClasses = disabled ? 'opacity-60 cursor-not-allowed' : '';
+  const disabledClasses = disabled ? 'cursor-not-allowed' : '';
   return (
     <button
       onClick={disabled ? undefined : onClick}
+      aria-expanded={active}
       disabled={!!disabled}
       title={disabled ? disabledReason : undefined}
       className={`group flex items-start gap-2 text-left px-3 py-2.5 rounded border bg-ink-900 ${tones[tone]} ${activeRing} ${disabledClasses} transition`}>
-      <span className="mono text-[14px] leading-none pt-0.5">{icon}</span>
+      <span aria-hidden="true" className="mono text-[14px] leading-none pt-0.5">{icon}</span>
       <span>
         <span className="block mono text-[12px] leading-none">{label}</span>
-        <span className="block text-[10.5px] text-ink-500 mt-1 leading-tight">{hint}</span>
+        <span className="block text-[10.5px] text-ink-500 mt-1 leading-tight">{disabledReason || hint}</span>
       </span>
     </button>
   );
@@ -626,6 +638,21 @@ function ClusterTruthInspector() {
   const [sourceOnly, setSourceOnly] = React.useState(false);
   const [openDrawer, setOpenDrawer] = React.useState(null); // null | 'explain' | 'propose'
   const [traceExpanded, setTraceExpanded] = React.useState(false);
+  const [notice, setNotice] = React.useState('');
+  React.useEffect(() => {
+    if (!openDrawer) return;
+    const trigger = document.activeElement;
+    const panel = document.getElementById('action-panel');
+    panel?.querySelector('button')?.focus();
+    function close(event) {
+      if (event.key === 'Escape') setOpenDrawer(null);
+    }
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('keydown', close);
+      trigger?.focus();
+    };
+  }, [openDrawer]);
   const [hoverEdge, setHoverEdge] = React.useState(null);
 
   const focal = OBJECTS[uri];
@@ -654,7 +681,7 @@ function ClusterTruthInspector() {
       <div className="bg-ink-925/95 border-b border-ink-800">
         <div className="px-5 py-3 flex items-center gap-4 flex-wrap">
           {/* URI breadcrumb */}
-          <div className="flex items-center gap-1 mono text-[12.5px] flex-1 min-w-[280px]">
+          <div className="flex items-center gap-1 mono text-[12.5px] flex-1 min-w-0">
             <span className="text-ink-500">cluster://</span>
             {focal.uri.replace('cluster://', '').split('/').map((seg, i, arr) => (
               <React.Fragment key={i}>
@@ -664,9 +691,15 @@ function ClusterTruthInspector() {
             ))}
             <button
               className="ml-2 mono text-[10.5px] text-ink-500 hover:text-ink-200 px-1.5 py-0.5 border border-ink-800 rounded"
-              onClick={() => navigator.clipboard?.writeText(focal.uri)}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(focal.uri);
+                  setNotice('URI copied.');
+                } catch { setNotice('Copy failed. Select the URI manually.'); }
+              }}
               title="copy stable cluster URI"
             >copy uri</button>
+            <span role="status">{notice}</span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -681,19 +714,16 @@ function ClusterTruthInspector() {
         {/* Doctrine strip — short, present, never preachy */}
         <div className="px-5 py-2 border-t border-ink-850 bg-ink-900/50 flex items-center justify-between gap-4 flex-wrap">
           <div className="mono text-[10.5px] text-ink-500 flex items-center gap-4 flex-wrap">
-            <span><span className="text-canonical">●</span> {ownerStore.rule}</span>
-            <span className="text-ink-700">│</span>
-            <span><span className="text-ledger">●</span> mutations cross a typed command boundary</span>
-            <span className="text-ink-700">│</span>
-            <span><span className="text-index">●</span> indexes are derivative — never source truth</span>
+            <span><span aria-hidden="true" className="text-canonical">●</span> {ownerStore.rule}</span>
+            <span aria-hidden="true" className="text-ink-700">│</span>
+            <span><span aria-hidden="true" className="text-ledger">●</span> mutations cross a typed command boundary</span>
+            <span aria-hidden="true" className="text-ink-700">│</span>
+            <span><span aria-hidden="true" className="text-index">●</span> indexes are derivative — never source truth</span>
           </div>
           <label className="flex items-center gap-2 mono text-[11px] text-ink-400 cursor-pointer select-none">
-            <span className={`relative inline-block w-7 h-4 rounded-full transition ${sourceOnly ? 'bg-canonical/60' : 'bg-ink-800'}`}>
-              <span className={`absolute top-0.5 ${sourceOnly ? 'left-3.5' : 'left-0.5'} w-3 h-3 rounded-full bg-ink-100 transition-all`}></span>
-            </span>
-            <input type="checkbox" className="hidden" checked={sourceOnly} onChange={(e) => setSourceOnly(e.target.checked)} />
+            <input type="checkbox" checked={sourceOnly} onChange={(e) => setSourceOnly(e.target.checked)} />
             <span>show source truth only</span>
-            <span className="text-ink-600">·</span>
+            <span aria-hidden="true" className="text-ink-600">·</span>
             <span className="text-ink-500">{sourceOnly ? 'hiding index projections' : 'showing derivatives'}</span>
           </label>
         </div>
@@ -703,7 +733,7 @@ function ClusterTruthInspector() {
       <div className="grid grid-cols-[260px,1fr,340px] min-h-[640px]">
 
         {/* ── Left column: identity ─────────────────────────────────────── */}
-        <aside className="border-r border-ink-800 bg-ink-900/40 p-4 space-y-5">
+        <aside aria-label="Store relationships" className="border-r border-ink-800 bg-ink-900/40 p-4 space-y-5">
           <div>
             <SectionHead hint="this object">identity</SectionHead>
             <div className="space-y-0">
@@ -732,7 +762,7 @@ function ClusterTruthInspector() {
             <SectionHead hint="this view is">truth status</SectionHead>
             {focal.truth === 'source' ? (
               <div className="flex items-start gap-2 p-3 rounded border border-canonical-line/60 bg-canonical-soft/40">
-                <span className="mono text-canonical text-[16px] leading-none">●</span>
+                <span aria-hidden="true" className="mono text-canonical text-[16px] leading-none">●</span>
                 <div className="text-[11.5px] text-ink-200 leading-snug">
                   <div className="mono text-canonical text-[11.5px] mb-0.5">source truth</div>
                   This record is the owned fact. The cluster will resolve queries against it directly.
@@ -843,8 +873,8 @@ function ClusterTruthInspector() {
                 <KV k="truth" v={focal.truth} accent={focal.truth === 'source' ? 'text-canonical' : 'text-index'} />
                 <KV k="index" v={
                   <span className="inline-flex items-center gap-2">
-                    <span className="text-ok">●</span><span>{focal.indexStatus}</span>
-                    <span className="text-ink-600">·</span>
+                    <span aria-hidden="true" className="text-ok">●</span><span>{focal.indexStatus}</span>
+                    <span aria-hidden="true" className="text-ink-600">·</span>
                     <span className="text-ink-400">{focal.rebuildable ? 'rebuildable' : 'not rebuildable'}</span>
                   </span>
                 } />
@@ -862,13 +892,15 @@ function ClusterTruthInspector() {
           </Panel>
 
           {/* Drawer panels live here */}
+          <div id="action-panel">
           {openDrawer === 'explain' && <ExplainIndexPanel focal={focal} onClose={() => setOpenDrawer(null)} />}
           {openDrawer === 'propose' && <ProposeMutationPanel focal={focal} onClose={() => setOpenDrawer(null)} />}
+          </div>
 
         </section>
 
         {/* ── Right column: provenance & receipts ───────────────────────── */}
-        <aside className="border-l border-ink-800 bg-ink-900/40 p-4 overflow-hidden">
+        <aside aria-label="Provenance and receipts" className="border-l border-ink-800 bg-ink-900/40 p-4 overflow-hidden">
           <div className="flex items-center justify-between mb-3">
             <SectionHead hint="append-only ledger">provenance trace</SectionHead>
           </div>
@@ -888,8 +920,8 @@ function ClusterTruthInspector() {
                   <div key={r.id}
                        className={`px-2.5 py-2 rounded border ${onFocal ? 'border-ok-line/60 bg-ok-soft/30' : 'border-ink-850 bg-ink-900/50'}`}>
                     <div className="flex items-center gap-2 mono text-[10.5px]">
-                      <span className={onFocal ? 'text-ok' : 'text-ink-400'}>{r.id}</span>
-                      <span className="text-ink-600">·</span>
+                      <span className={onFocal ? 'text-ok' : 'text-ink-400'}>{r.id}{onFocal && ' · current object'}</span>
+                      <span aria-hidden="true" className="text-ink-600">·</span>
                       <span className="text-ink-400">{r.verb}</span>
                     </div>
                     <div className="text-[11.5px] text-ink-300 mt-0.5 leading-snug">{r.summary}</div>

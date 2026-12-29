@@ -18,14 +18,8 @@ import { INDEX_RECORDS_TABLE } from './schema.js';
  * relevance ranking is a layer ABOVE search() in the retrieval planner
  * (RETR-001) and is deliberately NOT performed in this adapter.
  *
- * Parity-critical decision: the text + metadata filters run IN JS over the
- * SELECTed rows using the EXACT predicates LocalIndexStore.search uses (case-
- * folded substring against `text` OR `JSON.stringify(metadata)`, then shallow-
- * equal per metadata key). Doing this in JS rather than in SQL guarantees the
- * candidate set is identical to local — a SQL `LIKE`/`json_extract` rewrite
- * could differ in case-folding, collation, or JSON whitespace. `sourceStore`
- * IS pushed into SQL as an exact-equality prefilter (safe: exact match has no
- * collation ambiguity) so the common store-narrowed scan reads fewer rows.
+ * Filter text with the shared Unicode predicate. Metadata is stored as
+ * JSON.stringify output. Structured comparisons retain JS shallow equality.
  *
  * SQL SAFETY: every value is bound with `?`. The only interpolated tokens are
  * A3's compile-time table-name constants.
@@ -34,48 +28,35 @@ export class SqliteIndexStore implements IndexStore {
     constructor(private readonly db: SqliteDb) {}
 
     async search(query: IndexQuery): Promise<IndexRecord[]> {
-        // sourceStore is a safe SQL prefilter (exact equality). Everything else
-        // is applied in JS over the ordered candidate set to stay byte-identical
-        // to LocalIndexStore.search.
-        const rows = query.sourceStore
-            ? this.db.connection
-                  .prepare(
-                      `SELECT * FROM ${INDEX_RECORDS_TABLE} WHERE source_store = ? ORDER BY seq ASC`,
-                  )
-                  .all(query.sourceStore)
-            : this.db.connection
-                  .prepare(`SELECT * FROM ${INDEX_RECORDS_TABLE} ORDER BY seq ASC`)
-                  .all();
-
-        let results = (rows as Record<string, unknown>[]).map((r) =>
-            this.rowToIndexRecord(r),
-        );
-
-        // text: keep a row if the lowercased query is a substring of either the
-        // lowercased text OR the lowercased JSON of metadata. EXACT local logic.
+        const where: string[] = [];
+        const params: unknown[] = [];
+        if (query.sourceStore) {
+            where.push('source_store = ?');
+            params.push(query.sourceStore);
+        }
         if (query.text) {
-            const q = query.text.toLowerCase();
-            results = results.filter(
-                (r) =>
-                    r.text.toLowerCase().includes(q) ||
-                    JSON.stringify(r.metadata).toLowerCase().includes(q),
-            );
+            const text = query.text.toLowerCase();
+            where.push('(cluster_contains(text, ?) OR cluster_contains(metadata, ?))');
+            params.push(text, text);
         }
-        // metadata: shallow-equal per key. EXACT local logic.
-        if (query.metadata) {
-            for (const [key, value] of Object.entries(query.metadata)) {
-                results = results.filter((r) => r.metadata[key] === value);
-            }
-        }
-        // offset/limit applied LAST over the post-filter candidate set, exactly
-        // as local (RETR-005). offset absent / 0 / negative ≡ no skip.
         const offset = Math.max(0, query.offset ?? 0);
-        if (query.limit) {
-            results = results.slice(offset, offset + query.limit);
-        } else if (offset > 0) {
-            results = results.slice(offset);
+        const filters = Object.entries(query.metadata ?? {});
+        const paged = !filters.length && Number.isSafeInteger(offset) &&
+            Number.isSafeInteger(query.limit ?? 0) && (query.limit ?? 0) >= 0;
+        let sql = `SELECT * FROM ${INDEX_RECORDS_TABLE}`;
+        if (where.length) sql += ' WHERE ' + where.join(' AND ');
+        sql += ' ORDER BY seq ASC';
+        if (paged) {
+            sql += ' LIMIT ? OFFSET ?';
+            params.push(query.limit || -1, offset);
         }
-        return results;
+        const rows = this.db.connection.prepare<unknown[], Record<string, unknown>>(sql).all(...params);
+        const matches = filters.length ? rows.filter(row => {
+            const metadata = JSON.parse(row.metadata as string);
+            return filters.every(([key, value]) => metadata[key] === value);
+        }) : rows;
+        const page = paged ? matches : matches.slice(offset, query.limit ? offset + query.limit : undefined);
+        return page.map(row => this.rowToIndexRecord(row));
     }
 
     async get(id: string): Promise<IndexRecord | null> {

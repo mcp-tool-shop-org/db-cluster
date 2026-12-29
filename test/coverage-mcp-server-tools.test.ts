@@ -66,6 +66,13 @@ describe('cluster_find_sources — empty-state reason', () => {
         expect(findSources).toHaveBeenCalledTimes(1);
     });
 
+    it.each(['no_data', 'no_match'])('reuses kernel reason %s without a second scan', async empty_reason => {
+        const findSources = vi.fn(async () => ({ ...emptyFind, _meta: { empty_reason } }));
+        const out = (await handleTool('cluster_find_sources', { query: 'demo' }, stubSdk({ findSources }))) as Body;
+        expect(out._meta.empty_reason).toBe(empty_reason);
+        expect(findSources).toHaveBeenCalledTimes(1);
+    });
+
     it('reports no_data when the probe finds the whole index empty', async () => {
         const findSources = vi.fn(async (..._args: unknown[]) => emptyFind);
         const out = (await handleTool('cluster_find_sources', { query: 'x' }, stubSdk({ findSources }))) as Body;

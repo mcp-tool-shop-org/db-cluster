@@ -742,6 +742,8 @@ export async function handleTool(
             const resultMeta = (result as { _meta?: { empty_reason?: string } })._meta;
             if (resultMeta?.empty_reason === 'all_filtered_by_policy') {
                 emptyReason = 'all_filtered_by_policy';
+            } else if (resultMeta?.empty_reason === 'no_data' || resultMeta?.empty_reason === 'no_match') {
+                emptyReason = resultMeta.empty_reason;
             } else if (
                 result.indexRecords.length === 0 &&
                 result.resolvedEntities.length === 0 &&

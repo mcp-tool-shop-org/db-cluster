@@ -72,32 +72,27 @@ export class SqliteCanonicalStore implements CanonicalStore {
         // vs local and return a DIFFERENT limited subset — Wave V3 parity finding
         // F1. better-sqlite3 tables carry an implicit monotonic rowid; MIN(rowid)
         // per id is the order the ids were first created.) kind is filtered in SQL
-        // (exact); nameContains + limit are applied in JS to match local's
-        // `name.toLowerCase().includes(q)` / `.slice(0, n)` semantics exactly
-        // (SQLite's LIKE is ASCII-case-insensitive but Unicode-case-sensitive, so
-        // JS is the faithful match).
+        // (exact). cluster_contains uses the same JS case folding as local.
         const params: unknown[] = [];
         let where = `e.version = (SELECT MAX(v.version) FROM ${CANONICAL_TABLE} v WHERE v.id = e.id)`;
         if (filter?.kind) {
             where += ` AND e.kind = ?`;
             params.push(filter.kind);
         }
-        const rows = this.db.connection
-            .prepare<unknown[], CanonicalRow>(
-                `SELECT ${COLUMNS} FROM ${CANONICAL_TABLE} e WHERE ${where} ` +
-                    `ORDER BY (SELECT MIN(v2.rowid) FROM ${CANONICAL_TABLE} v2 WHERE v2.id = e.id) ASC`,
-            )
-            .all(...params);
-
-        let results = rows.map((row) => this.rowToEntity(row));
         if (filter?.nameContains) {
-            const q = filter.nameContains.toLowerCase();
-            results = results.filter((e) => e.name.toLowerCase().includes(q));
+            where += ' AND cluster_contains(e.name, ?)';
+            params.push(filter.nameContains.toLowerCase());
         }
-        if (filter?.limit) {
-            results = results.slice(0, filter.limit);
+        let sql = `SELECT ${COLUMNS} FROM ${CANONICAL_TABLE} e WHERE ${where} ` +
+            `ORDER BY (SELECT MIN(v2.rowid) FROM ${CANONICAL_TABLE} v2 WHERE v2.id = e.id) ASC`;
+        const limit = filter?.limit;
+        const paged = limit && limit > 0 && Number.isSafeInteger(limit);
+        if (paged) {
+            sql += ' LIMIT ?';
+            params.push(limit);
         }
-        return results;
+        const rows = this.db.connection.prepare<unknown[], CanonicalRow>(sql).all(...params);
+        return (limit && !paged ? rows.slice(0, limit) : rows).map(row => this.rowToEntity(row));
     }
 
     async exists(id: string): Promise<boolean> {

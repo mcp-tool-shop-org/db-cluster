@@ -239,6 +239,8 @@ describe('LocalLedgerStore', () => {
             const [fresh] = await seedEvents(store, 1);
 
             const result = await store.rotate(boundary);
+            expect(await store.getEvent(old.id)).toBeNull();
+            expect((await store.getEvent(fresh.id))?.id).toBe(fresh.id);
             expect(result.archived).toBe(1);
             expect(result.retained).toBe(1);
             expect(result.archiveFile).toBeDefined();

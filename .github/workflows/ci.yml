@@ -67,6 +67,12 @@ jobs:
       # Visual Studio - npm deletes the optional package, working binary and
       # all, and the SQLite suites skip instead of failing. @ast-grep/cli is
       # the only dependency whose install script this job needs.
+      - name: Verify unprivileged runtime and writable workspace
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 22 && github.event_name == 'pull_request'
+        run: |
+          docker build -t cluster-smoke .
+          docker run --rm --entrypoint sh cluster-smoke -ec 'test "$(id -u)" != 0 && touch /workspace/probe'
+          docker run --rm cluster-smoke --help
       - run: npm ci --ignore-scripts
       - run: npm rebuild @ast-grep/cli
       # Build first — `lint:examples` resolves `db-cluster`, `db-cluster/sdk`,
