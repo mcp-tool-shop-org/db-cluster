@@ -2,6 +2,20 @@
 
 All notable user-facing changes to db-cluster. This project follows [semantic versioning](https://semver.org).
 
+## 3.1.0 - 2026-12-29
+
+### Security & Compatibility Notes
+- **Explicit opt-in for privileged/custom zones & independent AI approval (`#83`):** Hardened `src/mcp/server.ts` so custom/privileged trust zones require explicit operator opt-in and AI sessions cannot self-approve mutations without independent operator approval.
+- **Unprivileged container runtime & compiled local dashboard CSS (`#82`):** Switched `Dockerfile` to run as the non-root `node` user with writable workspace permissions (operators mounting host volumes should ensure ownership/permissions allow writes by `node`) and replaced the remote Tailwind CDN script in `dashboard/index.html` with compiled local `dashboard/dashboard.css`.
+- **Canonical staging keys & policy redaction guards (`#83`):** Enforced canonical SHA-256 staging keys and regular-file checks in `src/kernel/cluster-kernel.ts`, and closed policy-redaction bypasses across provenance `why`, index projections, evidence events, and trace references (`src/kernel/policy-enforced-kernel.ts`, `src/policy/redactor.ts`).
+- **Dependency hygiene (`#82`):** Cleared root and `site/` lockfile advisories (`0` npm audit vulnerabilities in both trees).
+
+### Performance
+- **Paged SQLite queries, indexed local ledger & batched trace links (`#82`, `#83`):** Filtered and paginated SQLite index/canonical queries before decoding wide payloads, added in-memory ID indexing with rotation refresh to `LocalLedgerStore`, and eliminated repeated ledger scans, linear edge walks, and unnecessary binary reads in `trace-builder.ts` and `retrieval-planner.ts`.
+
+### Accessibility
+- **Dashboard & Starlight docs WCAG 2.2 AA (`#82`):** Added skip link, full keyboard navigation (graph, toggles, Escape/focus return), programmatic form labels and validation feedback, ARIA landmarks/states/live copy status, >= 24px targets, dark/light AA contrast (`7.68:1` handbook), and 320px reflow across all 9 Astro pages and the interactive dashboard.
+
 ## 3.0.3 - 2026-12-08
 
 - chore(security): OpenSSF Scorecard and Best Practices hardening (Wave 25) (#78, #79, #80) — added OpenSSF Scorecard workflow, pinned GitHub Actions to commit SHAs with least-privilege permissions, hardened `Dockerfile` (`--no-install-recommends`, non-root user), updated `SECURITY.md` and `CONTRIBUTING.md`, and added OpenSSF Best Practices badge.
