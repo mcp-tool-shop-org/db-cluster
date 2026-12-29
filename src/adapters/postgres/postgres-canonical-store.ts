@@ -63,16 +63,15 @@ export class PostgresCanonicalStore implements CanonicalStore {
 
         const where = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : '';
 
-        // Return the LATEST version of each id (parity with the local store,
-        // whose Map is keyed by id and therefore yields one entity per id).
-        // DISTINCT ON (id) with `ORDER BY id, version DESC` picks the highest
-        // version per id; the outer query re-orders by created_at for stable,
-        // creation-ordered output and applies the limit.
+        // Return the LATEST version of each id first (unfiltered DISTINCT ON),
+        // then apply WHERE filters on the outer `latest` rows so renamed
+        // entities never match stale historical versions (parity with local
+        // and SQLite adapters).
         let sql =
             `SELECT ${COLUMNS} FROM (` +
-            `SELECT DISTINCT ON (id) ${COLUMNS} FROM ${CANONICAL_TABLE}${where} ` +
+            `SELECT DISTINCT ON (id) ${COLUMNS} FROM ${CANONICAL_TABLE} ` +
             `ORDER BY id, version DESC` +
-            `) latest ORDER BY created_at ASC`;
+            `) latest${where} ORDER BY created_at ASC`;
         if (filter?.limit) {
             sql += ` LIMIT $${paramIndex++}`;
             params.push(filter.limit);
@@ -80,6 +79,13 @@ export class PostgresCanonicalStore implements CanonicalStore {
 
         const result = await this.pool.query(sql, params);
         return result.rows.map((row) => this.rowToEntity(row));
+    }
+
+    async count(): Promise<number> {
+        const result = await this.pool.query(
+            `SELECT COUNT(DISTINCT id)::int AS cnt FROM ${CANONICAL_TABLE}`,
+        );
+        return Number(result.rows[0]?.cnt ?? 0);
     }
 
     async exists(id: string): Promise<boolean> {
@@ -109,45 +115,35 @@ export class PostgresCanonicalStore implements CanonicalStore {
         id: string,
         patch: Partial<Pick<Entity, 'name' | 'attributes'>>,
     ): Promise<Entity> {
-        // Read the current latest version to merge the patch onto AND to carry
-        // forward the immutable id/kind/created_at. Throws NotFoundError-parity
-        // (plain Error) when no version exists, matching the local store.
-        const latest = await this.get(id);
-        if (!latest) {
-            throw new Error(`Entity not found: ${id}`);
-        }
-
-        const mergedName = patch.name !== undefined ? patch.name : latest.name;
-        const mergedAttributes =
-            patch.attributes !== undefined ? patch.attributes : latest.attributes;
+        const nameParam = patch.name !== undefined ? patch.name : null;
+        const attrsParam = patch.attributes !== undefined ? JSON.stringify(patch.attributes) : null;
         const now = new Date().toISOString();
 
-        // INSERT a NEW row at max(version)+1 carrying the merged fields. The
-        // version is computed inside SQL from the live max so a concurrent
-        // writer can't collide on the same version (the composite PK would
-        // reject a duplicate, surfacing as a unique-violation the caller can
-        // retry). id/kind/created_at carry forward unchanged; updated_at is
-        // restamped. Fully parameterized.
+        // Single atomic INSERT ... SELECT from the latest version row.
+        // Eliminates the split read-then-insert lost-update race, prevents
+        // resurrecting deleted entities at version 1, and lets PRIMARY KEY
+        // (id, version) surface concurrent collisions as 23505.
         const result = await this.pool.query(
             `INSERT INTO ${CANONICAL_TABLE} (id, version, kind, name, attributes, owner, created_at, updated_at)
-             SELECT $1,
-                    COALESCE(MAX(version), 0) + 1,
-                    $2, $3, $4, 'canonical', $5, $6
-             FROM ${CANONICAL_TABLE} WHERE id = $1
+             SELECT id,
+                    version + 1,
+                    kind,
+                    COALESCE($2::text, name),
+                    COALESCE($3::jsonb, attributes),
+                    'canonical',
+                    created_at,
+                    $4
+             FROM (
+                 SELECT id, version, kind, name, attributes, created_at
+                 FROM ${CANONICAL_TABLE}
+                 WHERE id = $1
+                 ORDER BY version DESC
+                 LIMIT 1
+             ) latest
              RETURNING ${COLUMNS}`,
-            [
-                id,
-                latest.kind,
-                mergedName,
-                JSON.stringify(mergedAttributes),
-                latest.createdAt,
-                now,
-            ],
+            [id, nameParam, attrsParam, now],
         );
         if (result.rows.length === 0) {
-            // The id existed at get() time but vanished before the INSERT's
-            // SELECT (concurrent teardown). Surface loudly rather than return
-            // a malformed entity.
             throw new Error(`Entity not found: ${id}`);
         }
         return this.rowToEntity(result.rows[0]);

@@ -5,6 +5,7 @@ import type { IndexRecord } from '../types/index-record.js';
 import type { ProvenanceEvent } from '../types/provenance-event.js';
 import type { Receipt } from '../types/receipt.js';
 import { parseClusterUri, type ClusterUri } from '../uri/cluster-uri.js';
+import { mapConcurrent } from '../util/concurrency.js';
 
 /**
  * The resolved object returned by the resolver.
@@ -61,9 +62,21 @@ export class ClusterResolver {
      * Throws on the first unresolvable URI.
      */
     async resolveAll(uris: string[]): Promise<ResolvedObject[]> {
+        const outcomes = await mapConcurrent(
+            uris,
+            8,
+            async (uri): Promise<{ ok: true; value: ResolvedObject } | { ok: false; err: unknown }> => {
+                try {
+                    return { ok: true, value: await this.resolve(uri) };
+                } catch (err) {
+                    return { ok: false, err };
+                }
+            },
+        );
         const results: ResolvedObject[] = [];
-        for (const uri of uris) {
-            results.push(await this.resolve(uri));
+        for (const outcome of outcomes) {
+            if (!outcome.ok) throw outcome.err;
+            results.push(outcome.value);
         }
         return results;
     }

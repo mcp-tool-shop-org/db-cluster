@@ -44,9 +44,10 @@ interface Harness {
 
 async function connectServer(env: Record<string, string>): Promise<Harness> {
     const parent = mkdtempSync(join(tmpdir(), 'coverage-mcp-lifecycle-'));
-    mkdirSync(join(parent, '.db-cluster'), { recursive: true });
+    const clusterDir = join(parent, '.db-cluster');
+    mkdirSync(clusterDir, { recursive: true });
     for (const k of ENV_KEYS) delete process.env[k];
-    process.env.DB_CLUSTER_DIR = parent;
+    process.env.DB_CLUSTER_DIR = clusterDir;
     for (const [k, v] of Object.entries(env)) process.env[k] = v;
 
     vi.resetModules();

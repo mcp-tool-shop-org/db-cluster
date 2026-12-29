@@ -277,10 +277,12 @@ export interface LedgerFilter {
     action?: string;
     since?: string;
     limit?: number;
+    offset?: number;
 }
 
 export interface ReceiptFilter {
     commandId?: string;
     since?: string;
     limit?: number;
+    offset?: number;
 }

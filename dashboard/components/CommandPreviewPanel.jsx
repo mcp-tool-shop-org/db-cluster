@@ -62,6 +62,13 @@ function CommandPreviewPanelBody({ commandState, receipts, onClose }) {
         return 'bg-ink-700';
     };
 
+    const stageStatus = (idx) => {
+        if (isRejected && idx === 1) return 'rejected';
+        if (isRejected && idx >= 2) return 'pending';
+        if (idx <= activeIndex) return 'completed';
+        return 'pending';
+    };
+
     return (
         <div className="border border-warn-line/60 bg-warn-soft/30 rounded-md">
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-warn-line/50">
@@ -72,7 +79,7 @@ function CommandPreviewPanelBody({ commandState, receipts, onClose }) {
                     </span>
                 </div>
                 {onClose && (
-                    <button onClick={onClose} className="mono text-[10.5px] text-ink-500 hover:text-ink-200">close ×</button>
+                    <button onClick={onClose} className="mono text-[10.5px] text-ink-500 hover:text-ink-200">close <span aria-hidden="true">×</span></button>
                 )}
             </div>
 
@@ -85,18 +92,20 @@ function CommandPreviewPanelBody({ commandState, receipts, onClose }) {
                             <div key={stage.key} className="flex items-start gap-2.5 relative">
                                 {/* Connector line */}
                                 {idx < stages.length - 1 && (
-                                    <span className={`absolute left-[5px] top-[14px] w-px h-5 ${idx < activeIndex ? 'bg-ok/50' : 'bg-ink-800'}`}></span>
+                                    <span aria-hidden="true" className={`absolute left-[5px] top-[14px] w-px h-5 ${idx < activeIndex ? 'bg-ok/50' : 'bg-ink-800'}`}></span>
                                 )}
-                                <span className={`w-[11px] h-[11px] rounded-full mt-0.5 shrink-0 ${stageDot(idx)}`}></span>
+                                <span aria-hidden="true" className={`w-[11px] h-[11px] rounded-full mt-0.5 shrink-0 ${stageDot(idx)}`}></span>
                                 <div>
-                                    <span className={`mono text-[11px] block ${stageColor(idx)}`}>{stage.label}</span>
+                                    <span className={`mono text-[11px] block ${stageColor(idx)}`}>
+                                        {stage.label} <span className="text-[10px] opacity-80">({stageStatus(idx)})</span>
+                                    </span>
                                     <span className="text-[10px] text-ink-500 block">{stage.description}</span>
                                 </div>
                             </div>
                         ))}
                         {isRejected && (
                             <div className="flex items-start gap-2.5">
-                                <span className="w-[11px] h-[11px] rounded-full mt-0.5 shrink-0 bg-danger"></span>
+                                <span aria-hidden="true" className="w-[11px] h-[11px] rounded-full mt-0.5 shrink-0 bg-danger"></span>
                                 <div>
                                     <span className="mono text-[11px] block text-danger">rejected</span>
                                     <span className="text-[10px] text-ink-500 block">Operator denied — command will not execute</span>
@@ -105,7 +114,7 @@ function CommandPreviewPanelBody({ commandState, receipts, onClose }) {
                         )}
                         {isCompensated && (
                             <div className="flex items-start gap-2.5">
-                                <span className="w-[11px] h-[11px] rounded-full mt-0.5 shrink-0 bg-ink-400"></span>
+                                <span aria-hidden="true" className="w-[11px] h-[11px] rounded-full mt-0.5 shrink-0 bg-ink-400"></span>
                                 <div>
                                     <span className="mono text-[11px] block text-ink-400">compensated</span>
                                     <span className="text-[10px] text-ink-500 block">Effect reversed — history preserved</span>
@@ -174,7 +183,7 @@ function CommandPreviewPanelBody({ commandState, receipts, onClose }) {
                     {/* Payload */}
                     <div>
                         <div className="mono text-[10px] uppercase tracking-[0.12em] text-ink-500 mb-1.5">payload</div>
-                        <pre tabIndex={0} aria-label="Command preview" className="mono text-[11px] text-ink-200 bg-ink-900 border border-ink-800 rounded p-2.5 overflow-auto max-h-[120px]">
+                        <pre role="region" tabIndex={0} aria-label="Command preview" className="mono text-[11px] text-ink-200 bg-ink-900 border border-ink-800 rounded p-2.5 overflow-auto max-h-[120px]">
                             {/* Wave C1-Amend fix-up (Cluster E —
                                 V1-C1-009 + V3-C1-003): route through
                                 renderRedactionMarkers so {_redacted:true}

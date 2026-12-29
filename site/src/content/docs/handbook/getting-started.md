@@ -78,7 +78,7 @@ The canonical store takes ownership. An index record is created. The ledger reco
 ## Link the artifact as evidence
 
 ```bash
-npx db-cluster link --entity-id <entity-id> --artifact-id <artifact-id>
+npx db-cluster link --entity <entity-id> --artifact <artifact-id>
 ```
 
 A provenance link goes into the ledger: the artifact is **evidence for** the entity. Neither store's truth is mutated — only the ledger records the relationship.

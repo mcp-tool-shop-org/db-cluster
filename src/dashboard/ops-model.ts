@@ -140,40 +140,25 @@ export async function buildOpsModel(
     },
     options?: BuildOpsModelOptions,
 ): Promise<OpsModel> {
-    const health = await doctor(stores, {
-        dataDir: options?.dataDir,
-        commandQueue: options?.commandQueue,
-    });
-    const indexStatus = await kernel.indexStatus();
-    const staleRecords = await kernel.listStaleRecords();
-    const receipts = await kernel.listReceipts({ limit: 1000 });
-    // Count mutation_orphaned ledger events without sampling. V3-B1-005:
-    // countEvents is REQUIRED on the contract — no feature-detect.
-    // V1-B1-007 / V2-B1-011: a runtime error sets orphanEvents to null
-    // (signal: count unavailable) so the dashboard renders '?' instead of
-    // masking degraded as healthy.
-    let orphanEvents: number | null = 0;
-    let countDegradedReason: string | undefined = undefined;
-    try {
-        orphanEvents = await stores.ledger.countEvents({ action: 'mutation_orphaned' });
-    } catch {
-        orphanEvents = null;
-        countDegradedReason = 'orphan_count_unavailable';
-    }
-
-    // SHA-SURFACE-LEAK-3 (Wave C1-Amend should-have-been-A): pre-fix the
-    // dashboard returned `totalEvents: 0` hardcoded with a TODO. The
-    // operator looked at the panel and always saw zero. Now we count
-    // via the ledger contract — countEvents() with no action filter
-    // counts ALL provenance events. Same degraded-signal discipline as
-    // orphanEvents: null on error so the dashboard renders '?'/degraded
-    // rather than the misleading literal zero.
-    let totalEvents: number | null = 0;
-    try {
-        totalEvents = await stores.ledger.countEvents();
-    } catch {
-        totalEvents = null;
-    }
+    const [health, indexStatus, staleRecords, receipts, orphanOutcome, totalEvents] = await Promise.all([
+        doctor(stores, {
+            dataDir: options?.dataDir,
+            commandQueue: options?.commandQueue,
+        }),
+        kernel.indexStatus(),
+        kernel.listStaleRecords(),
+        kernel.listReceipts({ limit: 1000 }),
+        stores.ledger
+            .countEvents({ action: 'mutation_orphaned' })
+            .then((count) => ({ count, degradedReason: undefined as string | undefined }))
+            .catch(() => ({ count: null as number | null, degradedReason: 'orphan_count_unavailable' })),
+        stores.ledger
+            .countEvents()
+            .then((count): number | null => count)
+            .catch((): number | null => null),
+    ]);
+    const orphanEvents: number | null = orphanOutcome.count;
+    const countDegradedReason: string | undefined = orphanOutcome.degradedReason;
 
     // Map store checks
     const storeChecks: StoreHealth[] = health.checks

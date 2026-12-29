@@ -71,8 +71,9 @@ async function connectFreshServer(): Promise<{
 }> {
     const parent = mkdtempSync(join(tmpdir(), 'mcp-hints-'));
     tmpDirs.push(parent);
-    mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-    process.env.DB_CLUSTER_DIR = parent;
+    const clusterDir = join(parent, '.db-cluster');
+    mkdirSync(clusterDir, { recursive: true });
+    process.env.DB_CLUSTER_DIR = clusterDir;
 
     vi.resetModules();
     const mod = await import('../src/mcp/server.js');

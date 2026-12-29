@@ -64,7 +64,7 @@ function OperationsPanelBody({ data, onClose }) {
                     </span>
                 </div>
                 {onClose && (
-                    <button onClick={onClose} className="mono text-[10.5px] text-ink-500 hover:text-ink-200">close ×</button>
+                    <button onClick={onClose} className="mono text-[10.5px] text-ink-500 hover:text-ink-200">close <span aria-hidden="true">×</span></button>
                 )}
             </div>
 

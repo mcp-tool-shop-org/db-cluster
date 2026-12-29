@@ -14,6 +14,7 @@ import type {
 import { formatClusterUri } from '../uri/cluster-uri.js';
 import { rankByBM25 } from '../indexing/bm25.js';
 import { tokenize } from '../indexing/tokenizer.js';
+import { mapConcurrent } from '../util/concurrency.js';
 
 const SNIPPET_RADIUS = 120;
 
@@ -92,74 +93,99 @@ export class RetrievalPlanner {
         const page = ranked.slice(offset, offset + limit);
         const indexRecords: IndexRecord[] = page.map((r) => r.record);
 
-        // 4. Resolve each candidate to owner store
+        // 4. Resolve each candidate to owner store with bounded concurrency
+        //    while preserving exact BM25 page order.
+        type PageResolution =
+            | { kind: 'entity'; resolved: ResolvedEvidence<Entity>; events: ProvenanceEvent[] }
+            | { kind: 'artifact'; resolved: ResolvedEvidence<Artifact>; events: ProvenanceEvent[] }
+            | { kind: 'missing'; missing: MissingContext };
+
+        const resolvedPage = await mapConcurrent(page, 8, async ({ record, score }): Promise<PageResolution> => {
+            if (record.sourceStore === 'canonical') {
+                const entity = await this.stores.canonical.get(record.sourceId);
+                if (entity) {
+                    const events = await this.getProvenanceForSubject(record.sourceId);
+                    const expectedText = `${entity.kind}: ${entity.name}`;
+                    const indexStale = record.text !== expectedText;
+                    return {
+                        kind: 'entity',
+                        events,
+                        resolved: {
+                            object: entity,
+                            uri: formatClusterUri('canonical', entity.id),
+                            ownerStore: 'canonical',
+                            indexStale,
+                            provenanceEventIds: events.map((e) => e.id),
+                            score,
+                        },
+                    };
+                }
+                return {
+                    kind: 'missing',
+                    missing: {
+                        description: `Index record references entity ${record.sourceId} but it no longer exists in canonical store`,
+                        store: 'canonical',
+                        expectedId: record.sourceId,
+                        impact: 'high',
+                    },
+                };
+            }
+            if (record.sourceStore === 'artifact') {
+                const artifact = await this.stores.artifact.get(record.sourceId);
+                if (artifact) {
+                    const [events, snippet] = await Promise.all([
+                        this.getProvenanceForSubject(record.sourceId),
+                        this.buildSnippet(artifact, query),
+                    ]);
+                    return {
+                        kind: 'artifact',
+                        events,
+                        resolved: {
+                            object: artifact,
+                            uri: formatClusterUri('artifact', artifact.id),
+                            ownerStore: 'artifact',
+                            indexStale: false,
+                            provenanceEventIds: events.map((e) => e.id),
+                            score,
+                            snippet,
+                        },
+                    };
+                }
+                return {
+                    kind: 'missing',
+                    missing: {
+                        description: `Index record references artifact ${record.sourceId} but it no longer exists in artifact store`,
+                        store: 'artifact',
+                        expectedId: record.sourceId,
+                        impact: 'high',
+                    },
+                };
+            }
+            return {
+                kind: 'missing',
+                missing: {
+                    description: `Index record references ${record.sourceStore} source ${record.sourceId}, which the retrieval planner does not resolve to owner truth`,
+                    store: record.sourceStore,
+                    expectedId: record.sourceId,
+                    impact: 'medium',
+                },
+            };
+        });
+
         const resolvedEntities: ResolvedEvidence<Entity>[] = [];
         const resolvedArtifacts: ResolvedEvidence<Artifact>[] = [];
         const missingContext: MissingContext[] = [];
         const allProvenanceEvents: ProvenanceEvent[] = [];
 
-        for (const { record, score } of page) {
-            if (record.sourceStore === 'canonical') {
-                const entity = await this.stores.canonical.get(record.sourceId);
-                if (entity) {
-                    // Attach provenance
-                    const events = await this.getProvenanceForSubject(record.sourceId);
-                    allProvenanceEvents.push(...events);
-
-                    // Check staleness
-                    const expectedText = `${entity.kind}: ${entity.name}`;
-                    const indexStale = record.text !== expectedText;
-
-                    resolvedEntities.push({
-                        object: entity,
-                        uri: formatClusterUri('canonical', entity.id),
-                        ownerStore: 'canonical',
-                        indexStale,
-                        provenanceEventIds: events.map((e) => e.id),
-                        score,
-                    });
-                } else {
-                    missingContext.push({
-                        description: `Index record references entity ${record.sourceId} but it no longer exists in canonical store`,
-                        store: 'canonical',
-                        expectedId: record.sourceId,
-                        impact: 'high',
-                    });
-                }
-            } else if (record.sourceStore === 'artifact') {
-                const artifact = await this.stores.artifact.get(record.sourceId);
-                if (artifact) {
-                    const events = await this.getProvenanceForSubject(record.sourceId);
-                    allProvenanceEvents.push(...events);
-                    const snippet = await this.buildSnippet(artifact, query);
-
-                    resolvedArtifacts.push({
-                        object: artifact,
-                        uri: formatClusterUri('artifact', artifact.id),
-                        ownerStore: 'artifact',
-                        indexStale: false, // artifacts are immutable — index cannot be stale for content
-                        provenanceEventIds: events.map((e) => e.id),
-                        score,
-                        snippet,
-                    });
-                } else {
-                    missingContext.push({
-                        description: `Index record references artifact ${record.sourceId} but it no longer exists in artifact store`,
-                        store: 'artifact',
-                        expectedId: record.sourceId,
-                        impact: 'high',
-                    });
-                }
+        for (const item of resolvedPage) {
+            if (item.kind === 'entity') {
+                resolvedEntities.push(item.resolved);
+                allProvenanceEvents.push(...item.events);
+            } else if (item.kind === 'artifact') {
+                resolvedArtifacts.push(item.resolved);
+                allProvenanceEvents.push(...item.events);
             } else {
-                // RETR-006: any sourceStore the planner does not resolve to owner
-                // truth (today 'ledger'; tomorrow a new store) must surface as
-                // MissingContext rather than silently vanishing from the bundle.
-                missingContext.push({
-                    description: `Index record references ${record.sourceStore} source ${record.sourceId}, which the retrieval planner does not resolve to owner truth`,
-                    store: record.sourceStore,
-                    expectedId: record.sourceId,
-                    impact: 'medium',
-                });
+                missingContext.push(item.missing);
             }
         }
 
@@ -245,16 +271,11 @@ export class RetrievalPlanner {
     private assessFreshness(
         entities: ResolvedEvidence<Entity>[],
         artifacts: ResolvedEvidence<Artifact>[],
-        events: ProvenanceEvent[],
+        _events: ProvenanceEvent[],
     ): FreshnessAssessment {
         const staleCount =
             entities.filter((e) => e.indexStale).length +
             artifacts.filter((a) => a.indexStale).length;
-
-        const allObjects = [
-            ...entities.map((e) => e.object),
-            ...artifacts.map((a) => a.object),
-        ];
 
         const unprovenanced =
             entities.filter((e) => e.provenanceEventIds.length === 0).length +

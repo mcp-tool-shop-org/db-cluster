@@ -72,7 +72,7 @@ describe('Wave A4 — Stores regression nets', () => {
             const inlinePid = /process\.pid/.test(block);
             const inlineRandom = /Math\.random|randomUUID|randomBytes/.test(block);
             const usesInline = inlinePid && inlineRandom;
-            const usesRename = /\brenameSync\b/.test(block);
+            const usesRename = /\brename(?:Sync)?\s*\(/.test(block);
             // Fixed-suffix `.tmp` literal MUST be gone — the regression we
             // are guarding against is exactly this string.
             const fixedSuffixPattern = /\$\{[^}]+\}\.tmp\b/;

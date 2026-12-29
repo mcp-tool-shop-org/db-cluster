@@ -27,7 +27,92 @@ import { createHash } from 'node:crypto';
 import type { ClusterStores } from '../contracts/index.js';
 import type { HealthCheck } from '../types/health.js';
 import type { Command } from '../types/command.js';
+import type { ProvenanceEvent } from '../types/provenance-event.js';
+import type { Receipt } from '../types/receipt.js';
 import { computeIntegrityHash } from '../types/integrity.js';
+import { mapConcurrent } from '../util/concurrency.js';
+
+/**
+ * Shared per-run check context for doctor()/verify() so ledger events and
+ * receipts are loaded once per run instead of redundantly across checks.
+ */
+export interface IntegrityCheckContext {
+    getEvents(stores: ClusterStores): Promise<ProvenanceEvent[]>;
+    getReceipts(stores: ClusterStores): Promise<Receipt[]>;
+}
+
+export function createIntegrityCheckContext(): IntegrityCheckContext {
+    let eventsPromise: Promise<ProvenanceEvent[]> | undefined;
+    let receiptsPromise: Promise<Receipt[]> | undefined;
+    return {
+        getEvents(stores: ClusterStores): Promise<ProvenanceEvent[]> {
+            if (!eventsPromise) {
+                eventsPromise = stores.ledger.listEvents({});
+            }
+            return eventsPromise;
+        },
+        getReceipts(stores: ClusterStores): Promise<Receipt[]> {
+            if (!receiptsPromise) {
+                receiptsPromise = stores.ledger.listReceipts({});
+            }
+            return receiptsPromise;
+        },
+    };
+}
+
+/**
+ * Shared tamper-evidence verification and HealthCheck builder used by both
+ * `checkProvenance` and `checkReceipts` (eliminates duplicated hash checks).
+ */
+export function buildTamperEvidenceCheck(
+    records: readonly IntegrityRecord[],
+    kind: 'provenance' | 'receipt',
+): { errors: string[]; check: HealthCheck | null } {
+    const label = kind === 'provenance' ? 'Provenance event' : 'Receipt';
+    const plural = kind === 'provenance' ? 'provenance event(s)' : 'receipt(s)';
+    const noun = kind === 'provenance' ? 'events' : 'receipts';
+    const ledgerName = kind === 'provenance' ? 'event' : 'receipt';
+    const fileName = kind === 'provenance' ? 'events.json' : 'receipts.json';
+    const checkName = kind === 'provenance' ? 'provenance_tamper_evidence' : 'receipt_tamper_evidence';
+
+    const errors: string[] = [];
+    for (const record of records) {
+        const stored = record.integrityHash;
+        if (typeof stored !== 'string' || stored.length === 0) continue;
+        const recomputed = computeIntegrityHash(record as unknown as Record<string, unknown>);
+        if (recomputed !== stored) {
+            errors.push(
+                `${label} ${record.id} failed integrity check: stored integrityHash does not match ` +
+                    `recomputed hash (the record content was tampered with).`,
+            );
+        }
+    }
+
+    if (errors.length === 0) {
+        return { errors, check: null };
+    }
+
+    return {
+        errors,
+        check: {
+            name: checkName,
+            store: 'ledger',
+            status: 'corrupt',
+            severity: 'error',
+            message:
+                `${errors.length} ${plural} failed tamper-evidence verification: their stored ` +
+                `integrityHash does not match the recomputed hash. The ${noun} were edited after being written.`,
+            repairAvailable: false,
+            suggestedCommand: 'db-cluster restore <backup.json>',
+            details: errors.slice(0, 10).join('\n'),
+            nextSteps: [
+                `The append-only ${ledgerName} ledger has been hand-edited.`,
+                `Inspect ${fileName} for altered records.`,
+                'Restore from a known-good backup (`db-cluster restore <backup.json>`).',
+            ],
+        },
+    };
+}
 
 /** Lowercase 64-char-hex sha256 of a buffer. */
 export function sha256Hex(buf: Buffer): string {
@@ -160,27 +245,30 @@ export async function checkArtifactContentIntegrity(
         let missingContentCount = 0;
         const firstFew: string[] = [];
 
-        for (const artifact of artifacts) {
+        const results = await mapConcurrent(artifacts, 12, async (artifact) => {
             try {
                 const buf = await stores.artifact.getContent(artifact.id);
                 if (buf === null) {
-                    // Metadata exists but content is gone — a different kind of
-                    // corruption (content moved/deleted out from under metadata).
-                    missingContentCount++;
-                    if (firstFew.length < 5) firstFew.push(artifact.id);
-                    continue;
+                    return { kind: 'missing' as const, label: artifact.id };
                 }
                 const actual = sha256Hex(buf);
                 if (actual !== artifact.contentHash) {
-                    tamperedCount++;
-                    if (firstFew.length < 5) firstFew.push(artifact.id);
+                    return { kind: 'tampered' as const, label: artifact.id };
                 }
-            } catch (contentErr: any) {
-                // A throw is the hardened-adapter tamper signal (PROV-001).
+                return { kind: 'ok' as const };
+            } catch (contentErr: unknown) {
+                const errName = contentErr instanceof Error ? contentErr.name : 'error';
+                return { kind: 'tampered' as const, label: `${artifact.id} (${errName})` };
+            }
+        });
+
+        for (const r of results) {
+            if (r.kind === 'missing') {
+                missingContentCount++;
+                if (firstFew.length < 5) firstFew.push(r.label);
+            } else if (r.kind === 'tampered') {
                 tamperedCount++;
-                if (firstFew.length < 5) {
-                    firstFew.push(`${artifact.id} (${contentErr?.name ?? 'error'})`);
-                }
+                if (firstFew.length < 5) firstFew.push(r.label);
             }
         }
 
@@ -228,13 +316,13 @@ export async function checkArtifactContentIntegrity(
             message: `All ${artifacts.length} sampled artifact(s) hash to their recorded contentHash.`,
             repairAvailable: false,
         };
-    } catch (err: any) {
+    } catch (err: unknown) {
         return {
             name: 'artifact_content_integrity',
             store: 'artifact',
             status: 'unreachable',
             severity: 'error',
-            message: `Artifact content integrity verification failed: ${err.message}`,
+            message: `Artifact content integrity verification failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the artifact content directory under the cluster data directory.',
@@ -262,10 +350,15 @@ export async function checkArtifactContentIntegrity(
  * status, severity, message, and remediation hints match the pre-fix inlined
  * verify body exactly.
  */
-export async function checkLedgerIntegrityChain(stores: ClusterStores): Promise<HealthCheck> {
+export async function checkLedgerIntegrityChain(
+    stores: ClusterStores,
+    ctx?: IntegrityCheckContext,
+): Promise<HealthCheck> {
     try {
-        const events = await stores.ledger.listEvents({});
-        const receipts = await stores.ledger.listReceipts({});
+        const [events, receipts] = await Promise.all([
+            ctx ? ctx.getEvents(stores) : stores.ledger.listEvents({}),
+            ctx ? ctx.getReceipts(stores) : stores.ledger.listReceipts({}),
+        ]);
 
         const eventIssues = checkIntegrityChain(
             events as unknown as IntegrityRecord[],
@@ -326,13 +419,13 @@ export async function checkLedgerIntegrityChain(stores: ClusterStores): Promise<
                 `hash correctly and form an unbroken prevHash chain.`,
             repairAvailable: false,
         };
-    } catch (err: any) {
+    } catch (err: unknown) {
         return {
             name: 'ledger_integrity_chain',
             store: 'ledger',
             status: 'corrupt',
             severity: 'error',
-            message: `Ledger integrity verification failed (tamper or corruption): ${err.message}`,
+            message: `Ledger integrity verification failed (tamper or corruption): ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             suggestedCommand: 'db-cluster restore <backup.json>',
             nextSteps: [
@@ -361,16 +454,15 @@ export async function checkLedgerIntegrityChain(stores: ClusterStores): Promise<
 export async function checkCommandReceiptBijection(
     stores: ClusterStores,
     commandQueue: { list(): Command[] },
+    ctx?: IntegrityCheckContext,
 ): Promise<HealthCheck> {
     try {
-        const receipts = await stores.ledger.listReceipts({});
+        const receipts = ctx ? await ctx.getReceipts(stores) : await stores.ledger.listReceipts({});
         let commands: Command[] = [];
         try {
             commands = commandQueue.list();
-        } catch (queueErr: any) {
-            // A corrupt / persistence-lost command queue is itself a
-            // non-healthy signal.
-            throw new Error(`command queue unreadable: ${queueErr?.message ?? queueErr}`);
+        } catch (queueErr: unknown) {
+            throw new Error(`command queue unreadable: ${queueErr instanceof Error ? queueErr.message : String(queueErr)}`);
         }
 
         const committed = commands.filter(
@@ -443,13 +535,13 @@ export async function checkCommandReceiptBijection(
                 `exactly one receipt and all ${receipts.length} receipt(s) resolve to a committed command.`,
             repairAvailable: false,
         };
-    } catch (err: any) {
+    } catch (err: unknown) {
         return {
             name: 'command_receipt_bijection',
             store: 'ledger',
             status: 'corrupt',
             severity: 'error',
-            message: `Command↔receipt bijection verification failed: ${err.message}`,
+            message: `Command↔receipt bijection verification failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the command queue (`pending-commands.json`) and the ledger receipts file for corruption.',
@@ -503,27 +595,22 @@ export async function checkCommandReceiptBijection(
 export async function checkProvenanceReferencesValid(
     stores: ClusterStores,
     limit: number,
+    ctx?: IntegrityCheckContext,
 ): Promise<HealthCheck> {
     try {
-        const events = await stores.ledger.listEvents({ limit });
-        let orphanCount = 0;
+        const allEvents = ctx ? await ctx.getEvents(stores) : await stores.ledger.listEvents({ limit });
+        const events = ctx && allEvents.length > limit ? allEvents.slice(-limit) : allEvents;
+        const verifiable = events.filter(
+            (e) => (e.subjectStore === 'canonical' || e.subjectStore === 'artifact') && Boolean(e.subjectId),
+        );
 
-        for (const event of events) {
-            // Only canonical- and artifact-subject events are verifiable via
-            // store.exists(). Ledger- and index-subject events reference
-            // commandIds / indexIds whose reachability is not modelled by the
-            // canonical/artifact stores.
-            if (event.subjectStore !== 'canonical' && event.subjectStore !== 'artifact') {
-                continue;
+        const missingFlags = await mapConcurrent(verifiable, 12, async (event) => {
+            if (event.subjectStore === 'canonical') {
+                return !(await stores.canonical.exists(event.subjectId));
             }
-            if (event.subjectId) {
-                const inCanonical = await stores.canonical.exists(event.subjectId);
-                const inArtifact = await stores.artifact.exists(event.subjectId);
-                if (!inCanonical && !inArtifact) {
-                    orphanCount++;
-                }
-            }
-        }
+            return !(await stores.artifact.exists(event.subjectId));
+        });
+        const orphanCount = missingFlags.filter(Boolean).length;
 
         if (orphanCount > 0) {
             return {
@@ -551,13 +638,13 @@ export async function checkProvenanceReferencesValid(
             message: 'All sampled provenance events reference existing objects.',
             repairAvailable: false,
         };
-    } catch (err: any) {
+    } catch (err: unknown) {
         return {
             name: 'provenance_references_valid',
             store: 'ledger',
             status: 'unreachable',
             severity: 'error',
-            message: `Provenance verification failed: ${err.message}`,
+            message: `Provenance verification failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the ledger events.json file for corruption.',
@@ -591,19 +678,18 @@ export async function checkProvenanceReferencesValid(
 export async function checkReceiptsProvenanceValid(
     stores: ClusterStores,
     limit: number,
+    ctx?: IntegrityCheckContext,
 ): Promise<HealthCheck> {
     try {
-        const receipts = await stores.ledger.listReceipts({ limit });
-        let missingEventCount = 0;
+        const allReceipts = ctx ? await ctx.getReceipts(stores) : await stores.ledger.listReceipts({ limit });
+        const receipts = ctx && allReceipts.length > limit ? allReceipts.slice(-limit) : allReceipts;
+        const withEvent = receipts.filter((r) => Boolean(r.provenanceEventId));
 
-        for (const receipt of receipts) {
-            if (receipt.provenanceEventId) {
-                const event = await stores.ledger.getEvent(receipt.provenanceEventId);
-                if (!event) {
-                    missingEventCount++;
-                }
-            }
-        }
+        const missingFlags = await mapConcurrent(withEvent, 12, async (receipt) => {
+            const event = await stores.ledger.getEvent(receipt.provenanceEventId);
+            return !event;
+        });
+        const missingEventCount = missingFlags.filter(Boolean).length;
 
         if (missingEventCount > 0) {
             return {
@@ -630,13 +716,13 @@ export async function checkReceiptsProvenanceValid(
             message: 'All sampled receipts reference existing provenance events.',
             repairAvailable: false,
         };
-    } catch (err: any) {
+    } catch (err: unknown) {
         return {
             name: 'receipts_provenance_valid',
             store: 'ledger',
             status: 'unreachable',
             severity: 'error',
-            message: `Receipt verification failed: ${err.message}`,
+            message: `Receipt verification failed: ${err instanceof Error ? err.message : String(err)}`,
             repairAvailable: false,
             nextSteps: [
                 'Inspect the ledger receipts.json file for corruption.',

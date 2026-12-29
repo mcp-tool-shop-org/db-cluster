@@ -17,11 +17,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildSDKOptions, mcpCommitGateActive } from '../src/mcp/server.js';
+import { buildSDKOptions, mcpCommitGateActive, resolveMcpClusterDir } from '../src/mcp/server.js';
 import { PolicyConfigError } from '../src/mcp/config-validator.js';
 import { DEFAULT_POLICIES, DEFAULT_TRUST_ZONES, DEFAULT_VISIBILITY_RULES } from '../src/policy/default-policies.js';
 
 const ENV_KEYS = [
+    'DB_CLUSTER_DIR',
     'DB_CLUSTER_PRINCIPAL',
     'DB_CLUSTER_POLICIES_FILE',
     'DB_CLUSTER_MCP_ALLOW_PRIVILEGED',
@@ -97,6 +98,23 @@ describe('buildSDKOptions — defaults and principal handling', () => {
         expect(opts.visibilityRules).toBe(DEFAULT_VISIBILITY_RULES);
         expect(opts.principal).toMatchObject({ id: 'mcp-ai-facing', roles: ['observer'], trustZone: 'ai-facing' });
         expect(opts.clusterDir.endsWith('.db-cluster')).toBe(true);
+    });
+
+    it('resolves DB_CLUSTER_DIR directly without appending a second .db-cluster segment', () => {
+        const explicitDot = join(sandbox, '.db-cluster');
+        process.env.DB_CLUSTER_DIR = explicitDot;
+        expect(buildSDKOptions().clusterDir).toBe(explicitDot);
+        expect(resolveMcpClusterDir(explicitDot, sandbox)).toBe(explicitDot);
+
+        const customDir = join(sandbox, 'custom-cluster-data');
+        process.env.DB_CLUSTER_DIR = customDir;
+        expect(buildSDKOptions().clusterDir).toBe(customDir);
+        expect(resolveMcpClusterDir(customDir, sandbox)).toBe(customDir);
+
+        process.env.DB_CLUSTER_DIR = '   ';
+        expect(resolveMcpClusterDir('   ', sandbox)).toBe(join(sandbox, '.db-cluster'));
+        delete process.env.DB_CLUSTER_DIR;
+        expect(resolveMcpClusterDir(undefined, sandbox)).toBe(join(sandbox, '.db-cluster'));
     });
 
     it('honours a valid non-privileged DB_CLUSTER_PRINCIPAL', () => {

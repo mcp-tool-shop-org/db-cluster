@@ -71,10 +71,16 @@ export interface IndexStore {
     clear(): Promise<void>;
 
     /**
-     * Return the exact count of records in the index. Used by doctor's
-     * index-vs-truth check and the index-populated health probe.
+     * Return the exact count of records in the index, optionally narrowed by
+     * `sourceStore` or `sourceId`. Used by doctor's index-vs-truth check and
+     * `indexStatus()` without loading full record arrays into memory.
      */
-    count(): Promise<number>;
+    count(filter?: Pick<IndexQuery, 'sourceStore' | 'sourceId'>): Promise<number>;
+
+    /**
+     * Optional batch insert that persists all supplied records in one write.
+     */
+    indexBatch?(records: Omit<IndexRecord, 'id' | 'indexedAt' | 'owner'>[]): Promise<IndexRecord[]>;
 
     /**
      * Atomically replace the entire record set. Used by `rebuildIndex` to swap
@@ -100,6 +106,7 @@ export interface IndexStore {
 export interface IndexQuery {
     text?: string;
     sourceStore?: 'canonical' | 'artifact' | 'ledger';
+    sourceId?: string;
     metadata?: Record<string, unknown>;
     limit?: number;
     /**

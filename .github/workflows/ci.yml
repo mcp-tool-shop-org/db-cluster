@@ -16,8 +16,8 @@
 name: CI
 on:
   push:
+    branches: [main]
     paths-ignore:
-      - '**/*.md'
       - 'LICENSE'
   pull_request:
   workflow_dispatch:
@@ -54,11 +54,6 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: 'npm'
-      # Atlas requires Node 22 or later, and one cell is enough, so the check
-      # runs on the Node 22 Linux cell only.
-      - name: Atlas check
-        if: matrix.node == 22 && matrix.os == 'ubuntu-latest'
-        run: npx --yes @dogfood-lab/atlas@1.28.0 check
       # --ignore-scripts keeps the SQLite driver. better-sqlite3 13 bundles
       # prebuilt binaries but also ships a binding.gyp, and `npm ci` (which
       # installs from the lockfile, where the package's `gypfile: false` is not
@@ -81,7 +76,16 @@ jobs:
       # resolve the self-reference and the example typecheck fails with
       # TS2307 across every example file. Run order: build → lint → test.
       - run: npm run build
+      # Atlas requires Node 22 or later and resolves dashboard/examples imports
+      # against installed dependencies and built dist/, so run it right after build.
+      - name: Atlas check
+        if: matrix.node == 22 && matrix.os == 'ubuntu-latest'
+        run: npx --yes @dogfood-lab/atlas@1.28.0 check
       - run: npm run lint
+      - run: npm run check:manifest
+      - name: Doc-drift check
+        if: matrix.node == 22 && matrix.os == 'ubuntu-latest'
+        run: node scripts/doc-drift.mjs
       # On the coverage leg, NODE_V8_COVERAGE makes every node process the
       # tests start write V8 coverage, including the dist/cli.js the CLI tests
       # spawn, which vitest's own coverage cannot see.

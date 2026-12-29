@@ -23,7 +23,7 @@ export interface MigrationStatus {
 }
 
 export interface MigrationPool {
-    query(text: string, values?: unknown[]): Promise<{ rows: any[] }>;
+    query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
 }
 
 /**
@@ -48,7 +48,7 @@ export async function checkMigrationStatus(pool: MigrationPool): Promise<Migrati
         const result = await pool.query(
             `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name`,
         );
-        const tables = result.rows.map((r: any) => r.table_name as string);
+        const tables = result.rows.map((r) => String(r.table_name));
         const required = Array.from(getRequiredTables());
         const missing = required.filter((t) => !tables.includes(t));
 
@@ -67,7 +67,7 @@ export async function checkMigrationStatus(pool: MigrationPool): Promise<Migrati
             tables,
             message: `Missing tables: ${missing.join(', ')}`,
         };
-    } catch (err: any) {
+    } catch (err: unknown) {
         return {
             backend: 'postgres',
             migrated: false,
@@ -103,14 +103,14 @@ export async function verifySchema(pool: MigrationPool): Promise<{ valid: boolea
         );
 
         const expectedColumns = ['id', 'kind', 'name', 'attributes', 'created_at', 'updated_at'];
-        const actual = cols.rows.map((r: any) => r.column_name as string);
+        const actual = cols.rows.map((r) => String(r.column_name));
 
         for (const col of expectedColumns) {
             if (!actual.includes(col)) {
                 issues.push(`${CANONICAL_TABLE}: missing column '${col}'`);
             }
         }
-    } catch (err: any) {
+    } catch (err: unknown) {
         // EGRESS-003: scrub absolute paths (e.g. unix-socket path).
         issues.push(`Schema verification failed: ${redactErrorMessage(err)}`);
     }

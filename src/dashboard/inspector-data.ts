@@ -18,7 +18,7 @@ import type {
     DashboardWarning,
     FreshnessStatus,
 } from './dashboard-model.js';
-import { storeToSourceType, buildUri } from './dashboard-model.js';
+import { buildUri } from './dashboard-model.js';
 import { formatClusterUri } from '../uri/index.js';
 
 /**
@@ -28,27 +28,26 @@ export async function inspectEntity(kernel: ClusterKernel, entityId: string): Pr
     const entity = await kernel.inspectEntity(entityId);
     const uri = buildUri('canonical', 'entity', entity.id);
 
-    // Provenance
-    // The trace builder resolves the canonical `cluster://<store>/<id>` form, not the
-    // dashboard's `<store>/<type>/<id>` identity URI.  Passing the latter traced a
-    // "[MISSING]" gap node instead of the object's real provenance.
-    const graph = await kernel.traceObject(formatClusterUri('canonical', entity.id), { direction: 'backward' });
-    const provenanceGraph = mapProvenanceGraph(graph);
+    const [graph, receipts, staleRecords, relationships] = await Promise.all([
+        kernel.traceObject(formatClusterUri('canonical', entity.id), { direction: 'backward' }),
+        kernel.listReceipts({ limit: 50 }),
+        getEntityStaleRecords(kernel, entity),
+        getEntityRelationships(kernel, entity),
+    ]);
 
-    // Receipts
-    const receipts = await kernel.listReceipts({ limit: 50 });
+    const provenanceGraph = mapProvenanceGraph(graph);
     const entityReceipts = receipts.filter(
         (r) => r.affectedIds?.includes(entity.id),
     );
-
-    // Freshness — check if index records for this entity are stale
-    const freshness = await getEntityFreshness(kernel, entity);
-
-    // Relationships: find index records that project this entity
-    const relationships = await getEntityRelationships(kernel, entity);
-
-    // Warnings
-    const warnings = await getEntityWarnings(kernel, entity);
+    const freshness: FreshnessStatus =
+        staleRecords === null ? 'unknown' : staleRecords.length > 0 ? 'stale' : 'fresh';
+    const warnings: DashboardWarning[] = (staleRecords ?? []).map((record) => ({
+        type: 'stale_index',
+        severity: 'warn',
+        message: record.cause ?? 'Index record is stale',
+        subjectUri: buildUri('index', 'record', record.indexRecordId),
+        repairSuggestion: 'Run `db-cluster reindex`',
+    }));
 
     return {
         uri,
@@ -196,21 +195,39 @@ export async function inspectCommandObject(kernel: ClusterKernel, commandId: str
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-function mapProvenanceGraph(graph: any): DashboardProvenanceGraph {
+interface RawGraphLike {
+    nodes?: Array<{ id?: string; uri: string; store?: string; ownerStore?: string | null; label?: string }>;
+    edges?: Array<{ from?: string; source?: string; to?: string; target?: string; type?: string; label?: string; isWarning?: boolean }>;
+    warnings?: Array<{ type?: string; message?: string; subjectUri?: string }>;
+}
+
+interface RawReceiptLike {
+    id: string;
+    commandId?: string;
+    verb?: string;
+    action?: string;
+    summary?: string;
+    resultSummary?: string;
+    detail?: string;
+    committedAt?: string;
+    timestamp?: string;
+}
+
+function mapProvenanceGraph(graph: RawGraphLike): DashboardProvenanceGraph {
     return {
-        nodes: (graph.nodes ?? []).map((n: any) => ({
+        nodes: (graph.nodes ?? []).map((n) => ({
             id: n.id ?? n.uri,
             uri: n.uri,
-            store: n.store ?? 'unknown',
+            store: n.store ?? n.ownerStore ?? 'unknown',
             label: n.label ?? n.uri?.split('/').pop() ?? 'unknown',
         })),
-        edges: (graph.edges ?? []).map((e: any) => ({
-            from: e.from ?? e.source,
-            to: e.to ?? e.target,
+        edges: (graph.edges ?? []).map((e) => ({
+            from: e.from ?? e.source ?? '',
+            to: e.to ?? e.target ?? '',
             type: e.type ?? e.label ?? 'related',
             isWarning: e.isWarning ?? false,
         })),
-        warnings: (graph.warnings ?? []).map((w: any) => ({
+        warnings: (graph.warnings ?? []).map((w) => ({
             type: w.type ?? 'unknown',
             message: w.message ?? '',
             subjectUri: w.subjectUri,
@@ -218,12 +235,12 @@ function mapProvenanceGraph(graph: any): DashboardProvenanceGraph {
     };
 }
 
-function mapReceipt(r: any): DashboardReceipt {
+function mapReceipt(r: RawReceiptLike): DashboardReceipt {
     return {
         id: r.id,
         commandId: r.commandId ?? '',
         verb: r.verb ?? r.action ?? '',
-        summary: r.summary ?? r.detail ?? '',
+        summary: r.summary ?? r.resultSummary ?? r.detail ?? '',
         committedAt: r.committedAt ?? r.timestamp ?? '',
     };
 }
@@ -283,13 +300,18 @@ function commandToPlain(c: Command): Record<string, unknown> {
     };
 }
 
-async function getEntityFreshness(kernel: ClusterKernel, entity: Entity): Promise<FreshnessStatus> {
+async function getEntityStaleRecords(
+    kernel: ClusterKernel,
+    entity: Entity,
+): Promise<Array<{ indexRecordId: string; sourceId: string; cause?: string }> | null> {
     try {
-        const stale = await kernel.listStaleRecords();
-        const isStale = stale.some((r) => r.sourceId === entity.id);
-        return isStale ? 'stale' : 'fresh';
+        const stale = await kernel.listStaleRecords({
+            sourceStore: 'canonical',
+            sourceId: entity.id,
+        });
+        return stale.filter((r) => r.sourceId === entity.id);
     } catch {
-        return 'unknown';
+        return null;
     }
 }
 
@@ -321,25 +343,4 @@ async function getEntityRelationships(kernel: ClusterKernel, entity: Entity): Pr
         // Bundle retrieval may fail for entities with non-searchable names
     }
     return relationships;
-}
-
-async function getEntityWarnings(kernel: ClusterKernel, entity: Entity): Promise<DashboardWarning[]> {
-    const warnings: DashboardWarning[] = [];
-    try {
-        const stale = await kernel.listStaleRecords();
-        for (const record of stale) {
-            if (record.sourceId === entity.id) {
-                warnings.push({
-                    type: 'stale_index',
-                    severity: 'warn',
-                    message: record.cause ?? 'Index record is stale',
-                    subjectUri: buildUri('index', 'record', record.indexRecordId),
-                    repairSuggestion: 'Run `db-cluster reindex`',
-                });
-            }
-        }
-    } catch {
-        // Non-fatal
-    }
-    return warnings;
 }

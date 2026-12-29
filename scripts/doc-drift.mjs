@@ -57,6 +57,7 @@ import { fileURLToPath } from 'node:url';
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(SCRIPT_DIR, '..');
 const DOCS_DIR = join(ROOT, 'docs');
+const HANDBOOK_DIR = join(ROOT, 'site', 'src', 'content', 'docs');
 
 const VERBOSE = process.argv.includes('--verbose');
 
@@ -131,6 +132,13 @@ function extractTypescriptBlocks(filePath) {
         const line = lines[i];
         const opener = line.match(/^```(typescript|ts)\s*$/);
         if (!inBlock && opener) {
+            const prevLine = i > 0 ? lines[i - 1].trim() : '';
+            if (prevLine === '<!-- doc-drift-ignore -->') {
+                // Skip this block until its closing fence.
+                i++;
+                while (i < lines.length && !/^```\s*$/.test(lines[i])) i++;
+                continue;
+            }
             inBlock = true;
             buffer = [];
             startLine = i + 1; // 1-based, pointing at the line AFTER the fence
@@ -298,7 +306,11 @@ function wrapBlock(block, _index) {
         'declare const cmd: any;',
         'declare const commandId: any;',
         'declare const newStores: any;',
+        'declare const mcp: any;',
+        'declare function sleep(ms: number): Promise<void>;',
+        'declare function backoff(): number;',
         // Type aliases — used in interface-shape docs without imports.
+        'type Scope = any;',
         'type Entity = any;',
         'type Artifact = any;',
         'type ArtifactIngestInput = any;',
@@ -684,6 +696,88 @@ function checkLayer2Imports(blocks) {
 }
 
 // ---------------------------------------------------------------------------
+// Layer 3 — Surface contract checks (CLI flags, policy capabilities, MCP catalog)
+// ---------------------------------------------------------------------------
+
+function extractRegisteredMcpTools() {
+    const serverPath = join(ROOT, 'src', 'mcp', 'server.ts');
+    if (!existsSync(serverPath)) return [];
+    const text = readFileSync(serverPath, 'utf8');
+    const tools = [];
+    const re = /name:\s*'(cluster_[a-z0-9_]+)'/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+        if (!tools.includes(m[1])) tools.push(m[1]);
+    }
+    return tools;
+}
+
+function checkLayer3SurfaceContracts(mdFiles) {
+    /** @type {Array<{ docFile: string; message: string }>} */
+    const failures = [];
+
+    const fabricatedCapabilities = [
+        'find_sources',
+        'retrieve_bundle',
+        'validate_mutation',
+        'approve_mutation',
+        'reject_mutation',
+        'commit_mutation',
+        'compensate_mutation',
+    ];
+
+    for (const file of mdFiles) {
+        const text = readFileSync(file, 'utf8');
+        const rel = relative(ROOT, file).replace(/\\/g, '/');
+
+        if (/db-cluster\s+link\b[^\n]*(?:--entity-id|--artifact-id)/.test(text)) {
+            failures.push({
+                docFile: file,
+                message: 'uses stale `db-cluster link --entity-id/--artifact-id` flags (use `--entity` and `--artifact`)',
+            });
+        }
+
+        if (/\brequiresApprovalHint\b/.test(text)) {
+            failures.push({
+                docFile: file,
+                message: 'references non-spec `requiresApprovalHint` (real MCP hints: readOnlyHint, destructiveHint, idempotentHint, openWorldHint)',
+            });
+        }
+
+        if (rel.endsWith('policy-and-redaction.md')) {
+            for (const badCap of fabricatedCapabilities) {
+                if (new RegExp(`\\b${badCap}\\b`).test(text)) {
+                    failures.push({
+                        docFile: file,
+                        message: `lists non-existent Capability '${badCap}' (see src/types/policy.ts for the 13 canonical capabilities)`,
+                    });
+                }
+            }
+        }
+    }
+
+    const registeredTools = extractRegisteredMcpTools();
+    const mcpCatalogDocs = [
+        join(ROOT, 'docs', 'mcp.md'),
+        join(ROOT, 'site', 'src', 'content', 'docs', 'handbook', 'mcp.md'),
+        join(ROOT, 'examples', 'mcp', 'tool-catalog.md'),
+    ].filter((p) => existsSync(p));
+
+    for (const docPath of mcpCatalogDocs) {
+        const text = readFileSync(docPath, 'utf8');
+        const missingTools = registeredTools.filter((t) => !text.includes(t));
+        if (missingTools.length > 0) {
+            failures.push({
+                docFile: docPath,
+                message: `missing registered MCP tool(s) (${registeredTools.length} total): ${missingTools.join(', ')}`,
+            });
+        }
+    }
+
+    return failures;
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -695,8 +789,11 @@ function main() {
 
     console.log('=== Doc-drift detector ===');
 
-    const mdFiles = findMarkdownFiles(DOCS_DIR);
-    console.log(`  Scanning ${mdFiles.length} markdown files in docs/`);
+    const mdFiles = [
+        ...findMarkdownFiles(DOCS_DIR),
+        ...(existsSync(HANDBOOK_DIR) ? findMarkdownFiles(HANDBOOK_DIR) : []),
+    ];
+    console.log(`  Scanning ${mdFiles.length} markdown files in docs/ and site/src/content/docs/`);
 
     /** @type {DocBlock[]} */
     const allBlocks = [];
@@ -707,7 +804,7 @@ function main() {
     console.log(`  Extracted ${allBlocks.length} typescript code blocks`);
 
     // --- Layer 1: typecheck blocks ---
-    console.log('\n[1/2] Layer 1 — Typecheck doc blocks');
+    console.log('\n[1/3] Layer 1 — Typecheck doc blocks');
     let layer1Failures = [];
     let extractCount = 0;
     try {
@@ -729,7 +826,7 @@ function main() {
     }
 
     // --- Layer 2: import-name verification ---
-    console.log('\n[2/2] Layer 2 — Import-name verification');
+    console.log('\n[2/3] Layer 2 — Import-name verification');
     const layer2Failures = checkLayer2Imports(allBlocks);
     if (layer2Failures.length === 0) {
         console.log('  OK — all @mcptoolshop/db-cluster imports reference real exports');
@@ -741,8 +838,21 @@ function main() {
         }
     }
 
+    // --- Layer 3: surface contract checks ---
+    console.log('\n[3/3] Layer 3 — Surface contract checks');
+    const layer3Failures = checkLayer3SurfaceContracts(mdFiles);
+    if (layer3Failures.length === 0) {
+        console.log('  OK — CLI flags, policy capabilities, and MCP tool catalogs align with code');
+    } else {
+        console.log(`  FAIL — ${layer3Failures.length} surface contract drift(s)`);
+        for (const f of layer3Failures) {
+            const docRel = relative(ROOT, f.docFile);
+            console.error(`    ${docRel} — ${f.message}`);
+        }
+    }
+
     // --- Verdict ---
-    const total = layer1Failures.length + layer2Failures.length;
+    const total = layer1Failures.length + layer2Failures.length + layer3Failures.length;
     console.log('\n=== Verdict ===');
     if (total === 0) {
         console.log('PASS — no doc drift detected\n');
@@ -751,6 +861,7 @@ function main() {
         console.log(`FAIL — ${total} doc-drift issue(s) detected`);
         console.log('  Layer 1 (typecheck): ' + layer1Failures.length);
         console.log('  Layer 2 (imports): ' + layer2Failures.length);
+        console.log('  Layer 3 (surface): ' + layer3Failures.length);
         process.exit(1);
     }
 }

@@ -8,6 +8,7 @@
         "sourceMap": false
     },
     "include": [
-        "test/wave-s2a1-contracts-regression.test.ts"
+        "test/wave-s2a1-contracts-regression.test.ts",
+        "test/round2-type-narrowing.test.ts"
     ]
 }

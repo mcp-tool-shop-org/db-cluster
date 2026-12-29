@@ -137,6 +137,13 @@ export class SqliteArtifactStore implements ArtifactStore {
         return row !== undefined;
     }
 
+    async count(): Promise<number> {
+        const row = this.db.connection
+            .prepare<[], { n: number }>(`SELECT COUNT(*) AS n FROM ${ARTIFACTS_TABLE}`)
+            .get();
+        return row?.n ?? 0;
+    }
+
     async ingest(input: ArtifactIngestInput): Promise<Artifact> {
         const contentHash = createHash('sha256').update(input.content).digest('hex');
 

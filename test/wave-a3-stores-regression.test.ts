@@ -802,11 +802,11 @@ describe('Wave A3 — Stores regression nets', () => {
             expect(importEnd, 'private load() body not found').toBeGreaterThan(importStart);
             const importBlock = src.slice(importStart, importEnd);
 
-            const usesTmp = /\.tmp\b/.test(importBlock);
-            const usesRename = /\brenameSync\b/.test(importBlock);
+            const usesTmp = /\.tmp\b|buildRandomTmpPath\s*\(/.test(importBlock);
+            const usesRename = /\brename(?:Sync)?\s*\(/.test(importBlock);
             expect(
                 usesTmp && usesRename,
-                `importSnapshot() must use tmp+rename atomic pattern (saw .tmp=${usesTmp}, renameSync=${usesRename}).\n` +
+                `importSnapshot() must use tmp+rename atomic pattern (saw tmp=${usesTmp}, rename=${usesRename}).\n` +
                     `Source block:\n${importBlock}`,
             ).toBe(true);
         });

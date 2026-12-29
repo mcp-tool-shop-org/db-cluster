@@ -943,3 +943,46 @@ describe("a session's trust zone overrides the principal's default on every deci
         expect((await k.listCommands()).map((c) => c.id)).toContain(commandId);
     });
 });
+
+describe('Round-2 redaction coverage on provenance labels & SDK findSources', () => {
+    it('redacts index_record and receipt node labels on traceObject under entity_name / receipt_details rules', async () => {
+        const f = await seed();
+        await commitUpdate(f);
+        const k = policed(f, [
+            allow('trace-redacted', ['trace_provenance'], {}, 10, strip('entity_name')),
+        ], { visibilityRules: [ALL_VISIBLE] });
+
+        const g = await k.traceObject(f.entityUri, {
+            direction: 'bidirectional',
+            includeIndex: true,
+            includeReceipts: true,
+        });
+        const idxNodes = g.nodes.filter((n) => n.type === 'index_record');
+        expect(idxNodes.length).toBeGreaterThan(0);
+        for (const n of idxNodes) {
+            expect(n.label).toBe('[index] [REDACTED]');
+            expect(n.label).not.toContain('Zebra Handbook');
+        }
+        const receiptNodes = g.nodes.filter((n) => n.type === 'receipt');
+        expect(receiptNodes.length).toBeGreaterThan(0);
+        for (const n of receiptNodes) {
+            expect(n.label).toBe('Receipt: [REDACTED]');
+        }
+    });
+
+    it('ClusterSDK.findSources strips indexRecords metadata unconditionally', async () => {
+        const f = await seed();
+        const { ClusterSDK } = await import('../src/sdk/cluster-sdk.js');
+        const sdk = new ClusterSDK({ clusterDir: f.dir });
+        try {
+            const res = await sdk.findSources('zebra');
+            expect(res.indexRecords.length).toBeGreaterThan(0);
+            for (const rec of res.indexRecords) {
+                expect('metadata' in (rec as unknown as Record<string, unknown>)).toBe(false);
+                expect((rec as unknown as Record<string, unknown>)._sourceType).toBe('derivative');
+            }
+        } finally {
+            await sdk.close();
+        }
+    });
+});

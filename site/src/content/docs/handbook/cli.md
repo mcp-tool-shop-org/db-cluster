@@ -14,58 +14,63 @@ The `db-cluster` CLI is the operator surface. Every command is documented via `-
 db-cluster init                          # initialize .db-cluster/
 db-cluster doctor [--json]               # health assessment
 db-cluster verify [--json] [--sample N]  # data integrity proofs
+db-cluster stats [--json]                # entity / command / receipt counts
 
 # Artifact / entity primitives
 db-cluster ingest <path>                                     # ingest an artifact
 db-cluster entity create --kind <K> --name <N> [--attr <J>]  # create an entity
-db-cluster link --entity-id <E> --artifact-id <A>            # link evidence
+db-cluster link --entity <E> --artifact <A>                  # link evidence
 
 # Discovery / retrieval
-db-cluster find <query>                  # candidate index records
-db-cluster inspect <id>                  # entity / artifact / receipt details
-db-cluster retrieve <query>              # evidence bundle with confidence
-db-cluster explain-retrieval <query>     # what the bundle can / cannot claim
-db-cluster resolve <uri>                 # owner truth from any cluster:// URI
+db-cluster find <query> [--limit N] [--offset N]             # candidate index records
+db-cluster inspect <entity-id>                               # entity owner truth
+db-cluster versions <entity-id> [--json]                     # retained entity versions
+db-cluster retrieve <query> [--limit N] [--offset N]         # evidence bundle with confidence
+db-cluster explain-retrieval <query> [--limit N]             # what the bundle can / cannot claim
+db-cluster resolve <uri>                                     # owner truth from any cluster:// URI
 
 # Provenance
 db-cluster trace <uri> [--direction] [--depth] [--graph]
 db-cluster why <uri>
-db-cluster lineage <uri>                 # bidirectional full trace
+db-cluster lineage <uri> [--depth N]     # bidirectional full trace
 db-cluster trace-bundle <query>          # retrieve + trace
-db-cluster explain-index <record-id>     # why this index record exists
 
 # Mutation lifecycle
 db-cluster propose <command-json>
 db-cluster validate <command-id>
-db-cluster approve <command-id> [--note]
-db-cluster reject <command-id> --reason
-db-cluster commit <command-id>
-db-cluster compensate <command-id> --reason
+db-cluster approve <command-id> [--note <T>] [--self-approve]
+db-cluster reject <command-id> --reason <T>
+db-cluster commit <command-id> [--self-approve] [--accept-soft-duty-bypass]
+db-cluster compensate <command-id> --reason <T> [--dry-run] [--yes]
 db-cluster inspect-command <command-id>
+db-cluster list-commands [--status <S>] [--json]
 db-cluster receipts [--limit N]
 
 # Index maintenance
 db-cluster index rebuild [--dry-run] [--yes]
-db-cluster index status [--json]
+db-cluster index status
 db-cluster index stale
 db-cluster index explain <record-id>
+db-cluster rebuild index [--dry-run] [--yes] [--json]
+db-cluster rebuild check [--json]
 
 # Backup / restore
-db-cluster backup [-o <file>] [--force] [--yes]
-db-cluster restore <file> [--yes]
+db-cluster backup [-o <file>] [--force] [--yes] [--json]
+db-cluster restore <file> [--dry-run] [--yes] [--json]
 
-# Policy
-db-cluster policy explain --principal <json>
-db-cluster policy test --principal <json> --verb <V> --resource <uri>
+# Policy (dry-run against <CLUSTER_DIR>/policies.json or defaults)
+db-cluster policy explain --principal <id> --capability <cap> [--roles <r>] [--trust-zone <z>] [--uri <uri>]
+db-cluster policy test --principal <id> --capabilities <c1,c2> [--roles <r>] [--trust-zone <z>] [--store <s>]
 
-# Postgres canonical store
+# Store backends & Postgres schema
 db-cluster stores verify
 db-cluster stores migrate
 db-cluster stores list
 db-cluster migration-status [--json]
 db-cluster verify-schema [--json]
 
-# Help meta
+# Shell completion & help meta
+db-cluster completion <bash|zsh|pwsh>    # shell completion script
 db-cluster --help                        # top-level
 db-cluster <cmd> --help                  # per-command
 db-cluster --help-exit-codes             # the exit-code table
@@ -79,7 +84,7 @@ db-cluster --help-exit-codes             # the exit-code table
 | `--quiet` | Suppress STDOUT non-error output entirely. Errors still emit to STDERR. |
 | `--log-level <level>` | `debug` / `info` / `warn` / `error`. Default: `info`. |
 | `--no-color` | Disable ANSI color codes. `NO_COLOR` env var also honoured (https://no-color.org). |
-| `--debug` | (env: `DEBUG=1`) — surface raw stack traces on STDERR. |
+| `--help-exit-codes` | Print the exit-code table and exit 0. |
 
 ## Exit codes
 
@@ -104,7 +109,7 @@ if ! db-cluster verify --json > /tmp/verify.json; then
     case $? in
         65) echo "Data integrity issue — see /tmp/verify.json" ;;
         70) echo "Cluster corruption — run doctor + rebuild index" ;;
-        77) echo "Policy denied — check DB_CLUSTER_PRINCIPAL" ;;
+        77) echo "Policy denied — check <CLUSTER_DIR>/policies.json" ;;
         78) echo "Config error — check policies file" ;;
         *)  echo "General failure — exit code $?" ;;
     esac
@@ -127,14 +132,14 @@ When piped (`db-cluster doctor --json | jq`), or when `--no-color` is set, or wh
 
 | Variable | Effect |
 |----------|--------|
-| `DB_CLUSTER_DIR` | Override the default `.db-cluster/` location. |
-| `DB_CLUSTER_PRINCIPAL` | JSON principal identity (schema-validated, fail-closed). |
-| `DB_CLUSTER_POLICIES_FILE` | Path to a policies JSON file (path-sandboxed against cwd). |
+| `DB_CLUSTER_DIR` | Override the default `.db-cluster/` location (same direct-path semantics as `db-cluster-mcp`). |
 | `DB_CLUSTER_OPERATOR` | Operator name for the actor field (used when `--actor` not passed). |
-| `DB_CLUSTER_POSTGRES_URL` | Postgres connection string for the canonical store backend. For TLS, include `sslmode=require` in the string (the `pg` driver honours it); db-cluster does not configure SSL/TLS itself in v1.0.0. |
+| `DB_CLUSTER_POSTGRES_URL` | Postgres connection string for the canonical store backend. For TLS, include `sslmode=require` in the string (the `pg` driver honours it); db-cluster does not configure SSL/TLS itself. |
 | `DB_CLUSTER_CANONICAL_BACKEND` | Backend for the canonical store: `local` (the default), `postgres`, or `sqlite`. An unknown value, or `postgres` without a URL, exits 78 (`INVALID_BACKEND_CONFIG`). |
 | `NO_COLOR` | Any non-empty value disables ANSI color (https://no-color.org). |
 | `DEBUG` | `1` enables raw stack traces on STDERR. |
+
+> **Policy configuration on CLI vs MCP:** The CLI reads policy rules and `principal` from `<CLUSTER_DIR>/policies.json` when present. `DB_CLUSTER_PRINCIPAL`, `DB_CLUSTER_POLICIES_FILE`, `DB_CLUSTER_MCP_TRUST_ZONE`, and `DB_CLUSTER_MCP_ALLOW_PRIVILEGED` apply to the MCP server (`db-cluster-mcp`), not the CLI.
 
 ## See also
 

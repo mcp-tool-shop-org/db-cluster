@@ -150,8 +150,9 @@ function parseToolResult(res: unknown): { body: Record<string, unknown>; isError
 describe('FIX 1 — cluster_compensate_mutation refused on the AI-facing MCP surface', () => {
     it('PRODUCTION CallTool path: compensate of a committed command is REFUSED under the no-env ai-facing default', async () => {
         const parent = freshParentDir('fix1-refuse');
-        mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-        process.env.DB_CLUSTER_DIR = parent;
+        const clusterDir = join(parent, '.db-cluster');
+        mkdirSync(clusterDir, { recursive: true });
+        process.env.DB_CLUSTER_DIR = clusterDir;
         // No DB_CLUSTER_MCP_ALLOW_PRIVILEGED → ai-facing default → gate active.
 
         const commandId = await seedCommittedEntity(join(parent, '.db-cluster'), 'fix1refuse');
@@ -189,8 +190,9 @@ describe('FIX 1 — cluster_compensate_mutation refused on the AI-facing MCP sur
 
     it('PRODUCTION CallTool path: compensate PROCEEDS once the operator opts into DB_CLUSTER_MCP_ALLOW_PRIVILEGED (with a privileged principal)', async () => {
         const parent = freshParentDir('fix1-privileged');
-        mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-        process.env.DB_CLUSTER_DIR = parent;
+        const clusterDir = join(parent, '.db-cluster');
+        mkdirSync(clusterDir, { recursive: true });
+        process.env.DB_CLUSTER_DIR = clusterDir;
         // Operator-controlled opt-in: relaxes BOTH the MCP commit/compensate
         // gate AND the privileged-trust-zone refusal, so a cluster-admin
         // principal (which the policy engine grants compensate_command) is
@@ -247,8 +249,9 @@ describe('[V3-001] INJECT-001 production wiring — mcpCommitGateActive() + Call
 
     it('PRODUCTION CallTool commit path refuses a validated-but-not-approved command (the {aiFacingGate: mcpCommitGateActive()} wiring)', async () => {
         const parent = freshParentDir('v3001-commit');
-        mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-        process.env.DB_CLUSTER_DIR = parent;
+        const clusterDir = join(parent, '.db-cluster');
+        mkdirSync(clusterDir, { recursive: true });
+        process.env.DB_CLUSTER_DIR = clusterDir;
         // No opt-in → mcpCommitGateActive() === true → the handler must refuse.
 
         // Seed a command that is VALIDATED but NOT approved.
@@ -274,7 +277,8 @@ describe('[V3-001] INJECT-001 production wiring — mcpCommitGateActive() + Call
             expect(body.code).toBe('POLICY_DENIED');
             // CANONICAL wire shape: human message under `body.error`, not `body.message`.
             expect(String(body.error)).toMatch(/approve|approved/i);
-            expect(body.next_valid_actions).toContain('cluster_approve_mutation');
+            expect(body.next_valid_actions).toContain('cluster_inspect_command');
+            expect(body.next_valid_actions).not.toContain('cluster_approve_mutation');
             // A2's envelope mapping: the commit-gate context carries requiredStatus.
             expect((body.context as Record<string, unknown>).requiredStatus).toBe('approved');
             // No receipt → no write occurred.
@@ -287,8 +291,9 @@ describe('[V3-001] INJECT-001 production wiring — mcpCommitGateActive() + Call
 
     it('PRODUCTION CallTool commit path: an APPROVED command commits cleanly (positive control — the gate is specifically the approve step)', async () => {
         const parent = freshParentDir('v3001-approved');
-        mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-        process.env.DB_CLUSTER_DIR = parent;
+        const clusterDir = join(parent, '.db-cluster');
+        mkdirSync(clusterDir, { recursive: true });
+        process.env.DB_CLUSTER_DIR = clusterDir;
         // A privileged principal under the opt-in: proves the refusal above is
         // SPECIFICALLY the not-approved status, not a blanket commit denial.
         process.env.DB_CLUSTER_MCP_ALLOW_PRIVILEGED = '1';

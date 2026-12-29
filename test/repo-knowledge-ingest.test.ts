@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -185,6 +185,24 @@ describe('Repo-knowledge parallel ingest', () => {
         for (const id of factIds) {
             const entity = await kernel.inspectEntity(id);
             expect(entity.kind).toBe('fact');
+        }
+    });
+
+    it('warns with a valid link to docs/policy-and-redaction.md when passed a raw ClusterKernel', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            vi.resetModules();
+            const fresh = await import('../src/integrations/repo-knowledge/ingest.js');
+            await fresh.ingestRepoKnowledge(kernel, [{ path: join(SOURCES_DIR, 'README.md') }], {
+                repoName: 'warn-repo',
+                actorId: 'ingest-agent',
+            });
+            expect(warnSpy).toHaveBeenCalled();
+            const message = String(warnSpy.mock.calls[0]?.[0] ?? '');
+            expect(message).toContain('docs/policy-and-redaction.md');
+            expect(message).not.toContain('docs/policy.md');
+        } finally {
+            warnSpy.mockRestore();
         }
     });
 });

@@ -55,7 +55,7 @@
 
 import type { Entity } from '../types/entity.js';
 import type { Artifact } from '../types/artifact.js';
-import type { ProvenanceGraph, ProvenanceNode, ProvenanceEdge, TraceGap, TraceWarning } from '../types/provenance-graph.js';
+import type { ProvenanceGraph, ProvenanceNode, TraceGap, TraceWarning } from '../types/provenance-graph.js';
 import type { Receipt } from '../types/receipt.js';
 import type { Command } from '../types/command.js';
 import type { IndexRecord } from '../types/index-record.js';
@@ -464,12 +464,12 @@ export function redactProvenanceActors(graph: ProvenanceGraph, rules: RedactionR
         ...graph,
         nodes: graph.nodes.map((n) => ({
             ...n,
-            label: rule.behavior === 'strip' ? redactLabel(n.label) : n.label,
+            label: redactLabel(n.label),
             metadata: n.metadata ? redactMetadataActors(n.metadata, rule) : undefined,
         })),
         edges: graph.edges.map((e) => ({
             ...e,
-            reason: rule.behavior === 'strip' ? redactLabel(e.reason) : e.reason,
+            reason: redactLabel(e.reason),
         })),
     };
 }

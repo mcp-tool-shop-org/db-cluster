@@ -23,6 +23,50 @@ import {
     LEDGER_RECEIPTS_ARCHIVE_TABLE,
 } from './schema.js';
 
+const VALID_SUBJECT_STORES = new Set<ProvenanceEvent['subjectStore']>([
+    'canonical',
+    'artifact',
+    'index',
+    'ledger',
+]);
+
+interface LedgerEventRow {
+    id: unknown;
+    timestamp: unknown;
+    action: unknown;
+    actor_id: unknown;
+    subject_id: unknown;
+    subject_store: unknown;
+    detail: unknown;
+    parent_event_id: unknown;
+    integrity_hash: unknown;
+    prev_hash: unknown;
+}
+
+interface LedgerReceiptRow {
+    id: unknown;
+    command_id: unknown;
+    committed_at: unknown;
+    result_summary: unknown;
+    affected_ids: unknown;
+    provenance_event_id: unknown;
+    integrity_hash: unknown;
+    prev_hash: unknown;
+}
+
+interface CountRow {
+    n: number;
+}
+
+interface IntegrityHashRow {
+    integrity_hash: string;
+}
+
+const EVENT_COLUMNS =
+    'id, timestamp, action, actor_id, subject_id, subject_store, detail, parent_event_id, integrity_hash, prev_hash';
+const RECEIPT_COLUMNS =
+    'id, command_id, committed_at, result_summary, affected_ids, provenance_event_id, integrity_hash, prev_hash';
+
 /**
  * SQLite ledger store — append-only event + receipt persistence, drop-in
  * substitutable for {@link import('../local/local-ledger-store.js').LocalLedgerStore}.
@@ -84,22 +128,17 @@ export class SqliteLedgerStore implements LedgerStore {
 
     async getEvent(id: string): Promise<ProvenanceEvent | null> {
         const row = this.db.connection
-            .prepare(`SELECT * FROM ${LEDGER_EVENTS_TABLE} WHERE id = ?`)
-            .get(id) as Record<string, unknown> | undefined;
+            .prepare<[string], LedgerEventRow>(
+                `SELECT ${EVENT_COLUMNS} FROM ${LEDGER_EVENTS_TABLE} WHERE id = ?`,
+            )
+            .get(id);
         if (!row) return null;
         const record = this.rowToEvent(row);
-        // Verify-on-read (PROV-004): recompute the hash on the reconstructed
-        // domain record and throw on mismatch. computeIntegrityHash strips
-        // integrityHash itself, so we pass the full record.
         this.verifyEventIntegrity(record);
         return record;
     }
 
     async listEvents(filter?: LedgerFilter): Promise<ProvenanceEvent[]> {
-        // ORDER BY seq ASC = append order. Filters mirror local exactly. `limit`
-        // is the LAST N (local's results.slice(-limit)) — achieved by ordering
-        // DESC + LIMIT then reversing back to ascending, so the most-recent N are
-        // returned oldest-first. NO verify-on-read (bulk reads return as-stored).
         const where: string[] = [];
         const params: unknown[] = [];
         if (filter?.subjectId) {
@@ -116,25 +155,32 @@ export class SqliteLedgerStore implements LedgerStore {
         }
         const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '';
 
-        let rows: Record<string, unknown>[];
-        if (filter?.limit) {
+        let rows: LedgerEventRow[];
+        if (filter?.offset !== undefined) {
+            const offset = Math.max(0, filter.offset);
             rows = this.db.connection
-                .prepare(
-                    `SELECT * FROM ${LEDGER_EVENTS_TABLE}${whereSql} ORDER BY seq DESC LIMIT ?`,
+                .prepare<unknown[], LedgerEventRow>(
+                    `SELECT ${EVENT_COLUMNS} FROM ${LEDGER_EVENTS_TABLE}${whereSql} ORDER BY seq ASC LIMIT ? OFFSET ?`,
                 )
-                .all(...params, filter.limit) as Record<string, unknown>[];
+                .all(...params, filter.limit ?? -1, offset);
+        } else if (filter?.limit) {
+            rows = this.db.connection
+                .prepare<unknown[], LedgerEventRow>(
+                    `SELECT ${EVENT_COLUMNS} FROM ${LEDGER_EVENTS_TABLE}${whereSql} ORDER BY seq DESC LIMIT ?`,
+                )
+                .all(...params, filter.limit);
             rows.reverse();
         } else {
             rows = this.db.connection
-                .prepare(`SELECT * FROM ${LEDGER_EVENTS_TABLE}${whereSql} ORDER BY seq ASC`)
-                .all(...params) as Record<string, unknown>[];
+                .prepare<unknown[], LedgerEventRow>(
+                    `SELECT ${EVENT_COLUMNS} FROM ${LEDGER_EVENTS_TABLE}${whereSql} ORDER BY seq ASC`,
+                )
+                .all(...params);
         }
         return rows.map((r) => this.rowToEvent(r));
     }
 
     async countEvents(filter?: LedgerFilter): Promise<number> {
-        // Same WHERE filters as listEvents, NO limit (STORES-B-014: the headline
-        // count must not be silently truncated by a sampling limit).
         const where: string[] = [];
         const params: unknown[] = [];
         if (filter?.subjectId) {
@@ -151,23 +197,20 @@ export class SqliteLedgerStore implements LedgerStore {
         }
         const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '';
         const row = this.db.connection
-            .prepare(`SELECT COUNT(*) AS n FROM ${LEDGER_EVENTS_TABLE}${whereSql}`)
-            .get(...params) as { n: number };
-        return row.n;
+            .prepare<unknown[], CountRow>(
+                `SELECT COUNT(*) AS n FROM ${LEDGER_EVENTS_TABLE}${whereSql}`,
+            )
+            .get(...params);
+        return row?.n ?? 0;
     }
 
     async trace(eventId: string): Promise<ProvenanceEvent[]> {
-        // Walk parent_event_id from the start event toward root. Reads ACTIVE
-        // events only (archived rows excluded — a parent rotated into the archive
-        // truncates the chain, matching local). Cycle-detect with a visited Set;
-        // build the diagnosable path exactly as local (chain ids + the revisited
-        // id). No integrity verify in trace (parity with local).
-        const byId = this.db.connection.prepare(
-            `SELECT * FROM ${LEDGER_EVENTS_TABLE} WHERE id = ?`,
+        const byId = this.db.connection.prepare<[string], LedgerEventRow>(
+            `SELECT ${EVENT_COLUMNS} FROM ${LEDGER_EVENTS_TABLE} WHERE id = ?`,
         );
         const chain: ProvenanceEvent[] = [];
         const visited = new Set<string>();
-        let currentRow = byId.get(eventId) as Record<string, unknown> | undefined;
+        let currentRow = byId.get(eventId);
 
         while (currentRow) {
             const current = this.rowToEvent(currentRow);
@@ -178,7 +221,7 @@ export class SqliteLedgerStore implements LedgerStore {
             visited.add(current.id);
             chain.push(current);
             if (!current.parentEventId) break;
-            currentRow = byId.get(current.parentEventId) as Record<string, unknown> | undefined;
+            currentRow = byId.get(current.parentEventId);
         }
         return chain;
     }
@@ -186,8 +229,6 @@ export class SqliteLedgerStore implements LedgerStore {
     async appendReceipt(
         receipt: Omit<Receipt, 'id' | 'committedAt' | 'integrityHash' | 'prevHash'>,
     ): Promise<Receipt> {
-        // Spread first, stamp id / committedAt last. NO owner field (Receipt has
-        // none — adding one would be a kernel-domain change; local omits it too).
         const id = randomUUID();
         const committedAt = new Date().toISOString();
         return this.db.transaction(() => {
@@ -203,8 +244,10 @@ export class SqliteLedgerStore implements LedgerStore {
 
     async getReceipt(id: string): Promise<Receipt | null> {
         const row = this.db.connection
-            .prepare(`SELECT * FROM ${LEDGER_RECEIPTS_TABLE} WHERE id = ?`)
-            .get(id) as Record<string, unknown> | undefined;
+            .prepare<[string], LedgerReceiptRow>(
+                `SELECT ${RECEIPT_COLUMNS} FROM ${LEDGER_RECEIPTS_TABLE} WHERE id = ?`,
+            )
+            .get(id);
         if (!row) return null;
         const record = this.rowToReceipt(row);
         this.verifyReceiptIntegrity(record);
@@ -212,7 +255,6 @@ export class SqliteLedgerStore implements LedgerStore {
     }
 
     async listReceipts(filter?: ReceiptFilter): Promise<Receipt[]> {
-        // ORDER BY seq ASC = append order; `limit` = last N (mirror local).
         const where: string[] = [];
         const params: unknown[] = [];
         if (filter?.commandId) {
@@ -225,89 +267,94 @@ export class SqliteLedgerStore implements LedgerStore {
         }
         const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '';
 
-        let rows: Record<string, unknown>[];
-        if (filter?.limit) {
+        let rows: LedgerReceiptRow[];
+        if (filter?.offset !== undefined) {
+            const offset = Math.max(0, filter.offset);
             rows = this.db.connection
-                .prepare(
-                    `SELECT * FROM ${LEDGER_RECEIPTS_TABLE}${whereSql} ORDER BY seq DESC LIMIT ?`,
+                .prepare<unknown[], LedgerReceiptRow>(
+                    `SELECT ${RECEIPT_COLUMNS} FROM ${LEDGER_RECEIPTS_TABLE}${whereSql} ORDER BY seq ASC LIMIT ? OFFSET ?`,
                 )
-                .all(...params, filter.limit) as Record<string, unknown>[];
+                .all(...params, filter.limit ?? -1, offset);
+        } else if (filter?.limit) {
+            rows = this.db.connection
+                .prepare<unknown[], LedgerReceiptRow>(
+                    `SELECT ${RECEIPT_COLUMNS} FROM ${LEDGER_RECEIPTS_TABLE}${whereSql} ORDER BY seq DESC LIMIT ?`,
+                )
+                .all(...params, filter.limit);
             rows.reverse();
         } else {
             rows = this.db.connection
-                .prepare(`SELECT * FROM ${LEDGER_RECEIPTS_TABLE}${whereSql} ORDER BY seq ASC`)
-                .all(...params) as Record<string, unknown>[];
+                .prepare<unknown[], LedgerReceiptRow>(
+                    `SELECT ${RECEIPT_COLUMNS} FROM ${LEDGER_RECEIPTS_TABLE}${whereSql} ORDER BY seq ASC`,
+                )
+                .all(...params);
         }
         return rows.map((r) => this.rowToReceipt(r));
     }
 
     async importEvent(event: ProvenanceEvent): Promise<ProvenanceEvent> {
-        // RESTORE path: PRESERVE the incoming integrityHash + prevHash VERBATIM
-        // (re-stamping would defeat cross-backup tamper detection). owner is
-        // store identity, restamped to 'ledger' — already 'ledger' on a genuine
-        // event, so the committed hash is unaffected.
+        return this.db.transaction(() => this.importEventInTx(event));
+    }
+
+    async importEventBatch(events: readonly ProvenanceEvent[]): Promise<ProvenanceEvent[]> {
+        if (events.length === 0) return [];
+        return this.db.transaction(() => events.map((e) => this.importEventInTx(e)));
+    }
+
+    private importEventInTx(event: ProvenanceEvent): ProvenanceEvent {
         const snapshot: ProvenanceEvent = {
             ...event,
             owner: 'ledger',
         };
-        // Reconcile integrity FIRST (before the idempotency / conflict check):
-        // verify a present hash (tampered backup → LedgerIntegrityError) or
-        // compute it when absent (legacy backup). Doing this first means a legacy
-        // hash-less re-import yields the SAME computed hash as the stored copy, so
-        // assertContentMatch compares equal.
         this.reconcileImportedEventIntegrity(snapshot);
-        return this.db.transaction(() => {
-            const existingRow = this.db.connection
-                .prepare(`SELECT * FROM ${LEDGER_EVENTS_TABLE} WHERE id = ?`)
-                .get(snapshot.id) as Record<string, unknown> | undefined;
-            if (existingRow) {
-                const existing = this.rowToEvent(existingRow);
-                // assertContentMatch compares JSON.stringify of each side, which
-                // is key-ORDER-sensitive. In the local store both sides are built
-                // by the same code path so their key order coincides; here
-                // `existing` came from a DB round-trip (rowToEvent order) while
-                // `snapshot` carries the caller's key order. Normalize BOTH to one
-                // canonical field order so the comparison is content-equality, not
-                // key-order-equality — preserving local's "idempotent on equal,
-                // conflict on differ" semantics exactly.
-                assertContentMatch(
-                    'ledger.event',
-                    snapshot.id,
-                    this.canonicalEventForCompare(existing),
-                    this.canonicalEventForCompare(snapshot),
-                );
-                return existing;
-            }
-            // INSERT preserving parent_event_id / prev_hash / integrity_hash. seq
-            // is freshly assigned — fine, the chain is by prevHash, not seq.
-            this.insertEvent(snapshot);
-            return snapshot;
-        });
+        const existingRow = this.db.connection
+            .prepare<[string], LedgerEventRow>(
+                `SELECT ${EVENT_COLUMNS} FROM ${LEDGER_EVENTS_TABLE} WHERE id = ?`,
+            )
+            .get(snapshot.id);
+        if (existingRow) {
+            const existing = this.rowToEvent(existingRow);
+            assertContentMatch(
+                'ledger.event',
+                snapshot.id,
+                this.canonicalEventForCompare(existing),
+                this.canonicalEventForCompare(snapshot),
+            );
+            return existing;
+        }
+        this.insertEvent(snapshot);
+        return snapshot;
     }
 
     async importReceipt(receipt: Receipt): Promise<Receipt> {
-        // Same restore discipline as importEvent; receipts have no owner field.
+        return this.db.transaction(() => this.importReceiptInTx(receipt));
+    }
+
+    async importReceiptBatch(receipts: readonly Receipt[]): Promise<Receipt[]> {
+        if (receipts.length === 0) return [];
+        return this.db.transaction(() => receipts.map((r) => this.importReceiptInTx(r)));
+    }
+
+    private importReceiptInTx(receipt: Receipt): Receipt {
         const snapshot: Receipt = { ...receipt };
         this.reconcileImportedReceiptIntegrity(snapshot);
-        return this.db.transaction(() => {
-            const existingRow = this.db.connection
-                .prepare(`SELECT * FROM ${LEDGER_RECEIPTS_TABLE} WHERE id = ?`)
-                .get(snapshot.id) as Record<string, unknown> | undefined;
-            if (existingRow) {
-                const existing = this.rowToReceipt(existingRow);
-                // Canonical-order both sides before the order-sensitive compare —
-                // same rationale as importEvent.
-                assertContentMatch(
-                    'ledger.receipt',
-                    snapshot.id,
-                    this.canonicalReceiptForCompare(existing),
-                    this.canonicalReceiptForCompare(snapshot),
-                );
-                return existing;
-            }
-            this.insertReceipt(snapshot);
-            return snapshot;
-        });
+        const existingRow = this.db.connection
+            .prepare<[string], LedgerReceiptRow>(
+                `SELECT ${RECEIPT_COLUMNS} FROM ${LEDGER_RECEIPTS_TABLE} WHERE id = ?`,
+            )
+            .get(snapshot.id);
+        if (existingRow) {
+            const existing = this.rowToReceipt(existingRow);
+            assertContentMatch(
+                'ledger.receipt',
+                snapshot.id,
+                this.canonicalReceiptForCompare(existing),
+                this.canonicalReceiptForCompare(snapshot),
+            );
+            return existing;
+        }
+        this.insertReceipt(snapshot);
+        return snapshot;
     }
 
     async rotate(beforeTimestamp: string): Promise<RotateResult> {
@@ -323,29 +370,23 @@ export class SqliteLedgerStore implements LedgerStore {
         }
 
         const conn = this.db.connection;
-        const archiveEventCount = (
+        const archiveEventCount =
             conn
-                .prepare(
+                .prepare<[string], CountRow>(
                     `SELECT COUNT(*) AS n FROM ${LEDGER_EVENTS_TABLE} WHERE timestamp < ?`,
                 )
-                .get(beforeTimestamp) as { n: number }
-        ).n;
-        const archiveReceiptCount = (
+                .get(beforeTimestamp)?.n ?? 0;
+        const archiveReceiptCount =
             conn
-                .prepare(
+                .prepare<[string], CountRow>(
                     `SELECT COUNT(*) AS n FROM ${LEDGER_RECEIPTS_TABLE} WHERE committed_at < ?`,
                 )
-                .get(beforeTimestamp) as { n: number }
-        ).n;
+                .get(beforeTimestamp)?.n ?? 0;
 
-        // Total event count — used for the `retained` figure (local returns the
-        // current total as retained on a no-op, and remaining-after-archive
-        // otherwise; both reduce to "events still active after this call").
-        const totalEvents = (
-            conn.prepare(`SELECT COUNT(*) AS n FROM ${LEDGER_EVENTS_TABLE}`).get() as {
-                n: number;
-            }
-        ).n;
+        const totalEvents =
+            conn
+                .prepare<[], CountRow>(`SELECT COUNT(*) AS n FROM ${LEDGER_EVENTS_TABLE}`)
+                .get()?.n ?? 0;
 
         if (archiveEventCount === 0 && archiveReceiptCount === 0) {
             // No-op: return the current event total as retained so callers can
@@ -393,11 +434,10 @@ export class SqliteLedgerStore implements LedgerStore {
             );
         });
 
-        const retained = (
-            conn.prepare(`SELECT COUNT(*) AS n FROM ${LEDGER_EVENTS_TABLE}`).get() as {
-                n: number;
-            }
-        ).n;
+        const retained =
+            conn
+                .prepare<[], CountRow>(`SELECT COUNT(*) AS n FROM ${LEDGER_EVENTS_TABLE}`)
+                .get()?.n ?? 0;
 
         return {
             archived: archiveEventCount,
@@ -573,20 +613,20 @@ export class SqliteLedgerStore implements LedgerStore {
     /** integrity_hash of the current tail event, or undefined if none. */
     private tailEventHash(): string | undefined {
         const row = this.db.connection
-            .prepare(
+            .prepare<[], IntegrityHashRow>(
                 `SELECT integrity_hash FROM ${LEDGER_EVENTS_TABLE} ORDER BY seq DESC LIMIT 1`,
             )
-            .get() as { integrity_hash: string } | undefined;
+            .get();
         return row ? row.integrity_hash : undefined;
     }
 
     /** integrity_hash of the current tail receipt, or undefined if none. */
     private tailReceiptHash(): string | undefined {
         const row = this.db.connection
-            .prepare(
+            .prepare<[], IntegrityHashRow>(
                 `SELECT integrity_hash FROM ${LEDGER_RECEIPTS_TABLE} ORDER BY seq DESC LIMIT 1`,
             )
-            .get() as { integrity_hash: string } | undefined;
+            .get();
         return row ? row.integrity_hash : undefined;
     }
 
@@ -646,44 +686,63 @@ export class SqliteLedgerStore implements LedgerStore {
      * differently from an omitted key and break cross-adapter hash equality and
      * verify-on-read. `detail` JSON-parses; `integrityHash` comes from the column.
      */
-    private rowToEvent(row: Record<string, unknown>): ProvenanceEvent {
-        const event: ProvenanceEvent = {
-            id: row.id as string,
-            timestamp: row.timestamp as string,
-            action: row.action as string,
-            actorId: row.actor_id as string,
-            subjectId: row.subject_id as string,
-            subjectStore: row.subject_store as ProvenanceEvent['subjectStore'],
-            detail: JSON.parse((row.detail as string) ?? '{}') as Record<string, unknown>,
-            owner: 'ledger',
-            integrityHash: row.integrity_hash as string,
-        };
-        if (row.parent_event_id !== null && row.parent_event_id !== undefined) {
-            event.parentEventId = row.parent_event_id as string;
+    private rowToEvent(row: LedgerEventRow): ProvenanceEvent {
+        if (
+            typeof row.id !== 'string' ||
+            typeof row.timestamp !== 'string' ||
+            typeof row.action !== 'string' ||
+            typeof row.actor_id !== 'string' ||
+            typeof row.subject_id !== 'string' ||
+            typeof row.subject_store !== 'string' ||
+            !VALID_SUBJECT_STORES.has(row.subject_store as ProvenanceEvent['subjectStore']) ||
+            typeof row.integrity_hash !== 'string'
+        ) {
+            throw new Error('Corrupt ledger_events row returned from SQLite');
         }
-        if (row.prev_hash !== null && row.prev_hash !== undefined) {
-            event.prevHash = row.prev_hash as string;
+        const detailRaw = typeof row.detail === 'string' ? row.detail : '{}';
+        const event: ProvenanceEvent = {
+            id: row.id,
+            timestamp: row.timestamp,
+            action: row.action,
+            actorId: row.actor_id,
+            subjectId: row.subject_id,
+            subjectStore: row.subject_store as ProvenanceEvent['subjectStore'],
+            detail: JSON.parse(detailRaw) as Record<string, unknown>,
+            owner: 'ledger',
+            integrityHash: row.integrity_hash,
+        };
+        if (typeof row.parent_event_id === 'string') {
+            event.parentEventId = row.parent_event_id;
+        }
+        if (typeof row.prev_hash === 'string') {
+            event.prevHash = row.prev_hash;
         }
         return event;
     }
 
-    /**
-     * Reconstruct a {@link Receipt} from a raw `ledger_receipts` row.
-     * `affected_ids` JSON-parses; `prev_hash` NULL → `prevHash` OMITTED (same
-     * round-trip rationale as {@link rowToEvent}).
-     */
-    private rowToReceipt(row: Record<string, unknown>): Receipt {
+    private rowToReceipt(row: LedgerReceiptRow): Receipt {
+        if (
+            typeof row.id !== 'string' ||
+            typeof row.command_id !== 'string' ||
+            typeof row.committed_at !== 'string' ||
+            typeof row.result_summary !== 'string' ||
+            typeof row.provenance_event_id !== 'string' ||
+            typeof row.integrity_hash !== 'string'
+        ) {
+            throw new Error('Corrupt ledger_receipts row returned from SQLite');
+        }
+        const affectedRaw = typeof row.affected_ids === 'string' ? row.affected_ids : '[]';
         const receipt: Receipt = {
-            id: row.id as string,
-            commandId: row.command_id as string,
-            committedAt: row.committed_at as string,
-            resultSummary: row.result_summary as string,
-            affectedIds: JSON.parse((row.affected_ids as string) ?? '[]') as string[],
-            provenanceEventId: row.provenance_event_id as string,
-            integrityHash: row.integrity_hash as string,
+            id: row.id,
+            commandId: row.command_id,
+            committedAt: row.committed_at,
+            resultSummary: row.result_summary,
+            affectedIds: JSON.parse(affectedRaw) as string[],
+            provenanceEventId: row.provenance_event_id,
+            integrityHash: row.integrity_hash,
         };
-        if (row.prev_hash !== null && row.prev_hash !== undefined) {
-            receipt.prevHash = row.prev_hash as string;
+        if (typeof row.prev_hash === 'string') {
+            receipt.prevHash = row.prev_hash;
         }
         return receipt;
     }

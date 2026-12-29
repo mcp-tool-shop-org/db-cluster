@@ -17,26 +17,28 @@ npm install @mcptoolshop/db-cluster
 import { ClusterSDK } from '@mcptoolshop/db-cluster/sdk';
 ```
 
-`db-cluster/sdk` is the canonical subpath. `db-cluster` (the bare import) exports the same SDK plus the `PolicyEnforcedKernel` factory + store contracts + URI helpers + types.
+`@mcptoolshop/db-cluster/sdk` exports `ClusterSDK`. The bare root `@mcptoolshop/db-cluster` exports `createSafeCluster`, ops (`doctor`, `verify`, `backup`, `restore`), URI helpers, typed error classes, `formatForUser`, and domain/contract types. Import `PolicyEnforcedKernel` and default policies from `@mcptoolshop/db-cluster/policy`, and additional envelope types from `@mcptoolshop/db-cluster/types`.
 
 ## Constructor
 
 ```ts
-interface SDKOptions {
-    clusterDir: string;
-    policies?: Policy[];
-    trustZones?: TrustZone[];
-    visibilityRules?: VisibilityRule[];
-    principal?: Principal;
-}
+import { ClusterSDK } from '@mcptoolshop/db-cluster/sdk';
+import {
+    DEFAULT_POLICIES,
+    DEFAULT_TRUST_ZONES,
+    DEFAULT_VISIBILITY_RULES,
+} from '@mcptoolshop/db-cluster/policy';
 
 const sdk = new ClusterSDK({
     clusterDir: './.db-cluster',
-    principal: { id: 'u-1', name: 'Alice', roles: ['operator'], trustZone: 'internal-trusted' },
+    policies: DEFAULT_POLICIES,
+    trustZones: DEFAULT_TRUST_ZONES,
+    visibilityRules: DEFAULT_VISIBILITY_RULES,
+    principal: { id: 'u-1', name: 'Alice', roles: ['cluster-admin'], trustZone: 'internal' },
 });
 ```
 
-`ClusterKernel` is **not** exported. The SDK wraps `PolicyEnforcedKernel`; every read goes through redaction, every mutation through the command lifecycle.
+`ClusterKernel` is **not** exported publicly. Pass `policies`, `trustZones`, or `visibilityRules` to wrap the kernel in `PolicyEnforcedKernel` (omitting all three constructs an unpoliced local kernel for trusted in-process use; boundary sanitization on `resolve`, `findSources`, and `retrieveBundle` still runs unconditionally). Pass `backends` / `postgresUrl` for Postgres or SQLite canonical backends, and call `await sdk.close()` on shutdown.
 
 ## Read paths
 
@@ -76,10 +78,10 @@ const cmd = await sdk.proposeMutation({
     proposedBy: 'agent-1',
 });
 
-// 2. Validate — runs structural + verb-specific checks. Returns a ValidationResult.
+// 2. Validate — runs structural + verb-specific checks. Returns the updated Command.
 const validated = await sdk.validateMutation(cmd.id);
-if (!validated.passed) {
-    for (const check of validated.checks.filter(c => !c.passed)) {
+if (validated.validation && !validated.validation.passed) {
+    for (const check of validated.validation.checks.filter((c: { passed: boolean }) => !c.passed)) {
         console.error(`${check.name}: ${check.message}`);
     }
     return;
@@ -107,22 +109,27 @@ const compensating = await sdk.compensateMutation(
 
 ```ts
 const cmd = await sdk.inspectCommand('<command-id>');
-const receipts = await sdk.listReceipts({ subjectId: '<entity-id>' });
+const receipts = await sdk.listReceipts({ commandId: '<command-id>', limit: 10 });
 ```
 
 ## Policy
 
 ```ts
-const decision = await sdk.policyExplain({
-    principal: { id: 'u-1', name: 'Alice', roles: ['operator'], trustZone: 'internal-trusted' },
+const decision = sdk.policyExplain({
+    principal: { id: 'u-1', name: 'Alice', roles: ['observer'], trustZone: 'ai-facing' },
+    capability: 'read_owner_truth',
+    resourceUri: 'cluster://canonical/<entity-id>',
 });
 
-const test = await sdk.policyTest({
-    principal: { /* ... */ },
-    verb: 'commit_mutation',
-    resource: 'cluster://canonical/<entity-id>',
+const test = sdk.policyTest({
+    scenario: 'operator-commit-check',
+    principal: { id: 'u-1', name: 'Alice', roles: ['proposer'], trustZone: 'ai-facing' },
+    actions: [
+        { capability: 'propose_mutation', ownerStore: 'canonical' },
+        { capability: 'commit_command', resourceUri: 'cluster://canonical/<entity-id>', ownerStore: 'canonical' },
+    ],
 });
-console.log(test.effect, test.matchedPolicyId);
+console.log(test.results[0].decision, test.results[0].matchedPolicyId);
 ```
 
 ## Error handling
@@ -130,8 +137,12 @@ console.log(test.effect, test.matchedPolicyId);
 Every method throws a `ClusterError` subclass on failure. Catch and branch on `err.code`:
 
 ```ts
-import { ClusterError, PolicyDeniedError, CommandNotValidatedError } from '@mcptoolshop/db-cluster';
-import { formatForUser } from '@mcptoolshop/db-cluster';
+import {
+    ClusterError,
+    PolicyDeniedError,
+    CommandNotValidatedError,
+    formatForUser,
+} from '@mcptoolshop/db-cluster';
 
 try {
     await sdk.commitMutation(cmd.id, 'committer-1');
@@ -143,7 +154,7 @@ try {
         // Escalate to operator
     } else if (err instanceof ClusterError) {
         process.stderr.write(formatForUser(err) + '\n');
-        process.exit(typedErrorToExitCode(err.code));
+        process.exit(1);
     }
 }
 ```

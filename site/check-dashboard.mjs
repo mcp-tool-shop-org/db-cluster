@@ -21,10 +21,19 @@ try {
   await page.addScriptTag({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') });
   async function check() {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-    const errors = await page.evaluate(async () => (await axe.run(document, {
-      runOnly: ['wcag2a','wcag2aa','wcag21aa','wcag22aa']
-    })).violations.map(v => [v.id, v.nodes.length, v.nodes.slice(0, 3).map(n => [n.target, n.failureSummary])]));
-    assert.deepEqual(errors, []);
+    const result = await page.evaluate(async () => {
+      const r = await axe.run(document, {
+        runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'],
+      });
+      return {
+        violations: r.violations.map(v => [v.id, v.nodes.length, v.nodes.slice(0, 3).map(n => [n.target, n.failureSummary])]),
+        prohibitedIncomplete: r.incomplete
+          .filter(v => v.id === 'aria-prohibited-attr')
+          .map(v => [v.id, v.nodes.length, v.nodes.slice(0, 3).map(n => [n.target, n.failureSummary])]),
+      };
+    });
+    assert.deepEqual(result.violations, []);
+    assert.deepEqual(result.prohibitedIncomplete, []);
   }
   await check();
   await toggle.press('Space');
@@ -55,7 +64,24 @@ try {
     ReactDOM.createRoot(host).render(h('div', null,
       h(window.PolicyViewToggle, { views: { reader: view, writer: view }, currentView: 'reader' }),
       h(window.OperationsPanel, { opsData: { overall: 'degraded',
-        repairSuggestions: [{ severity: 'warn', command: 'doctor', description: 'Check health' }] } })));
+        repairSuggestions: [{ severity: 'warn', command: 'doctor', description: 'Check health' }] } }),
+      h(window.CommandPreviewPanel, { commandState: {
+        id: 'cmd-1',
+        verb: 'update_entity',
+        status: 'rejected',
+        proposedBy: 'agent:claude',
+        proposedAt: '2026-05-01T00:00:00Z',
+        rejectedBy: 'operator:alice',
+        rejectionReason: 'policy denied',
+        payload: { field: 'name', value: 'v2' },
+      } }),
+      h(window.StateBoundary, {
+        state: {
+          kind: 'redacted',
+          markers: [{ _redacted: true, field: 'secret' }],
+          reason: 'capability_denied',
+        },
+      })));
   });
   await page.getByText('warn ·').waitFor();
   assert.equal(await page.getByRole('button', { name: 'reader' }).getAttribute('aria-pressed'), 'true');

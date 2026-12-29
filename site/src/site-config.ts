@@ -6,11 +6,11 @@ export const config: SiteConfig = {
   logoBadge: 'DC',
   brandName: 'db-cluster',
   repoUrl: 'https://github.com/mcp-tool-shop-org/db-cluster',
-  npmUrl: 'https://www.npmjs.com/package/db-cluster',
+  npmUrl: 'https://www.npmjs.com/package/@mcptoolshop/db-cluster',
   footerText: 'MIT Licensed — built by <a href="https://mcp-tool-shop.github.io/" style="color:var(--color-muted);text-decoration:underline">MCP Tool Shop</a>',
 
   hero: {
-    badge: 'v1.0.0 — shipping',
+    badge: 'v3.1.0 — shipping',
     headline: 'Federated truth.',
     headlineAccent: 'Governed substrate.',
     description: 'Four specialized stores (canonical, artifact, index, ledger) behaving as one cluster. Typed errors with remediation hints. Mutation receipts on every write. MCP + SDK + CLI surfaces with policy enforcement and redaction.',
@@ -36,7 +36,7 @@ export const config: SiteConfig = {
         },
         {
           title: 'Typed errors with remediation',
-          desc: 'Every ClusterError subclass carries a `code`, `retryable`, and a `remediationHint`. AI agents branch on the code. Operators see "→ try: <command>" in the CLI. CLI exit codes map sysexits.h (65/70/77/78).',
+          desc: 'Every ClusterError subclass carries a `code`, `retryable`, and a `remediationHint`. AI agents branch on the code. Operators see "→ try: <command>" in the CLI. CLI exit codes map sysexits.h (65/70/73/77/78).',
         },
         {
           title: 'Mutation receipts everywhere',
@@ -44,7 +44,7 @@ export const config: SiteConfig = {
         },
         {
           title: 'MCP-native, AI-safe',
-          desc: 'The MCP server defaults to the ai-facing trust zone with redaction ON; write tools refuse to commit until the command is approved. 16 tools with safety annotations (readOnlyHint / destructiveHint / requiresApprovalHint). Structured AiErrorEnvelope responses, never raw stacks. The package root factory createSafeCluster() returns a policy-enforced handle; raw, unpoliced stores are reachable only via the explicit @mcptoolshop/db-cluster/unsafe escape hatch.',
+          desc: 'The MCP server defaults to the ai-facing trust zone with redaction ON; cluster_approve_mutation and cluster_compensate_mutation are refused on the AI-facing surface, and cluster_commit_mutation refuses until an operator has approved the command. 19 tools with explicit MCP-spec hints (readOnlyHint / destructiveHint / idempotentHint / openWorldHint). Structured AiErrorEnvelope responses, never raw stacks. The package root factory createSafeCluster() returns a policy-enforced handle; raw, unpoliced stores are reachable only via the explicit @mcptoolshop/db-cluster/unsafe escape hatch.',
         },
       ],
     },

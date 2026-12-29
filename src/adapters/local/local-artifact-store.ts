@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { writeFile, rename, unlink } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 import type { Artifact } from '../../types/artifact.js';
 import type {
@@ -34,6 +35,7 @@ export class LocalArtifactStore implements ArtifactStore {
     private readonly metaPath: string;
     private readonly contentDir: string;
     private artifacts: Map<string, Artifact>;
+    private writeChain: Promise<void> = Promise.resolve();
 
     constructor(dataDir: string) {
         mkdirSync(dataDir, { recursive: true });
@@ -111,6 +113,10 @@ export class LocalArtifactStore implements ArtifactStore {
         return this.artifacts.has(id);
     }
 
+    async count(): Promise<number> {
+        return this.artifacts.size;
+    }
+
     async ingest(input: ArtifactIngestInput): Promise<Artifact> {
         const contentHash = createHash('sha256').update(input.content).digest('hex');
 
@@ -154,14 +160,12 @@ export class LocalArtifactStore implements ArtifactStore {
         if (!existsSync(contentPath)) {
             const tmpContentPath = buildRandomTmpPath(contentPath);
             try {
-                writeFileSync(tmpContentPath, input.content);
-                renameSync(tmpContentPath, contentPath);
+                await writeFile(tmpContentPath, input.content);
+                await rename(tmpContentPath, contentPath);
             } catch (err) {
-                // Best-effort cleanup — if the tmp file was created before
-                // the failure, remove it so we don't leak `.tmp` orphans.
                 try {
                     if (existsSync(tmpContentPath)) {
-                        unlinkSync(tmpContentPath);
+                        await unlink(tmpContentPath);
                     }
                 } catch {
                     // Cleanup is best-effort. The primary error wins.
@@ -171,7 +175,7 @@ export class LocalArtifactStore implements ArtifactStore {
         }
 
         this.artifacts.set(artifact.id, artifact);
-        this.persist();
+        await this.persist();
         return artifact;
     }
 
@@ -247,14 +251,12 @@ export class LocalArtifactStore implements ArtifactStore {
         if (!existsSync(contentPath)) {
             const tmpContentPath = buildRandomTmpPath(contentPath);
             try {
-                writeFileSync(tmpContentPath, content);
-                renameSync(tmpContentPath, contentPath);
+                await writeFile(tmpContentPath, content);
+                await rename(tmpContentPath, contentPath);
             } catch (err) {
-                // Best-effort cleanup — if the tmp file was created before
-                // the failure, remove it so we don't leak `.tmp` orphans.
                 try {
                     if (existsSync(tmpContentPath)) {
-                        unlinkSync(tmpContentPath);
+                        await unlink(tmpContentPath);
                     }
                 } catch {
                     // Cleanup is best-effort. The primary error wins.
@@ -272,7 +274,7 @@ export class LocalArtifactStore implements ArtifactStore {
         };
 
         this.artifacts.set(artifact.id, artifact);
-        this.persist();
+        await this.persist();
         return artifact;
     }
 
@@ -297,11 +299,14 @@ export class LocalArtifactStore implements ArtifactStore {
         }
     }
 
-    private persist(): void {
-        const arr = Array.from(this.artifacts.values());
-        // STORES-B-001: random-suffix tmp path. See local-canonical-store.
-        const tmpPath = buildRandomTmpPath(this.metaPath);
-        writeFileSync(tmpPath, JSON.stringify(arr, null, 2));
-        renameSync(tmpPath, this.metaPath);
+    private persist(): Promise<void> {
+        const payload = JSON.stringify(Array.from(this.artifacts.values()), null, 2);
+        const task = this.writeChain.then(async () => {
+            const tmpPath = buildRandomTmpPath(this.metaPath);
+            await writeFile(tmpPath, payload);
+            await rename(tmpPath, this.metaPath);
+        });
+        this.writeChain = task.catch(() => {});
+        return task;
     }
 }

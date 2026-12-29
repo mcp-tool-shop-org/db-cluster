@@ -16,11 +16,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { handleTool, TOOLS } from '../src/mcp/server.js';
+import { handleTool, TOOLS, lifecycleNextValidActions } from '../src/mcp/server.js';
 import { ClusterSDK } from '../src/sdk/cluster-sdk.js';
 import { createLocalCluster } from '../src/adapters/local/index.js';
 import { ClusterKernel } from '../src/kernel/cluster-kernel.js';
 import { ApprovalGateDeniedError } from '../src/policy/approval-gate-denied-error.js';
+import { NotFoundError } from '../src/kernel/errors.js';
+import { PolicyDeniedError } from '../src/kernel/policy-enforced-kernel.js';
 
 type Body = Record<string, any>;
 
@@ -181,16 +183,135 @@ describe('MCP-boundary approval gates (aiFacingGate)', () => {
         expect(out._meta).toMatchObject({ operation: 'write', writesCluster: true });
     });
 
-    it('when the gate cannot inspect the command it falls through so the kernel produces the typed error', async () => {
+    it('when the gate receives NotFoundError from inspectCommand it falls through so the kernel produces the typed error', async () => {
         const typed = Object.assign(new Error('Command ghost not found in queue'), { code: 'COMMAND_NOT_FOUND' });
         const commitMutation = vi.fn(async () => { throw typed; });
         const sdk = stubSdk({
-            inspectCommand: async () => { throw new Error('inspect failed'); },
+            inspectCommand: async () => { throw new NotFoundError('command', 'ghost'); },
             commitMutation,
         });
         const err = await handleTool('cluster_commit_mutation', { commandId: 'ghost', actorId: 'a' }, sdk, gate).catch((e: unknown) => e);
         expect(err).toBe(typed);
         expect(commitMutation).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails closed when inspectCommand throws PolicyDeniedError without calling commitMutation', async () => {
+        const denied = new PolicyDeniedError({
+            decision: 'deny',
+            matchedPolicyId: 'deny-read',
+            matchedPolicyName: 'Deny Read Command',
+            capability: 'read_command',
+            reason: 'missing read_command',
+            principalId: 'agent',
+            trustZone: 'ai-facing',
+            requiresApproval: false,
+        });
+        const commitMutation = vi.fn(async () => committed);
+        const sdk = stubSdk({
+            inspectCommand: async () => { throw denied; },
+            commitMutation,
+        });
+        const err = await handleTool('cluster_commit_mutation', { commandId: 'c1', actorId: 'a' }, sdk, gate).catch((e: unknown) => e);
+        expect(err).toBe(denied);
+        expect(commitMutation).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when inspectCommand throws an unexpected Error without calling commitMutation', async () => {
+        const boom = new Error('store read failed');
+        const commitMutation = vi.fn(async () => committed);
+        const sdk = stubSdk({
+            inspectCommand: async () => { throw boom; },
+            commitMutation,
+        });
+        const err = await handleTool('cluster_commit_mutation', { commandId: 'c1', actorId: 'a' }, sdk, gate).catch((e: unknown) => e);
+        expect(err).toBe(boom);
+        expect(commitMutation).not.toHaveBeenCalled();
+    });
+
+    it('fails closed under a real PolicyEnforcedKernel when principal has commit_command without read_command', async () => {
+        const tmp = mkdtempSync(join(tmpdir(), 'mcp-fail-closed-'));
+        try {
+            const seedSdk = new ClusterSDK({ clusterDir: tmp });
+            const proposed = await seedSdk.proposeMutation({
+                verb: 'create_entity',
+                targetStore: 'canonical',
+                payload: { kind: 'doc', name: 'unapproved', attributes: {} },
+                proposedBy: 'seed',
+            });
+            await seedSdk.validateMutation(proposed.id);
+
+            const commitOnlySdk = new ClusterSDK({
+                clusterDir: tmp,
+                policies: [
+                    {
+                        id: 'allow-commit-only',
+                        name: 'Commit Only',
+                        priority: 1,
+                        match: { capabilities: ['commit_command'] },
+                        decision: 'allow',
+                        reason: 'allow commit',
+                    },
+                    {
+                        id: 'deny-read-command',
+                        name: 'Deny Read Command',
+                        priority: 2,
+                        match: { capabilities: ['read_command'] },
+                        decision: 'deny',
+                        reason: 'cannot inspect command',
+                    },
+                ],
+                principal: { id: 'agent-commit', name: 'Committer', roles: [], trustZone: 'ai-facing' },
+            });
+
+            await expect(
+                handleTool('cluster_commit_mutation', { commandId: proposed.id, actorId: 'agent-commit' }, commitOnlySdk, gate),
+            ).rejects.toBeInstanceOf(PolicyDeniedError);
+
+            // Command must remain validated, NOT committed.
+            const reloaded = new ClusterSDK({ clusterDir: tmp });
+            expect((await reloaded.inspectCommand(proposed.id)).status).toBe('validated');
+        } finally {
+            try { rmSync(tmp, { recursive: true, force: true }); } catch { /* best-effort */ }
+        }
+    });
+
+    it('lifecycleNextValidActions omits blocked tools on aiFacingGate and preserves them in privileged mode', () => {
+        expect(lifecycleNextValidActions('POLICY_DENIED', { requiredStatus: 'approved' }, true)).toEqual(['cluster_inspect_command']);
+        expect(lifecycleNextValidActions('POLICY_DENIED', { requiredStatus: 'approved' }, false)).toEqual(['cluster_approve_mutation']);
+        expect(lifecycleNextValidActions('INVALID_STATE_TRANSITION', { from: 'validated' }, true)).toEqual(['cluster_inspect_command', 'cluster_reject_mutation']);
+        expect(lifecycleNextValidActions('INVALID_STATE_TRANSITION', { from: 'validated' }, false)).toEqual(['cluster_approve_mutation', 'cluster_reject_mutation']);
+        expect(lifecycleNextValidActions('INVALID_STATE_TRANSITION', { from: 'committed' }, true)).toEqual(['cluster_inspect_command']);
+        expect(lifecycleNextValidActions('INVALID_STATE_TRANSITION', { from: 'committed' }, false)).toEqual(['cluster_compensate_mutation']);
+        expect(lifecycleNextValidActions('COMMAND_ALREADY_TERMINAL', { terminalStatus: 'committed' }, true)).toEqual(['cluster_inspect_command']);
+        expect(lifecycleNextValidActions('COMMAND_ALREADY_TERMINAL', { terminalStatus: 'committed' }, false)).toEqual(['cluster_compensate_mutation']);
+    });
+
+    it('cluster_propose_mutation nextSteps reflects operator approval on aiFacingGate', async () => {
+        const fakeCmd = { id: 'c1', verb: 'create_entity', targetStore: 'canonical', status: 'proposed', proposedBy: 'a', proposedAt: 't', payload: {} };
+        const sdk = stubSdk({ proposeMutation: async () => fakeCmd });
+        const aiOut = (await handleTool('cluster_propose_mutation', { verb: 'create_entity', targetStore: 'canonical', payload: {}, proposedBy: 'a' }, sdk, gate)) as Body;
+        expect(aiOut._meta.nextSteps).toContain('operator approve');
+        const privOut = (await handleTool('cluster_propose_mutation', { verb: 'create_entity', targetStore: 'canonical', payload: {}, proposedBy: 'a' }, sdk, { aiFacingGate: false })) as Body;
+        expect(privOut._meta.nextSteps).toContain('cluster_approve_mutation');
+    });
+
+    it('validates malformed arguments for cluster_propose_mutation, cluster_policy_explain, and cluster_policy_test', async () => {
+        const sdk = stubSdk({});
+        await expect(
+            handleTool('cluster_propose_mutation', { verb: 'bogus_verb', targetStore: 'canonical', payload: {}, proposedBy: 'a' }, sdk),
+        ).rejects.toThrow(TypeError);
+        await expect(
+            handleTool('cluster_propose_mutation', { verb: 'create_entity', targetStore: 'bogus_store', payload: {}, proposedBy: 'a' }, sdk),
+        ).rejects.toThrow(TypeError);
+        await expect(
+            handleTool('cluster_policy_explain', { principal: { id: '' }, capability: 'read_owner_truth' }, sdk),
+        ).rejects.toThrow(TypeError);
+        await expect(
+            handleTool('cluster_policy_explain', { principal: { id: 'p', name: 'P', roles: [], trustZone: 'internal' }, capability: 'not_a_capability' }, sdk),
+        ).rejects.toThrow(TypeError);
+        await expect(
+            handleTool('cluster_policy_test', { scenario: 's', principal: { id: 'p', name: 'P', roles: [], trustZone: 'internal' }, actions: 'bad' }, sdk),
+        ).rejects.toThrow(TypeError);
     });
 
     it('does not consult the gate at all for a trusted in-process caller (no boundary)', async () => {

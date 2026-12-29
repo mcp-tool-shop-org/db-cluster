@@ -134,8 +134,8 @@ export async function rebuildIndex(stores: ClusterStores, options?: RebuildOptio
                 metadata: { kind: entity.kind, ...entity.attributes },
             });
             rebuilt++;
-        } catch (err: any) {
-            errors.push(`Failed to stage entity ${entity.id}: ${err.message}`);
+        } catch (err: unknown) {
+            errors.push(`Failed to stage entity ${entity.id}: ${err instanceof Error ? err.message : String(err)}`);
         }
         current++;
         tick(`staging entity ${entity.id}`);
@@ -196,15 +196,16 @@ export async function rebuildIndex(stores: ClusterStores, options?: RebuildOptio
                 },
             });
             rebuilt++;
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : String(err);
             if (isContentIntegrityError(err)) {
                 errors.push(
                     `Refusing to index artifact ${artifact.id} (${artifact.filename}): content integrity ` +
                         `check failed — the on-disk bytes do not hash to the recorded contentHash ` +
-                        `(tampered blob). ${err.message ?? ''}`.trim(),
+                        `(tampered blob). ${message}`.trim(),
                 );
             } else {
-                errors.push(`Failed to stage artifact ${artifact.id}: ${err.message}`);
+                errors.push(`Failed to stage artifact ${artifact.id}: ${message}`);
             }
         }
         current++;
@@ -221,8 +222,8 @@ export async function rebuildIndex(stores: ClusterStores, options?: RebuildOptio
     try {
         await stores.index.replaceAll(staged);
         tick('atomic swap complete');
-    } catch (err: any) {
-        errors.push(`Atomic index swap failed: ${err.message}`);
+    } catch (err: unknown) {
+        errors.push(`Atomic index swap failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return { rebuilt, removed, errors, dryRun };

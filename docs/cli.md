@@ -35,16 +35,6 @@ Create a canonical entity.
 db-cluster entity create --kind claim --name "LLMs need structured mutation boundaries" --attr '{"confidence":"high"}'
 ```
 
-### `db-cluster entity list`
-
-List entities with optional filters.
-
-```bash
-db-cluster entity list
-db-cluster entity list --kind claim
-db-cluster entity list --limit 10
-```
-
 ## Linking
 
 ### `db-cluster link`
@@ -52,7 +42,7 @@ db-cluster entity list --limit 10
 Link an artifact as evidence for an entity.
 
 ```bash
-db-cluster link --entity-id <id> --artifact-id <id>
+db-cluster link --entity <id> --artifact <id>
 ```
 
 Creates a provenance event in the ledger. Neither store's truth is mutated.
@@ -158,10 +148,10 @@ db-cluster validate <command-id>
 
 ### `db-cluster approve <command-id>`
 
-Approve a validated command.
+Approve a validated command. Pass the global `--actor <id>` flag (or `DB_CLUSTER_OPERATOR`) to set the approver identity.
 
 ```bash
-db-cluster approve <command-id> --by operator --note "Reviewed"
+db-cluster --actor operator approve <command-id> --note "Reviewed"
 ```
 
 ### `db-cluster reject <command-id>`
@@ -169,7 +159,7 @@ db-cluster approve <command-id> --by operator --note "Reviewed"
 Reject a command.
 
 ```bash
-db-cluster reject <command-id> --by operator --reason "Not needed"
+db-cluster --actor operator reject <command-id> --reason "Not needed"
 ```
 
 ### `db-cluster commit <command-id>`
@@ -177,15 +167,17 @@ db-cluster reject <command-id> --by operator --reason "Not needed"
 Commit a mutation. **Writes to the target store.** Emits receipt and provenance event.
 
 ```bash
-db-cluster commit <command-id>
+db-cluster --actor operator commit <command-id>
+# Single-actor auto-walk (acknowledges no separation of duties):
+db-cluster commit <command-id> --self-approve --accept-soft-duty-bypass
 ```
 
 ### `db-cluster compensate <command-id>`
 
-Compensate a committed command. Creates a correction without erasing.
+Compensate a committed command. Creates a correction without erasing. Destructive — requires interactive confirmation or `--yes` / `--force` (supports `--dry-run`).
 
 ```bash
-db-cluster compensate <command-id> --by operator --reason "Name was wrong"
+db-cluster --actor operator compensate <command-id> --reason "Name was wrong" --yes
 ```
 
 ### `db-cluster inspect-command <command-id>`
@@ -203,25 +195,71 @@ List mutation receipts.
 ```bash
 db-cluster receipts
 db-cluster receipts --limit 5
-db-cluster receipts --since 2026-05-01
+```
+
+## Index maintenance
+
+### `db-cluster index status`
+
+Show index record counts and staleness estimate.
+
+```bash
+db-cluster index status
+```
+
+### `db-cluster index stale`
+
+List index records that do not match source truth.
+
+```bash
+db-cluster index stale
+```
+
+### `db-cluster index explain <record-id>`
+
+Explain why an index record exists and whether it is stale.
+
+```bash
+db-cluster index explain <record-id>
+```
+
+### `db-cluster index rebuild`
+
+Clear and rebuild the index from owner stores (destructive; supports `--dry-run`, `--yes`, `--force`).
+
+```bash
+db-cluster index rebuild --dry-run
+db-cluster index rebuild --yes
 ```
 
 ## Policy
 
+The CLI loads cluster policy configuration from `<CLUSTER_DIR>/policies.json` when present (it does **not** read the MCP-only `DB_CLUSTER_PRINCIPAL` / `DB_CLUSTER_POLICIES_FILE` environment variables).
+
 ### `db-cluster policy explain`
 
-Explain effective policy for a principal.
+Explain effective policy for a principal (dry-run).
 
 ```bash
-db-cluster policy explain --principal '{"id":"agent","name":"Agent","roles":["reader","proposer"],"trustZone":"agent"}' --resource 'cluster://canonical/entity-id'
+db-cluster policy explain \
+  --principal agent \
+  --capability read_owner_truth \
+  --roles observer \
+  --trust-zone ai-facing \
+  --uri 'cluster://canonical/entity-id'
 ```
 
 ### `db-cluster policy test`
 
-Test policy actions.
+Test multiple capabilities for a principal in one run.
 
 ```bash
-db-cluster policy test --principal '{"id":"external","name":"External","roles":["reader"],"trustZone":"external"}' --capability read_owner_truth --store canonical
+db-cluster policy test \
+  --principal external \
+  --capabilities read_owner_truth,commit_command \
+  --roles observer \
+  --trust-zone external \
+  --store canonical
 ```
 
 ## Store management
@@ -435,7 +473,7 @@ The CLI maps every typed error to a stable POSIX exit code (`<sysexits.h>`). Ope
 | `BUFFER_SIDE_CHANNEL_NOT_SUPPORTED` | `70` | `EX_SOFTWARE` | Adapter can't stage Buffer payloads | (reserved for v0.2 remote adapters) |
 | `BACKUP_TARGET_EXISTS` | `73` | `EX_CANTCREAT` | The backup output file already exists | `db-cluster backup -o existing.json` without `--force` |
 | `CONTENT_HASH_MISMATCH` | `65` | `EX_DATAERR` | propose-time hash mismatch on `ingest_artifact` | `db-cluster propose '{"verb":"ingest_artifact","payload":{"contentHash":"deadbeef..","content":..}}'` |
-| `INVALID_CONTENT_HASH` | `65` | `EX_DATAERR` | Hash isn't 64-char lowercase hex | `db-cluster ingest --hash bogus123` |
+| `INVALID_CONTENT_HASH` | `65` | `EX_DATAERR` | Hash isn't 64-char lowercase hex | `db-cluster propose '{"verb":"ingest_artifact","targetStore":"artifact","payload":{"filename":"a.txt","contentHash":"bogus123","mimeType":"text/plain"}}'` |
 | `STAGED_CONTENT_TAMPERED` | `65` | `EX_DATAERR` | Staging file rewritten between propose and commit | `db-cluster commit <id>` after manual staging-dir edit |
 | `INVALID_CONTENT_SHAPE` | `65` | `EX_DATAERR` | `payload.content` is JSON-roundtripped Buffer | propose with `content: {type:'Buffer', data:[...]}` |
 | `INVALID_ACTOR` | `65` | `EX_DATAERR` | A mutation's actor (`actorId`, `proposedBy`, `approvedBy`, `rejectedBy`, `compensatedBy`) is missing or blank | Not reachable from the CLI, which always supplies one (`--actor`, `DB_CLUSTER_OPERATOR`, the OS user); an SDK or MCP call with `approvedBy: ""` |
@@ -444,10 +482,10 @@ The CLI maps every typed error to a stable POSIX exit code (`<sysexits.h>`). Ope
 | `IMPORT_CONFLICT` | `65` | `EX_DATAERR` | Restore record id matches but content differs | `db-cluster restore tampered-backup.json` |
 | `INVALID_BACKUP` | `65` | `EX_DATAERR` | Backup payload is not a valid envelope (null / bare value / array / wrong `version`) | `echo null > b.json && db-cluster restore b.json` |
 | `IMPORT_SNAPSHOT_NOT_SUPPORTED` | `65` | `EX_DATAERR` | A store cannot restore records under their original ids | Not reachable with the shipped adapters, which all can; `db-cluster restore <file>` into a custom adapter without `importSnapshot` |
-| `INVALID_POLICY_CONFIG` | `78` | `EX_CONFIG` | Policy YAML failed validation | `db-cluster --policy bad.yaml ...` |
-| `INVALID_REDACTION_RULE` | `78` | `EX_CONFIG` | Redaction rule failed schema validation | malformed `redactionRules` in policy YAML |
-| `INVALID_ROTATE_TIMESTAMP` | `78` | `EX_CONFIG` | `rotate(beforeTimestamp)` not ISO-8601 | `db-cluster ledger rotate "not-a-date"` |
-| `ROTATE_BOUNDARY_IN_FUTURE` | `78` | `EX_CONFIG` | rotate boundary is in the future | `db-cluster ledger rotate 2099-01-01` |
+| `INVALID_POLICY_CONFIG` | `78` | `EX_CONFIG` | Policy JSON failed validation | malformed `<CLUSTER_DIR>/policies.json` |
+| `INVALID_REDACTION_RULE` | `78` | `EX_CONFIG` | Redaction rule failed schema validation | malformed `redactionRules` in `<CLUSTER_DIR>/policies.json` |
+| `INVALID_ROTATE_TIMESTAMP` | `78` | `EX_CONFIG` | `LedgerStore.rotate(beforeTimestamp)` not ISO-8601 | programmatic `ledger.rotate("not-a-date")` |
+| `ROTATE_BOUNDARY_IN_FUTURE` | `78` | `EX_CONFIG` | rotate boundary is in the future | programmatic `ledger.rotate("2099-01-01T00:00:00Z")` |
 | `INVALID_BACKEND_CONFIG` | `78` | `EX_CONFIG` | Unknown `DB_CLUSTER_CANONICAL_BACKEND`, or `postgres` without `DB_CLUSTER_POSTGRES_URL` | `DB_CLUSTER_CANONICAL_BACKEND=mysql db-cluster stats` |
 | `NOT_FOUND` | `1` | (generic) | Object missing in named store | `db-cluster inspect bogus-id` |
 | `PROVENANCE_MISSING` | `1` | (generic) | Subject has no lineage events | `db-cluster trace <uri>` on a record without provenance |

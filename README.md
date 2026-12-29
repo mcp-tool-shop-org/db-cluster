@@ -144,13 +144,14 @@ responses never leak stack traces or filesystem paths.
 redaction ON:** artifact content and sensitive entity attributes are stripped at
 the boundary by default, and no MCP tool returns raw artifact bytes. An operator
 who needs the privileged (`internal` / `cluster-admin`) posture must explicitly
-opt in via an environment flag (provisionally `DB_CLUSTER_MCP_ALLOW_PRIVILEGED`;
-see [`docs/mcp.md`](docs/mcp.md)). **MCP write tools enforce approval:**
-`cluster_commit_mutation` and `cluster_compensate_mutation` refuse to write
-unless the command is in `approved` status — the caller must first call
-`cluster_approve_mutation`, and the refusal is a structured `AiErrorEnvelope`,
-not a partial write. (Trusted in-process SDK callers are unaffected — this gate
-is MCP-surface only.) Destructive CLI commands (`restore`, `rebuild index`,
+opt in via `DB_CLUSTER_MCP_ALLOW_PRIVILEGED=1` (see [`docs/mcp.md`](docs/mcp.md)).
+**MCP write tools enforce approval:** on the default `ai-facing` surface,
+`cluster_approve_mutation` and `cluster_compensate_mutation` are refused so an
+AI session cannot self-approve or auto-compensate, and `cluster_commit_mutation`
+refuses to write unless an independent operator has already moved the command to
+`approved` status (via the CLI or a privileged session). Every refusal returns a
+structured `AiErrorEnvelope` with `isError: true`, never a partial write.
+(Trusted in-process SDK callers are unaffected — this gate is MCP-surface only.) Destructive CLI commands (`restore`, `rebuild index`,
 `compensate`) require an explicit `--yes` flag plus
 an interactive confirmation on TTY.
 

@@ -41,18 +41,20 @@ Trust zones define security boundaries:
 
 | Zone | Purpose |
 |------|---------|
-| `internal` | Full access operators |
-| `agent` | AI agents — read + propose, no commit |
-| `external` | Restricted consumers — limited read |
+| `internal` | Trusted operators — read-only default capabilities across all stores, `auto` approval mode |
+| `ai-facing` | AI agents (MCP/SDK default) — discovery/derivative defaults, `require_approval_for_writes`, strips `artifact_content` |
+| `external` | Untrusted consumers — index-only discovery, `require_approval`, strips `artifact_content`, masks `provenance_actors`, hides `ledger` |
 
 **MCP-surface default.** The MCP server (`db-cluster-mcp`) defaults to the
 **`ai-facing` trust zone with redaction ON** — artifact content and sensitive
-attributes are stripped at the boundary, and write tools refuse to commit until a
-command is `approved`. The privileged (`internal` / `cluster-admin`) posture is
-reachable only when an operator explicitly opts in via an environment flag
-(provisionally `DB_CLUSTER_MCP_ALLOW_PRIVILEGED`; see [MCP Integration](mcp.md)).
-This default applies to the MCP surface only — in-process SDK callers supply their
-own `principal` + policies.
+attributes are stripped at the boundary, `cluster_approve_mutation` and
+`cluster_compensate_mutation` are refused on the AI-facing surface, and
+`cluster_commit_mutation` refuses to commit until an independent operator has
+moved the command to `approved` status (via the CLI or a privileged session).
+The privileged (`internal` / `cluster-admin`) posture is reachable only when an
+operator explicitly opts in via `DB_CLUSTER_MCP_ALLOW_PRIVILEGED=1` (see
+[MCP Integration](mcp.md)). This default applies to the MCP surface only —
+in-process SDK callers supply their own `principal` + policies.
 
 ## Policies
 
@@ -80,7 +82,7 @@ interface PolicyMatch {
 }
 ```
 
-Higher priority policies are evaluated first. First matching deny blocks the operation.
+Lower `priority` numbers are evaluated first (ascending order; ties broken by policy `id`). The first matching rule wins; if no rule matches, zone `defaultCapabilities` are checked before falling back to default-deny.
 
 ## Redaction
 
@@ -142,37 +144,49 @@ Some objects are invisible to certain principals:
 ```typescript
 interface VisibilityRule {
     id: string;
-    match: PolicyMatch;
-    visible: boolean;
-    reason: string;
+    scope: Scope;
+    existenceVisible: boolean;
+    emitPlaceholder: boolean;
 }
 ```
 
-When `visible: false`, the object is completely excluded from results — `find`, `retrieve`, and `list` operations never return it. This prevents existence leakage.
+When `existenceVisible: false`, matching objects are excluded from read/search results to prevent existence leakage; when `emitPlaceholder: true`, traces/summaries can emit a non-identifying placeholder.
 
 ## CLI
 
 ```bash
 # Explain what policy decides for a principal
-db-cluster policy explain --principal '{"id":"agent","name":"Agent","roles":["reader"],"trustZone":"agent"}' --resource 'cluster://canonical/entity-id'
+db-cluster policy explain \
+  --principal agent \
+  --capability read_owner_truth \
+  --roles observer \
+  --trust-zone ai-facing \
+  --uri 'cluster://canonical/entity-id'
 
-# Test a specific action
-db-cluster policy test --principal '{"id":"agent","name":"Agent","roles":["reader"],"trustZone":"agent"}' --capability read_owner_truth --store canonical
+# Test multiple capabilities in a single scenario
+db-cluster policy test \
+  --principal agent \
+  --capabilities read_owner_truth,commit_command \
+  --roles proposer \
+  --trust-zone ai-facing \
+  --store canonical
 ```
 
 ## SDK
 
 ```typescript
 const explanation = sdk.policyExplain({
-    principal: { id: 'agent', name: 'Agent', roles: ['reader'], trustZone: 'agent' },
-    resource: 'cluster://canonical/entity-id',
+    principal: { id: 'agent', name: 'Agent', roles: ['observer'], trustZone: 'ai-facing' },
+    capability: 'read_owner_truth',
+    resourceUri: 'cluster://canonical/entity-id',
 });
 
 const test = sdk.policyTest({
-    principal: { id: 'external', name: 'External', roles: ['reader'], trustZone: 'external' },
+    scenario: 'external-read-vs-commit',
+    principal: { id: 'external', name: 'External', roles: ['observer'], trustZone: 'external' },
     actions: [
-        { capability: 'read_owner_truth', store: 'canonical' },
-        { capability: 'commit_command', store: 'canonical' },
+        { capability: 'read_owner_truth', ownerStore: 'canonical' },
+        { capability: 'commit_command', ownerStore: 'canonical' },
     ],
 });
 // test.results[0].decision === 'allow'
@@ -182,11 +196,11 @@ const test = sdk.policyTest({
 ## MCP
 
 ```json
-{"tool": "cluster_policy_explain", "arguments": {"principal": {"id": "agent", "name": "Agent", "roles": ["reader"], "trustZone": "agent"}, "resource": "cluster://canonical/..."}}
+{"tool": "cluster_policy_explain", "arguments": {"principal": {"id": "agent", "name": "Agent", "roles": ["observer"], "trustZone": "ai-facing"}, "capability": "read_owner_truth", "resourceUri": "cluster://canonical/..."}}
 ```
 
 ```json
-{"tool": "cluster_policy_test", "arguments": {"principal": {"id": "agent", "name": "Agent", "roles": ["reader", "proposer"], "trustZone": "agent"}, "actions": [{"capability": "read_owner_truth", "store": "canonical"}]}}
+{"tool": "cluster_policy_test", "arguments": {"scenario": "proposer-check", "principal": {"id": "agent", "name": "Agent", "roles": ["proposer"], "trustZone": "ai-facing"}, "actions": [{"capability": "read_owner_truth", "ownerStore": "canonical"}]}}
 ```
 
 ## Enforcement layers

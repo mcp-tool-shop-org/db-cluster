@@ -30,6 +30,7 @@ function cli(cwd: string, args: string[], extraEnv: Record<string, string | unde
     delete env.NO_COLOR;
     delete env.FORCE_COLOR;
     delete env.DEBUG;
+    if (env.TERM === 'dumb') delete env.TERM;
     for (const [k, v] of Object.entries(extraEnv)) {
         if (v === undefined) delete env[k]; else env[k] = v;
     }

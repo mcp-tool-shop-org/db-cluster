@@ -61,7 +61,7 @@ The canonical store takes ownership. An index record is created. The ledger reco
 ## Link artifact as evidence
 
 ```bash
-db-cluster link --entity-id <entity-id> --artifact-id <artifact-id>
+db-cluster link --entity <entity-id> --artifact <artifact-id>
 ```
 
 This creates a provenance link in the ledger: the artifact is evidence for the entity. Neither store's truth is mutated — only the ledger records the relationship.
@@ -96,14 +96,15 @@ db-cluster propose '{"verb":"update_entity","targetStore":"canonical","payload":
 
 This **does not write** to any store. It creates a staged command in `proposed` status.
 
-## Validate and commit
+## Validate, approve, and commit
 
 ```bash
 db-cluster validate <command-id>
-db-cluster commit <command-id>
+db-cluster --actor operator approve <command-id> --note "Reviewed"
+db-cluster --actor operator commit <command-id>
 ```
 
-Only `commit` writes to the canonical store. A receipt is emitted to the ledger. The mutation is now traceable.
+For single-actor local testing (same identity proposes and commits), pass `--self-approve --accept-soft-duty-bypass` to `db-cluster commit <command-id>`. Only `commit` writes to the canonical store. A receipt is emitted to the ledger. The mutation is now traceable.
 
 ## Check receipts
 

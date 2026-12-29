@@ -64,7 +64,6 @@ import type { ClusterHealth } from '../types/health.js';
  */
 function attachPoolErrorHandler(pool: Pool): void {
     pool.on('error', (err: Error) => {
-        // eslint-disable-next-line no-console
         console.error(
             `[db-cluster] postgres pool: idle-client error (process kept alive): ${err.message}`,
         );

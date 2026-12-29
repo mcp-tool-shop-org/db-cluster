@@ -227,7 +227,7 @@ describe('SURFACE-R2-002 — DB_CLUSTER_POLICIES_FILE path sandbox rejects symli
         try {
             process.chdir(sandbox);
             process.env.DB_CLUSTER_POLICIES_FILE = policyEnvPath;
-            process.env.DB_CLUSTER_DIR = sandbox;
+            process.env.DB_CLUSTER_DIR = join(sandbox, '.db-cluster');
 
             // Re-import so the module sees the new cwd.
             const mod = await import('../src/mcp/server.js?wave-a3-symlink-' + Date.now());

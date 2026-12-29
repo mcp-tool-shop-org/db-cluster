@@ -52,9 +52,10 @@ describe('CLI docs verification', () => {
         expect(CLI_DOC).toContain('db-cluster ingest');
     });
 
-    it('docs mention entity commands', () => {
+    it('docs mention entity and link commands', () => {
         expect(CLI_DOC).toContain('db-cluster entity create');
-        expect(CLI_DOC).toContain('db-cluster entity list');
+        expect(CLI_DOC).toContain('db-cluster link --entity');
+        expect(CLI_DOC).not.toContain('db-cluster entity list');
     });
 
     it('docs mention find command', () => {

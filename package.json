@@ -50,9 +50,10 @@
     "test:watch": "vitest",
     "test:mutation": "stryker run && node scripts/stryker-trust-check.mjs",
     "verify": "node scripts/release-gate.mjs",
-    "lint": "tsc --noEmit && npm run lint:examples && npm run lint:typetests",
+    "lint": "tsc --noEmit && eslint src --max-warnings 0 && npm run lint:examples && npm run lint:typetests",
     "lint:examples": "tsc -p tsconfig.examples.json",
     "lint:typetests": "tsc -p tsconfig.typetests.json",
+    "check:manifest": "node scripts/check-manifest.mjs",
     "prepack": "npm run build",
     "prepublishOnly": "node scripts/release-gate.mjs",
     "smoke:pack": "npm pack --dry-run",
@@ -103,8 +104,10 @@
     "@types/pg": "^8.20.0",
     "@vitest/coverage-v8": "5.0.5",
     "c8": "10.1.3",
+    "eslint": "^9.39.2",
     "fast-check": "^4.8.0",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.56.1",
     "vitest": "5.0.5"
   },
   "dependencies": {

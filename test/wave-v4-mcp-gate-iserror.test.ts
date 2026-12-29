@@ -130,8 +130,9 @@ function parseToolResult(res: unknown): { body: Record<string, unknown>; isError
 describe('AI-006 — MCP gate refusals set isError on the production CallTool surface', () => {
     it('commit gate: a validated-but-not-approved commit is REFUSED as an ERROR (isError true)', async () => {
         const parent = freshParentDir('commit');
-        mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-        process.env.DB_CLUSTER_DIR = parent;
+        const clusterDir = join(parent, '.db-cluster');
+        mkdirSync(clusterDir, { recursive: true });
+        process.env.DB_CLUSTER_DIR = clusterDir;
         // No opt-in → ai-facing default → mcpCommitGateActive() === true.
 
         const commandId = await seedValidatedEntity(join(parent, '.db-cluster'), 'commit');
@@ -157,7 +158,8 @@ describe('AI-006 — MCP gate refusals set isError on the production CallTool su
             expect((body._meta as Record<string, unknown>).operation).toBe('error');
             // Commit-gate context + lifecycle next action.
             expect((body.context as Record<string, unknown>).requiredStatus).toBe('approved');
-            expect(body.next_valid_actions).toContain('cluster_approve_mutation');
+            expect(body.next_valid_actions).toContain('cluster_inspect_command');
+            expect(body.next_valid_actions).not.toContain('cluster_approve_mutation');
             // No write occurred.
             expect(body.receipt).toBeUndefined();
         } finally {
@@ -168,8 +170,9 @@ describe('AI-006 — MCP gate refusals set isError on the production CallTool su
 
     it('compensate gate: compensating a committed command is REFUSED as an ERROR (isError true)', async () => {
         const parent = freshParentDir('compensate');
-        mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-        process.env.DB_CLUSTER_DIR = parent;
+        const clusterDir = join(parent, '.db-cluster');
+        mkdirSync(clusterDir, { recursive: true });
+        process.env.DB_CLUSTER_DIR = clusterDir;
         // No opt-in → ai-facing default → compensate gate active.
 
         const commandId = await seedCommittedEntity(join(parent, '.db-cluster'), 'compensate');
@@ -204,8 +207,9 @@ describe('AI-006 — MCP gate refusals set isError on the production CallTool su
 
     it('NEITHER gate refusal ever comes back with isError falsy/undefined (the pre-fix bug)', async () => {
         const parent = freshParentDir('adversarial');
-        mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-        process.env.DB_CLUSTER_DIR = parent;
+        const clusterDir = join(parent, '.db-cluster');
+        mkdirSync(clusterDir, { recursive: true });
+        process.env.DB_CLUSTER_DIR = clusterDir;
 
         const committedId = await seedCommittedEntity(join(parent, '.db-cluster'), 'adv-committed');
         const validatedId = await seedValidatedEntity(join(parent, '.db-cluster'), 'adv-validated');
@@ -248,8 +252,9 @@ describe('AI-007 — MCP tool annotations carry pure spec hint keys via listTool
     /** Connect a fresh server against an (empty) throwaway cluster for listTools. */
     async function connectForList(): Promise<{ client: Client; server: { close: () => Promise<void> } }> {
         const parent = freshParentDir('listtools');
-        mkdirSync(join(parent, '.db-cluster'), { recursive: true });
-        process.env.DB_CLUSTER_DIR = parent;
+        const clusterDir = join(parent, '.db-cluster');
+        mkdirSync(clusterDir, { recursive: true });
+        process.env.DB_CLUSTER_DIR = clusterDir;
         return connectFreshServer();
     }
 
