@@ -19,6 +19,8 @@ An **inspector** over cluster truth. It makes the four-store substrate visible:
 
 ## Running locally
 
+Styles ship in `dashboard.css`. To regenerate after editing utility classes, run `npm run build:dashboard` from the installed `site` directory.
+
 Open `index.html` in a browser. No build step required — uses CDN React + Babel.
 
 The component renders with inline demo data by default. To render from a dogfood snapshot:

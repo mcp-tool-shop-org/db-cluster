@@ -65,6 +65,8 @@ ENV NODE_ENV=production
 
 # Cluster files persist under /workspace; operators mount a volume here.
 WORKDIR /workspace
+RUN chown node:node /workspace
+USER node
 
 # Default: print CLI help. Run MCP server with: `docker run -i <image> db-cluster-mcp`.
 ENTRYPOINT ["db-cluster"]

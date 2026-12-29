@@ -28,6 +28,7 @@ function PolicyViewToggle({ currentView, views, onViewChange, children }) {
                 {viewKeys.map((key) => (
                     <button
                         key={key}
+                        aria-pressed={key === activeKey}
                         onClick={() => onViewChange && onViewChange(key)}
                         className={`mono text-[11px] px-2 py-1 rounded transition-colors ${key === activeKey
                                 ? 'bg-ink-700 text-ink-100'

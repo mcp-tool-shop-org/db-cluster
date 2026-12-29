@@ -4,57 +4,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
   <title>ClusterTruthInspector — db-cluster</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;450;500;600;700&display=swap"
     rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
-          },
-          colors: {
-            ink: {
-              950: '#08090b',
-              925: '#0b0d10',
-              900: '#0f1115',
-              875: '#13161b',
-              850: '#171a20',
-              800: '#1e2229',
-              750: '#262b34',
-              700: '#2f343f',
-              650: '#3a4150',
-              600: '#4a5160',
-              500: '#6b7282',
-              400: '#8a91a1',
-              300: '#a8aebc',
-              200: '#c6cbd6',
-              100: '#e2e5ec',
-              50: '#f3f5f9',
-            },
-            // store accents — distinct but muted enough to coexist
-            canonical: { DEFAULT: '#e8b54a', soft: '#3a2e16', line: '#5c4720' },
-            artifact: { DEFAULT: '#5ec2e6', soft: '#11313d', line: '#1d4d61' },
-            index: { DEFAULT: '#b08cf5', soft: '#241a3e', line: '#3a2c63' },
-            ledger: { DEFAULT: '#7fcf9f', soft: '#143025', line: '#234d3b' },
-            // states
-            warn: { DEFAULT: '#f0a043', soft: '#3a2912', line: '#5c401d' },
-            danger: { DEFAULT: '#ef6c6c', soft: '#3a1717', line: '#5c2424' },
-            ok: { DEFAULT: '#6dc790', soft: '#15301f', line: '#244c36' },
-          },
-          boxShadow: {
-            'inset-hair': 'inset 0 0 0 1px rgba(255,255,255,0.04)',
-          },
-        },
-      },
-    };
-  </script>
+  <link rel="stylesheet" href="./dashboard.css" />
   <style>
     html,
     body {
@@ -101,7 +58,7 @@
     .caret::before {
       content: '›';
       padding-right: 6px;
-      color: #6b7282;
+      color: #b1baca;
     }
 
     /* selection highlight */
@@ -109,17 +66,32 @@
       background: rgba(232, 181, 74, 0.25);
       color: #fff;
     }
+    .skip { position:absolute; top:-5rem; padding:.5rem; background:#08090b; z-index:10 }
+    .skip:focus { top:.25rem }
+    :is(button,input,select,a,label) { min-height:24px; min-width:24px }
+    :is(button.border,input,select,[aria-pressed],label > .rounded-full) { border:1px solid #8794aa !important }
+    :focus-visible { outline:3px solid #fde68a !important; outline-offset:2px }
+    [aria-pressed=true],button[aria-expanded=true] { border-color:#fde68a !important; box-shadow:inset 0 0 0 1px #fde68a }
+    .grid > *, .flex > * { min-width:0 }
+    main, header { overflow-wrap:anywhere }
+    @media(max-width:1150px) {
+      main .grid { grid-template-columns:minmax(0,1fr) !important }
+      header .flex, main .flex { flex-wrap:wrap }
+      main .truncate { white-space:normal }
+      main .mono { overflow-wrap:anywhere }
+    }
   </style>
 </head>
 
 <body class="min-h-screen">
+  <a class="skip" href="#inspector">Skip to inspector</a>
 
   <!-- Demo page chrome: deliberately minimal — frames the component without competing with it -->
   <header class="border-b border-ink-800 bg-ink-925/80 backdrop-blur">
     <div class="max-w-[1400px] mx-auto px-6 py-3 flex items-center gap-6">
       <div class="flex items-center gap-2.5">
         <!-- four-store glyph -->
-        <svg width="22" height="22" viewBox="0 0 22 22" class="shrink-0">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" class="shrink-0">
           <rect x="1.5" y="1.5" width="8" height="8" rx="1" fill="none" stroke="#e8b54a" stroke-width="1.4" />
           <rect x="12.5" y="1.5" width="8" height="8" rx="1" fill="none" stroke="#5ec2e6" stroke-width="1.4" />
           <rect x="1.5" y="12.5" width="8" height="8" rx="1" fill="none" stroke="#b08cf5" stroke-width="1.4" />
@@ -168,7 +140,7 @@
       </div>
       <nav class="ml-auto flex items-center gap-5 text-[12.5px] text-ink-400">
         <a class="hover:text-ink-100 transition" href="#">cluster</a>
-        <a class="text-ink-100" href="#">inspect</a>
+        <a aria-current="page" class="text-ink-100" href="#inspector">inspect</a>
         <a class="hover:text-ink-100 transition" href="#">find</a>
         <a class="hover:text-ink-100 transition" href="#">trace</a>
         <a class="hover:text-ink-100 transition" href="#">receipts</a>
@@ -178,7 +150,7 @@
     </div>
   </header>
 
-  <main class="max-w-[1400px] mx-auto px-6 py-8">
+  <main id="inspector" tabindex="-1" class="max-w-[1400px] mx-auto px-6 py-8">
     <div class="mb-5 flex items-end justify-between">
       <div>
         <div class="mono text-[11px] uppercase tracking-[0.18em] text-ink-500 mb-1.5">component · ClusterTruthInspector

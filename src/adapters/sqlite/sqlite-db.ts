@@ -84,6 +84,10 @@ export class SqliteDb {
         connection.pragma('journal_mode = WAL');
         connection.pragma('foreign_keys = ON');
         connection.pragma('busy_timeout = 5000');
+        // Match the local backend's Unicode case folding and literal substring
+        // semantics while filtering before SQLite projects wide payloads.
+        connection.function('cluster_contains', { deterministic: true },
+            (value, needle) => Number(String(value).toLowerCase().includes(String(needle))));
 
         const db = new SqliteDb(connection);
         db.runMigrations();

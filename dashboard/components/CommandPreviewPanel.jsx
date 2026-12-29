@@ -174,7 +174,7 @@ function CommandPreviewPanelBody({ commandState, receipts, onClose }) {
                     {/* Payload */}
                     <div>
                         <div className="mono text-[10px] uppercase tracking-[0.12em] text-ink-500 mb-1.5">payload</div>
-                        <pre className="mono text-[11px] text-ink-200 bg-ink-900 border border-ink-800 rounded p-2.5 overflow-auto max-h-[120px]">
+                        <pre tabIndex={0} aria-label="Command preview" className="mono text-[11px] text-ink-200 bg-ink-900 border border-ink-800 rounded p-2.5 overflow-auto max-h-[120px]">
                             {/* Wave C1-Amend fix-up (Cluster E —
                                 V1-C1-009 + V3-C1-003): route through
                                 renderRedactionMarkers so {_redacted:true}

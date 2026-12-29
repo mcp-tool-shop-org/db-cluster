@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { SqliteDb } from '../src/adapters/sqlite/sqlite-db.js';
 import { SqliteIndexStore } from '../src/adapters/sqlite/sqlite-index-store.js';
 import { SqliteLedgerStore } from '../src/adapters/sqlite/sqlite-ledger-store.js';
-import { LEDGER_EVENTS_TABLE } from '../src/adapters/sqlite/schema.js';
+import { INDEX_RECORDS_TABLE, LEDGER_EVENTS_TABLE } from '../src/adapters/sqlite/schema.js';
 import { computeIntegrityHash } from '../src/types/integrity.js';
 import { LedgerIntegrityError } from '../src/adapters/local/errors.js';
 import type { ProvenanceEvent } from '../src/types/provenance-event.js';
@@ -144,6 +144,21 @@ describeSqlite('Wave V3 — SqliteIndexStore (parity with LocalIndexStore)', () 
         } finally {
             cleanup();
         }
+    });
+
+    it('filters Unicode literally and skips off-page embedding decoding', async () => {
+        const { db, cleanup } = freshDb();
+        try {
+            const store = new SqliteIndexStore(db);
+            for (const sourceId of ['first', 'second']) {
+                await store.index({ sourceId, sourceStore: 'canonical', text: 'CAFÉ %_', metadata: {} });
+            }
+            db.connection.prepare(`UPDATE ${INDEX_RECORDS_TABLE} SET embedding = ? WHERE source_id = ?`)
+                .run('invalid', 'second');
+            const hits = await store.search({ text: 'café %_', limit: 1 });
+            expect(hits.map(r => r.sourceId)).toEqual(['first']);
+            expect(await store.search({ text: '%x' })).toEqual([]);
+        } finally { cleanup(); }
     });
 
     it('search offset/limit compose over the post-filter candidate set', async () => {
