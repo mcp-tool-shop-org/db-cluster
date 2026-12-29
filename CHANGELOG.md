@@ -2,6 +2,14 @@
 
 All notable user-facing changes to db-cluster. This project follows [semantic versioning](https://semver.org).
 
+## 3.1.1 - 2026-12-29
+
+### Security & Reliability
+- **Atomic concurrency, backup/restore & MCP approval/redaction hardening (`#85`):** Hardened concurrent commit receipt handling and staged file cleanup, preserved entity versions across backup/restore and Postgres updates, hardened SQLite lifecycle and FTS5 sync guards, and strengthened MCP approval and redaction boundaries (`2,708` tests passing).
+
+### Performance, CI & Accessibility
+- **SQLite query performance & ESLint v9 / docs drift gates (`#85`):** Optimized SQLite paths, added ESLint v9 enforcement, verified doc-drift and manifest checks, and upgraded `site/` to `@mcptoolshop/site-theme@^2.4.2` with Dashboard and Starlight WCAG 2.2 AA accessibility fixes.
+
 ## 3.1.0 - 2026-12-29
 
 ### Security & Compatibility Notes
