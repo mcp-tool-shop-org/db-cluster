@@ -13,7 +13,7 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "0cd439f11c1b9303d4d6eea5b2ce43a275691a5e15dca06253af7d18bea59f66",
+          "hash": "0147b97692440582a5cab66bdeb4e39f5483f5480af1935aec2371d458e5ed8b",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -14748,17 +14748,17 @@
           "dir": "",
           "job": "test",
           "programs": [
-            "npx"
+            "docker"
           ],
-          "step": "Atlas check"
+          "step": "Verify unprivileged runtime and writable workspace"
         },
         {
           "dir": "",
           "job": "test",
           "programs": [
-            "docker"
+            "npm"
           ],
-          "step": "Verify unprivileged runtime and writable workspace"
+          "step": "3"
         },
         {
           "dir": "",
@@ -14780,9 +14780,9 @@
           "dir": "",
           "job": "test",
           "programs": [
-            "npm"
+            "npx"
           ],
-          "step": "6"
+          "step": "Atlas check"
         },
         {
           "dir": "",
@@ -16231,6 +16231,9 @@
           "event": "pull_request"
         },
         {
+          "branches": [
+            "main"
+          ],
           "event": "push",
           "paths-ignore": [
             "LICENSE"
@@ -18571,7 +18574,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "4fb0944fc9b7b705f998764db4073524b630beeb",
+    "commit": "2cb440faf20a507dfa489a22db1c359a3bfa52a8",
     "tracked": 458
   },
   "landings": [

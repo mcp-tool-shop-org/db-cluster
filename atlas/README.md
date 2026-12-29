@@ -1,32 +1,19 @@
 # db-cluster: how it works
 
-Mapped at 2026-12-29 from commit 4fb0944 by Atlas 1.28.0.
+Mapped at 2026-12-29 from commit 2cb440f by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, mostly TypeScript (293 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
 
-## What changed since 2026-12-29 (5333169)
+## What changed since 2026-12-29 (4fb0944)
 
-- dashboard now imports src.
-- examples now imports src.
-- CI's push trigger no longer names `**/*.md`.
-- CI now also runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, test/round2-concurrency-backup-perf.test.ts and 1 more.
-- Release Gate now also runs scripts/check-manifest.mjs.
-- And 2 more changes to doors.
-- dashboard/ClusterTruthInspector.jsx is now also read by test/wave-c1-tests-dashboard-render.test.ts.
-- docs/mcp.md is now also read by scripts/doc-drift.mjs.
-- docs/policy-and-redaction.md is now also read by test/repo-knowledge-ingest.test.ts.
-- And 5 more new writers and readers of places.
-- .stage-b-amend is no longer a part.
-- .stage-b-audit is no longer a part.
-- .verifier-outputs is no longer a part.
-- And 1 more change to the parts.
-- 8 files added, 46 removed and 105 changed content, across 13 parts.
+- CI's push trigger now also names `main`.
+- 1 file changed content, across 1 part.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push except when only LICENSE changes; or by hand. Runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, scripts/merge-child-coverage.mjs and 165 more; builds src/; checks examples/. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
+1. **CI.** On a pull request; on a push to main except when only LICENSE changes; or by hand. Runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, scripts/merge-child-coverage.mjs and 165 more; builds src/; checks examples/. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
 2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 162 more; builds src/; checks examples/.
 3. **Smoke Install.** On a pull request touching 1 path; when a tag matching `v*` is pushed; or by hand. Runs scripts/smoke-install.mjs; builds src/.
 4. **Docker Publish.** When a tag matching `v*` is pushed; or by hand. Runs src/cli.ts; builds src/; packs LICENSE, README.md, docs/ and 3 more into an image.

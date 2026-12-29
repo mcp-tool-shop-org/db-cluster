@@ -72,126 +72,31 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 8,
+      "added": 0,
       "assigned": 0,
-      "changed": 105,
+      "changed": 1,
       "moved": 0,
-      "parts": 13,
-      "removed": 46,
+      "parts": 1,
+      "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "import-added",
-        "sentence": "dashboard now imports src.",
-        "subjects": [
-          "dashboard",
-          "src"
-        ]
-      },
-      {
-        "kind": "import-added",
-        "sentence": "examples now imports src.",
-        "subjects": [
-          "examples",
-          "src"
-        ]
-      },
-      {
         "kind": "door",
-        "sentence": "CI's push trigger no longer names `**/*.md`.",
+        "sentence": "CI's push trigger now also names `main`.",
         "subjects": [
           ".github/workflows/ci.yml"
         ]
       },
       {
-        "kind": "door",
-        "sentence": "CI now also runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, test/round2-concurrency-backup-perf.test.ts and 1 more.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "scripts/check-manifest.mjs",
-          "scripts/doc-drift.mjs",
-          "test/round2-concurrency-backup-perf.test.ts",
-          "test/round2-type-narrowing.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release Gate now also runs scripts/check-manifest.mjs.",
-        "subjects": [
-          ".github/workflows/release-gate.yml",
-          "scripts/check-manifest.mjs"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 2 more changes to doors.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "dashboard/ClusterTruthInspector.jsx is now also read by test/wave-c1-tests-dashboard-render.test.ts.",
-        "subjects": [
-          "dashboard/ClusterTruthInspector.jsx",
-          "test/wave-c1-tests-dashboard-render.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "docs/mcp.md is now also read by scripts/doc-drift.mjs.",
-        "subjects": [
-          "docs/mcp.md",
-          "scripts/doc-drift.mjs"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "docs/policy-and-redaction.md is now also read by test/repo-knowledge-ingest.test.ts.",
-        "subjects": [
-          "docs/policy-and-redaction.md",
-          "test/repo-knowledge-ingest.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 5 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
-        "kind": "part",
-        "sentence": ".stage-b-amend is no longer a part.",
-        "subjects": [
-          ".stage-b-amend"
-        ]
-      },
-      {
-        "kind": "part",
-        "sentence": ".stage-b-audit is no longer a part.",
-        "subjects": [
-          ".stage-b-audit"
-        ]
-      },
-      {
-        "kind": "part",
-        "sentence": ".verifier-outputs is no longer a part.",
-        "subjects": [
-          ".verifier-outputs"
-        ]
-      },
-      {
-        "kind": "part",
-        "sentence": "And 1 more change to the parts.",
-        "subjects": []
-      },
-      {
         "kind": "counts",
-        "sentence": "8 files added, 46 removed and 105 changed content, across 13 parts.",
+        "sentence": "1 file changed content, across 1 part.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "5333169233f8dc0cade2622ade09565648bd8632",
-      "generatedAt": "2026-12-29T18:23:52.349Z"
+      "commit": "4fb0944fc9b7b705f998764db4073524b630beeb",
+      "generatedAt": "2026-12-29T23:13:44.220Z"
     },
     "unchanged": false
   },
@@ -217,7 +122,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "4fb0944fc9b7b705f998764db4073524b630beeb",
+  "commit": "2cb440faf20a507dfa489a22db1c359a3bfa52a8",
   "defaultBranch": "main",
   "derived": "9 parts, mostly TypeScript (293 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
@@ -465,7 +370,7 @@
       "stages": [],
       "triggers": [
         "on a pull request",
-        "on a push except when only LICENSE changes",
+        "on a push to main except when only LICENSE changes",
         "or by hand"
       ],
       "untracked": ".doc-drift-extract/ and examples/dogfood-project-memory/.db-cluster, which are not tracked"
@@ -1002,7 +907,7 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-29T23:13:44.220Z",
+  "generatedAt": "2026-12-29T23:21:06.061Z",
   "limits": [
     "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
     "5 writes and 18 reads use paths built at run time and are not named here.",
