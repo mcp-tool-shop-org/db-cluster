@@ -2149,76 +2149,77 @@
             {
               "in": "getContent",
               "kind": "throw",
-              "line": 70
+              "line": 71
             },
             {
               "in": "getContent",
               "kind": "throw",
-              "line": 87
+              "line": 88
             },
             {
               "in": "ingest",
               "kind": "catch",
-              "line": 165
+              "line": 167
             },
             {
               "in": "ingest",
               "kind": "catch",
-              "line": 170
+              "line": 172
             },
             {
               "in": "ingest",
               "kind": "throw",
-              "line": 173
+              "line": 175
             },
             {
               "in": "importSnapshot",
               "kind": "throw",
-              "line": 212
+              "line": 215
             },
             {
               "in": "importSnapshot",
               "kind": "catch",
-              "line": 256
+              "line": 259
             },
             {
               "in": "importSnapshot",
               "kind": "catch",
-              "line": 261
-            },
-            {
-              "in": "importSnapshot",
-              "kind": "throw",
               "line": 264
             },
             {
-              "in": "load",
-              "kind": "catch",
-              "line": 288
-            },
-            {
-              "in": "load",
+              "in": "importSnapshot",
               "kind": "throw",
-              "line": 289
-            },
-            {
-              "in": "load",
-              "kind": "throw",
-              "line": 294
+              "line": 267
             },
             {
               "in": "load",
               "kind": "catch",
+              "line": 291
+            },
+            {
+              "in": "load",
+              "kind": "throw",
+              "line": 292
+            },
+            {
+              "in": "load",
+              "kind": "throw",
               "line": 297
             },
             {
               "in": "load",
+              "kind": "catch",
+              "line": 300
+            },
+            {
+              "in": "load",
               "kind": "throw",
-              "line": 298
+              "line": 301
             }
           ],
-          "hash": "dbef27e47a98967ac704d811c048583096a2fb50398b992a05858386711adba5",
+          "hash": "b3cdffd2063c3ae317e95a41e37478510e8503fc24c1376111ec8bee21361d43",
           "importOrder": [
+            "src/adapters/local/write-queue.ts",
             "src/types/artifact.ts",
             "src/contracts/artifact-store.ts",
             "src/adapters/local/errors.ts",
@@ -2227,6 +2228,7 @@
           "importsFiles": [
             "src/adapters/local/errors.ts",
             "src/adapters/local/tmp-cleanup.ts",
+            "src/adapters/local/write-queue.ts",
             "src/contracts/artifact-store.ts",
             "src/types/artifact.ts"
           ],
@@ -2237,36 +2239,37 @@
             {
               "in": "update",
               "kind": "throw",
-              "line": 124
+              "line": 127
             },
             {
               "in": "load",
               "kind": "catch",
-              "line": 261
+              "line": 231
             },
             {
               "in": "load",
               "kind": "throw",
-              "line": 262
+              "line": 232
             },
             {
               "in": "load",
               "kind": "throw",
-              "line": 267
+              "line": 237
             },
             {
               "in": "load",
               "kind": "catch",
-              "line": 289
+              "line": 259
             },
             {
               "in": "load",
               "kind": "throw",
-              "line": 290
+              "line": 260
             }
           ],
-          "hash": "a9aed5b77aaeb2517118514c2f9e172a47f5309498deb5f4e229203965dc3812",
+          "hash": "0744336ba7530a2cde829e52375d4b1a25bf2f173ee5c3469ec6c37a55ddddfd",
           "importOrder": [
+            "src/adapters/local/write-queue.ts",
             "src/types/entity.ts",
             "src/contracts/canonical-store.ts",
             "src/adapters/local/errors.ts",
@@ -2275,6 +2278,7 @@
           "importsFiles": [
             "src/adapters/local/errors.ts",
             "src/adapters/local/tmp-cleanup.ts",
+            "src/adapters/local/write-queue.ts",
             "src/contracts/canonical-store.ts",
             "src/types/entity.ts"
           ],
@@ -2308,8 +2312,9 @@
               "line": 208
             }
           ],
-          "hash": "9117f38c1057fa8891ff6620618319c85947198efa1cccfaa37453e7bf3c494c",
+          "hash": "7daf46ff6f3e1c0f48d06f06a74256279fabd0faa2e3e2038bc08dfb3afd7840",
           "importOrder": [
+            "src/adapters/local/write-queue.ts",
             "src/types/index-record.ts",
             "src/contracts/index-store.ts",
             "src/adapters/local/errors.ts",
@@ -2318,6 +2323,7 @@
           "importsFiles": [
             "src/adapters/local/errors.ts",
             "src/adapters/local/tmp-cleanup.ts",
+            "src/adapters/local/write-queue.ts",
             "src/contracts/index-store.ts",
             "src/types/index-record.ts"
           ],
@@ -2328,161 +2334,177 @@
             {
               "in": "constructor",
               "kind": "catch",
-              "line": 174
+              "line": 176
             },
             {
               "in": "constructor",
               "kind": "catch",
-              "line": 178
+              "line": 180
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 234
+              "line": 236
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 249
+              "line": 251
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 279
+              "line": 281
             },
             {
               "in": "trace",
               "kind": "throw",
-              "line": 393
+              "line": 397
             },
             {
-              "in": "rotate",
+              "in": "rotateCommitted",
               "kind": "throw",
-              "line": 660
+              "line": 617
             },
             {
-              "in": "rotate",
+              "in": "rotateCommitted",
               "kind": "throw",
-              "line": 671
+              "line": 628
             },
             {
-              "in": "rotate",
+              "in": "rotateCommitted",
               "kind": "catch",
-              "line": 769
+              "line": 727
             },
             {
-              "in": "rotate",
+              "in": "rotateCommitted",
               "kind": "throw",
-              "line": 782
-            },
-            {
-              "in": "loadArray",
-              "kind": "catch",
-              "line": 808
-            },
-            {
-              "in": "loadArray",
-              "kind": "throw",
-              "line": 809
-            },
-            {
-              "in": "loadArray",
-              "kind": "throw",
-              "line": 825
+              "line": 740
             },
             {
               "in": "loadArray",
               "kind": "catch",
-              "line": 829
+              "line": 766
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 830
+              "line": 767
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 861
-            },
-            {
-              "in": "loadArray",
-              "kind": "throw",
-              "line": 876
+              "line": 783
             },
             {
               "in": "loadArray",
               "kind": "catch",
-              "line": 881
+              "line": 787
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 896
+              "line": 788
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 902
+              "line": 819
+            },
+            {
+              "in": "loadArray",
+              "kind": "throw",
+              "line": 834
+            },
+            {
+              "in": "loadArray",
+              "kind": "catch",
+              "line": 839
+            },
+            {
+              "in": "loadArray",
+              "kind": "throw",
+              "line": 854
+            },
+            {
+              "in": "loadArray",
+              "kind": "throw",
+              "line": 860
             },
             {
               "in": "recoverInterruptedRotation",
               "kind": "throw",
-              "line": 957
+              "line": 915
             },
             {
               "in": "recoverInterruptedRotation",
               "kind": "catch",
-              "line": 960
+              "line": 918
             },
             {
               "in": "dedupActiveAgainstArchive",
               "kind": "catch",
-              "line": 991
+              "line": 949
             },
             {
               "in": "readNdjsonIds",
               "kind": "catch",
-              "line": 1014
+              "line": 972
             },
             {
               "in": "removeFileBestEffort",
               "kind": "catch",
-              "line": 1032
+              "line": 990
             },
             {
               "in": "verifyEventIntegrity",
               "kind": "throw",
-              "line": 1106
+              "line": 1064
             },
             {
               "in": "verifyReceiptIntegrity",
               "kind": "throw",
-              "line": 1120
+              "line": 1078
+            },
+            {
+              "in": "appendLinesAsync",
+              "kind": "catch",
+              "line": 1132
+            },
+            {
+              "in": "appendLinesAsync",
+              "kind": "catch",
+              "line": 1139
+            },
+            {
+              "in": "appendLinesAsync",
+              "kind": "throw",
+              "line": 1142
             },
             {
               "in": "fsyncBestEffortAsync",
               "kind": "catch",
-              "line": 1192
+              "line": 1160
             },
             {
               "in": "fsyncBestEffortAsync",
               "kind": "catch",
-              "line": 1198
+              "line": 1166
             },
             {
               "in": "fsyncBestEffort",
               "kind": "catch",
-              "line": 1245
+              "line": 1213
             },
             {
               "in": "fsyncBestEffort",
               "kind": "catch",
-              "line": 1251
+              "line": 1219
             }
           ],
-          "hash": "0411cc70b25b864013433c027280fb935039500cba700a62cf8bc40212766064",
+          "hash": "4dae884d9de63f0a9a3b354f3b8fa0eb440fd191a68c8f9943a190f9520237fb",
           "importOrder": [
+            "src/adapters/local/write-queue.ts",
             "src/types/provenance-event.ts",
             "src/types/receipt.ts",
             "src/contracts/ledger-store.ts",
@@ -2493,6 +2515,7 @@
           "importsFiles": [
             "src/adapters/local/errors.ts",
             "src/adapters/local/tmp-cleanup.ts",
+            "src/adapters/local/write-queue.ts",
             "src/contracts/ledger-store.ts",
             "src/types/integrity.ts",
             "src/types/provenance-event.ts",
@@ -2511,6 +2534,17 @@
             "src/util/tmp-paths.ts"
           ],
           "path": "src/adapters/local/tmp-cleanup.ts"
+        },
+        {
+          "failurePaths": [
+            {
+              "in": "run",
+              "kind": "throw",
+              "line": 8
+            }
+          ],
+          "hash": "acacf47f98a2068718727048e5eb1343b9ca1e5d80ce2c5e55ab02438c61e395",
+          "path": "src/adapters/local/write-queue.ts"
         },
         {
           "hash": "437a36e53115c0a24ed7135fea9f61674744d94fbab665657f4aa44bee7cd6f7",
@@ -6303,7 +6337,7 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 116,
+          "reads": 118,
           "where": [
             "caller"
           ],
@@ -6325,13 +6359,13 @@
           "writes": 0
         }
       ],
-      "outsideReads": 118,
+      "outsideReads": 120,
       "outsideWrites": 51,
       "role": "code",
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 160,
+      "testedBy": 162,
       "unresolvedSites": 0
     },
     {
@@ -9219,6 +9253,71 @@
             }
           ],
           "path": "test/kernel.test.ts",
+          "testFramework": "vitest"
+        },
+        {
+          "hash": "024d0b3134c9efef142e7141481475ecc3b99c448d9d4f5d59bd6746fc206cd4",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "afterEach"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "it"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importsFiles": [
+            "src/adapters/local/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "test/local-write-order.test.ts",
+          "testFramework": "vitest"
+        },
+        {
+          "hash": "6d6522eeb7b0fd261ca33950a061ec308f9d2f8e00f92c9c24cb02ee798a90d8",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "it"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importsFiles": [
+            "src/adapters/local/index.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "test/local-write-rollback.test.ts",
           "testFramework": "vitest"
         },
         {
@@ -15019,12 +15118,12 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 101
+          "files": 102
         },
         {
           "boundary": "test",
           "depth": 0,
-          "files": 167
+          "files": 169
         },
         {
           "boundary": "dashboard",
@@ -15545,6 +15644,20 @@
         {
           "job": "test",
           "matched": true,
+          "path": "test/local-write-order.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "test",
+          "matched": true,
+          "path": "test/local-write-rollback.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "test",
+          "matched": true,
           "path": "test/mcp-tool-hints-complete.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -16302,7 +16415,7 @@
           }
         }
       ],
-      "runsCount": 178,
+      "runsCount": 180,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -16319,7 +16432,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 166,
+          "files": 168,
           "job": "test",
           "junit": true,
           "runner": "vitest",
@@ -16409,7 +16522,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 101
+          "files": 102
         }
       ],
       "readers": [],
@@ -16769,7 +16882,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 101
+          "files": 102
         }
       ],
       "readers": [],
@@ -17006,12 +17119,12 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 101
+          "files": 102
         },
         {
           "boundary": "test",
           "depth": 0,
-          "files": 167
+          "files": 169
         },
         {
           "boundary": "dashboard",
@@ -17461,6 +17574,20 @@
           "job": "release",
           "matched": true,
           "path": "test/kernel.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "release",
+          "matched": true,
+          "path": "test/local-write-order.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "release",
+          "matched": true,
+          "path": "test/local-write-rollback.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
         },
@@ -18214,7 +18341,7 @@
           "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 168,
+      "runsCount": 170,
       "secrets": [
         "GITHUB_TOKEN"
       ],
@@ -18241,7 +18368,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 166,
+          "files": 168,
           "job": "release",
           "runner": "vitest",
           "step": "Test",
@@ -18424,7 +18551,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 101
+          "files": 102
         }
       ],
       "readers": [],
@@ -18496,7 +18623,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 85
+          "files": 86
         }
       ],
       "readers": [],
@@ -18561,7 +18688,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 78
+          "files": 79
         }
       ],
       "readers": [],
@@ -18606,7 +18733,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 78
+          "files": 79
         }
       ],
       "readers": [],
@@ -18684,8 +18811,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "b42939894c4724cc68845c4f2c392017c9aef4c7",
-    "tracked": 459
+    "commit": "279af336b96bb034f1a0defbbd703f57be709f16",
+    "tracked": 462
   },
   "landings": [
     {
@@ -22151,6 +22278,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 181,
+  "testFiles": 183,
   "unassigned": []
 }

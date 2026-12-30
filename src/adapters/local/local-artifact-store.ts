@@ -1,3 +1,4 @@
+import { WriteQueue } from './write-queue.js';
 import { randomUUID, createHash } from 'node:crypto';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { writeFile, rename, unlink } from 'node:fs/promises';
@@ -35,7 +36,7 @@ export class LocalArtifactStore implements ArtifactStore {
     private readonly metaPath: string;
     private readonly contentDir: string;
     private artifacts: Map<string, Artifact>;
-    private writeChain: Promise<void> = Promise.resolve();
+    private readonly writes = new WriteQueue();
 
     constructor(dataDir: string) {
         mkdirSync(dataDir, { recursive: true });
@@ -118,65 +119,66 @@ export class LocalArtifactStore implements ArtifactStore {
     }
 
     async ingest(input: ArtifactIngestInput): Promise<Artifact> {
-        const contentHash = createHash('sha256').update(input.content).digest('hex');
+        return this.writes.run(async () => {
+            const contentHash = createHash('sha256').update(input.content).digest('hex');
 
-        // Determine version — count existing artifacts with the same filename
-        const existing = Array.from(this.artifacts.values()).filter(
-            (a) => a.filename === input.filename,
-        );
-        const version = existing.length + 1;
+            // Determine version — count existing artifacts with the same filename
+            const existing = Array.from(this.artifacts.values()).filter(
+                (a) => a.filename === input.filename,
+            );
+            const version = existing.length + 1;
 
-        const artifact: Artifact = {
-            id: randomUUID(),
-            filename: input.filename,
-            contentHash,
-            mimeType: input.mimeType,
-            sizeBytes: input.content.length,
-            version,
-            storagePath: join(this.contentDir, contentHash),
-            ingestedAt: new Date().toISOString(),
-            owner: 'artifact',
-        };
+            const artifact: Artifact = {
+                id: randomUUID(),
+                filename: input.filename,
+                contentHash,
+                mimeType: input.mimeType,
+                sizeBytes: input.content.length,
+                version,
+                storagePath: join(this.contentDir, contentHash),
+                ingestedAt: new Date().toISOString(),
+                owner: 'artifact',
+            };
 
-        // Write content by hash — content-addressed, deduplicates identical content.
-        //
-        // STORES-R2-005: write atomically via tmp + rename so a crash
-        // mid-write does not leave a partial content file. The pre-fix
-        // plain `writeFileSync(contentPath, ...)` left an orphan partial
-        // file if the process died after `writeFileSync` opened/truncated
-        // the target but before it finished writing. The metadata persist
-        // path is already atomic — this brings the content write into
-        // symmetry. On failure we unlink the tmp file (best-effort) so no
-        // `.tmp` orphan accumulates and rethrow so the caller sees the
-        // failure (matches the previous semantics).
-        //
-        // STORES-B-001 (Wave A4): the tmp path now embeds process.pid and
-        // a random suffix so two processes ingesting the same content
-        // concurrently never race on the same tmp file. The dedup gate
-        // (`if (!existsSync(contentPath))`) still wins on the final path —
-        // content addressing means both writers produce byte-identical
-        // bytes anyway, so the loser's renameSync is harmless.
-        const contentPath = join(this.contentDir, contentHash);
-        if (!existsSync(contentPath)) {
-            const tmpContentPath = buildRandomTmpPath(contentPath);
-            try {
-                await writeFile(tmpContentPath, input.content);
-                await rename(tmpContentPath, contentPath);
-            } catch (err) {
+            // Write content by hash — content-addressed, deduplicates identical content.
+            //
+            // STORES-R2-005: write atomically via tmp + rename so a crash
+            // mid-write does not leave a partial content file. The pre-fix
+            // plain `writeFileSync(contentPath, ...)` left an orphan partial
+            // file if the process died after `writeFileSync` opened/truncated
+            // the target but before it finished writing. The metadata persist
+            // path is already atomic — this brings the content write into
+            // symmetry. On failure we unlink the tmp file (best-effort) so no
+            // `.tmp` orphan accumulates and rethrow so the caller sees the
+            // failure (matches the previous semantics).
+            //
+            // STORES-B-001 (Wave A4): the tmp path now embeds process.pid and
+            // a random suffix so two processes ingesting the same content
+            // concurrently never race on the same tmp file. The dedup gate
+            // (`if (!existsSync(contentPath))`) still wins on the final path —
+            // content addressing means both writers produce byte-identical
+            // bytes anyway, so the loser's renameSync is harmless.
+            const contentPath = join(this.contentDir, contentHash);
+            if (!existsSync(contentPath)) {
+                const tmpContentPath = buildRandomTmpPath(contentPath);
                 try {
-                    if (existsSync(tmpContentPath)) {
-                        await unlink(tmpContentPath);
+                    await writeFile(tmpContentPath, input.content);
+                    await rename(tmpContentPath, contentPath);
+                } catch (err) {
+                    try {
+                        if (existsSync(tmpContentPath)) {
+                            await unlink(tmpContentPath);
+                        }
+                    } catch {
+                        // Cleanup is best-effort. The primary error wins.
                     }
-                } catch {
-                    // Cleanup is best-effort. The primary error wins.
+                    throw err;
                 }
-                throw err;
             }
-        }
 
-        this.artifacts.set(artifact.id, artifact);
-        await this.persist();
-        return artifact;
+            await this.persist(artifact);
+            return artifact;
+        });
     }
 
     async versions(filename: string): Promise<Artifact[]> {
@@ -208,74 +210,75 @@ export class LocalArtifactStore implements ArtifactStore {
      * different storagePath values.
      */
     async importSnapshot(metadata: Artifact, content: Buffer): Promise<Artifact> {
-        if (!isValidContentHash(metadata.contentHash)) {
-            throw new InvalidContentHashError(String(metadata.contentHash));
-        }
-
-        const existing = this.artifacts.get(metadata.id);
-        if (existing) {
-            // STORES-B-003: assert content equality between existing and
-            // incoming, excluding owner (store-stamped) and storagePath
-            // (intentionally rewritten on import).
-            const existingComparable = {
-                ...(existing as unknown as Record<string, unknown>),
-                storagePath: undefined,
-            };
-            const incomingComparable = {
-                ...(metadata as unknown as Record<string, unknown>),
-                storagePath: undefined,
-            };
-            assertContentMatch(
-                'artifact',
-                metadata.id,
-                existingComparable,
-                incomingComparable,
-            );
-            return existing;
-        }
-
-        // Write content by hash — safe to join now that we've validated the hash shape.
-        //
-        // V1-004 fix (Wave A3 fix-up): mirror the STORES-R2-005 atomic
-        // tmp+rename pattern that ingest() uses. Pre-fix this sibling
-        // helper still used plain `writeFileSync(contentPath, content)`,
-        // which leaves an orphan partial file if the process dies after
-        // writeFileSync opens/truncates the target but before it finishes
-        // writing. The restore path now matches the ingest path: write to
-        // tmp, rename atomically, clean up tmp on failure.
-        //
-        // STORES-B-001 (Wave A4): tmp path uses random suffix so a
-        // concurrent restore in a sibling process cannot race on the
-        // same tmp file.
-        const contentPath = join(this.contentDir, metadata.contentHash);
-        if (!existsSync(contentPath)) {
-            const tmpContentPath = buildRandomTmpPath(contentPath);
-            try {
-                await writeFile(tmpContentPath, content);
-                await rename(tmpContentPath, contentPath);
-            } catch (err) {
-                try {
-                    if (existsSync(tmpContentPath)) {
-                        await unlink(tmpContentPath);
-                    }
-                } catch {
-                    // Cleanup is best-effort. The primary error wins.
-                }
-                throw err;
+        return this.writes.run(async () => {
+            if (!isValidContentHash(metadata.contentHash)) {
+                throw new InvalidContentHashError(String(metadata.contentHash));
             }
-        }
 
-        // Preserve original metadata including ID; rewrite storagePath to the
-        // current cluster's contentDir so the restored artifact is reachable.
-        const artifact: Artifact = {
-            ...metadata,
-            storagePath: contentPath,
-            owner: 'artifact',
-        };
+            const existing = this.artifacts.get(metadata.id);
+            if (existing) {
+                // STORES-B-003: assert content equality between existing and
+                // incoming, excluding owner (store-stamped) and storagePath
+                // (intentionally rewritten on import).
+                const existingComparable = {
+                    ...(existing as unknown as Record<string, unknown>),
+                    storagePath: undefined,
+                };
+                const incomingComparable = {
+                    ...(metadata as unknown as Record<string, unknown>),
+                    storagePath: undefined,
+                };
+                assertContentMatch(
+                    'artifact',
+                    metadata.id,
+                    existingComparable,
+                    incomingComparable,
+                );
+                return existing;
+            }
 
-        this.artifacts.set(artifact.id, artifact);
-        await this.persist();
-        return artifact;
+            // Write content by hash — safe to join now that we've validated the hash shape.
+            //
+            // V1-004 fix (Wave A3 fix-up): mirror the STORES-R2-005 atomic
+            // tmp+rename pattern that ingest() uses. Pre-fix this sibling
+            // helper still used plain `writeFileSync(contentPath, content)`,
+            // which leaves an orphan partial file if the process dies after
+            // writeFileSync opens/truncates the target but before it finishes
+            // writing. The restore path now matches the ingest path: write to
+            // tmp, rename atomically, clean up tmp on failure.
+            //
+            // STORES-B-001 (Wave A4): tmp path uses random suffix so a
+            // concurrent restore in a sibling process cannot race on the
+            // same tmp file.
+            const contentPath = join(this.contentDir, metadata.contentHash);
+            if (!existsSync(contentPath)) {
+                const tmpContentPath = buildRandomTmpPath(contentPath);
+                try {
+                    await writeFile(tmpContentPath, content);
+                    await rename(tmpContentPath, contentPath);
+                } catch (err) {
+                    try {
+                        if (existsSync(tmpContentPath)) {
+                            await unlink(tmpContentPath);
+                        }
+                    } catch {
+                        // Cleanup is best-effort. The primary error wins.
+                    }
+                    throw err;
+                }
+            }
+
+            // Preserve original metadata including ID; rewrite storagePath to the
+            // current cluster's contentDir so the restored artifact is reachable.
+            const artifact: Artifact = {
+                ...metadata,
+                storagePath: contentPath,
+                owner: 'artifact',
+            };
+
+            await this.persist(artifact);
+            return artifact;
+        });
     }
 
     private load(): Map<string, Artifact> {
@@ -299,14 +302,11 @@ export class LocalArtifactStore implements ArtifactStore {
         }
     }
 
-    private persist(): Promise<void> {
-        const payload = JSON.stringify(Array.from(this.artifacts.values()), null, 2);
-        const task = this.writeChain.then(async () => {
-            const tmpPath = buildRandomTmpPath(this.metaPath);
-            await writeFile(tmpPath, payload);
-            await rename(tmpPath, this.metaPath);
-        });
-        this.writeChain = task.catch(() => {});
-        return task;
+    private persist(artifact: Artifact): Promise<void> {
+        const payload = JSON.stringify([...this.artifacts.values(), artifact], null, 2);
+        const tmpPath = buildRandomTmpPath(this.metaPath);
+        return writeFile(tmpPath, payload)
+            .then(() => rename(tmpPath, this.metaPath))
+            .then(() => { this.artifacts.set(artifact.id, artifact); });
     }
 }
