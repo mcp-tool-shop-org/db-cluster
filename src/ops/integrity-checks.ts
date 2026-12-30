@@ -32,31 +32,50 @@ import type { Receipt } from '../types/receipt.js';
 import { computeIntegrityHash } from '../types/integrity.js';
 import { mapConcurrent } from '../util/concurrency.js';
 
-/**
- * Shared per-run check context for doctor()/verify() so ledger events and
- * receipts are loaded once per run instead of redundantly across checks.
- */
-export interface IntegrityCheckContext {
-    getEvents(stores: ClusterStores): Promise<ProvenanceEvent[]>;
-    getReceipts(stores: ClusterStores): Promise<Receipt[]>;
+// Diagnostics must verify every record, but only the tail sample and
+// receipt/command identifiers need to outlive their page.
+interface Scan<T> {
+    sample: T[];
+    total: number;
+    stamped: number;
+    issues: string[];
+    pairs: Pick<Receipt, 'id' | 'commandId'>[];
 }
 
-export function createIntegrityCheckContext(): IntegrityCheckContext {
-    let eventsPromise: Promise<ProvenanceEvent[]> | undefined;
-    let receiptsPromise: Promise<Receipt[]> | undefined;
+async function scanLedger<T extends ProvenanceEvent | Receipt>(
+    read: (page: { limit: number; offset: number }) => Promise<T[]>,
+    kind: 'event' | 'receipt', sampleLimit: number,
+): Promise<Scan<T>> {
+    const scan: Scan<T> = { sample: [], total: 0, stamped: 0, issues: [], pairs: [] };
+    let previous: string | undefined;
+    const limit = 256;
+    for (;;) {
+        const page = await read({ limit, offset: scan.total });
+        scan.total += page.length;
+        scan.issues.push(...checkIntegrityChain(page as unknown as IntegrityRecord[], kind, previous));
+        for (const row of page) {
+            if (typeof row.integrityHash === 'string' && row.integrityHash) {
+                previous = row.integrityHash;
+                scan.stamped++;
+            }
+            if (kind === 'receipt' && 'commandId' in row) scan.pairs.push({ id: row.id, commandId: row.commandId });
+        }
+        scan.sample = sampleLimit > 0 ? scan.sample.concat(page).slice(-sampleLimit) : [];
+        if (page.length < limit) return scan;
+    }
+}
+
+export interface IntegrityCheckContext {
+    getEvents(stores: ClusterStores): Promise<Scan<ProvenanceEvent>>;
+    getReceipts(stores: ClusterStores): Promise<Scan<Receipt>>;
+}
+
+export function createIntegrityCheckContext(sampleLimit = 100): IntegrityCheckContext {
+    let events: Promise<Scan<ProvenanceEvent>> | undefined;
+    let receipts: Promise<Scan<Receipt>> | undefined;
     return {
-        getEvents(stores: ClusterStores): Promise<ProvenanceEvent[]> {
-            if (!eventsPromise) {
-                eventsPromise = stores.ledger.listEvents({});
-            }
-            return eventsPromise;
-        },
-        getReceipts(stores: ClusterStores): Promise<Receipt[]> {
-            if (!receiptsPromise) {
-                receiptsPromise = stores.ledger.listReceipts({});
-            }
-            return receiptsPromise;
-        },
+        getEvents: stores => events ??= scanLedger(page => stores.ledger.listEvents(page), 'event', sampleLimit),
+        getReceipts: stores => receipts ??= scanLedger(page => stores.ledger.listReceipts(page), 'receipt', sampleLimit),
     };
 }
 
@@ -168,10 +187,10 @@ export interface IntegrityRecord {
  * @param kind     'event' | 'receipt' — used only for diagnostic messages.
  * @returns        Array of human-readable violation strings (empty == intact).
  */
-export function checkIntegrityChain(records: IntegrityRecord[], kind: 'event' | 'receipt'): string[] {
+export function checkIntegrityChain(records: IntegrityRecord[], kind: 'event' | 'receipt', previous?: string): string[] {
     const issues: string[] = [];
-    let prevStampedHash: string | undefined;
-    let seenStamped = false;
+    let prevStampedHash = previous;
+    let seenStamped = previous !== undefined;
 
     for (const record of records) {
         const stored = record.integrityHash;
@@ -355,26 +374,11 @@ export async function checkLedgerIntegrityChain(
     ctx?: IntegrityCheckContext,
 ): Promise<HealthCheck> {
     try {
-        const [events, receipts] = await Promise.all([
-            ctx ? ctx.getEvents(stores) : stores.ledger.listEvents({}),
-            ctx ? ctx.getReceipts(stores) : stores.ledger.listReceipts({}),
-        ]);
-
-        const eventIssues = checkIntegrityChain(
-            events as unknown as IntegrityRecord[],
-            'event',
-        );
-        const receiptIssues = checkIntegrityChain(
-            receipts as unknown as IntegrityRecord[],
-            'receipt',
-        );
-
-        const totalRecords = events.length + receipts.length;
-        const stampedRecords =
-            events.filter((e) => typeof e.integrityHash === 'string' && e.integrityHash.length > 0).length +
-            receipts.filter((r) => typeof r.integrityHash === 'string' && r.integrityHash.length > 0).length;
-
-        const issues = [...eventIssues, ...receiptIssues];
+        const context = ctx ?? createIntegrityCheckContext();
+        const [events, receipts] = await Promise.all([context.getEvents(stores), context.getReceipts(stores)]);
+        const totalRecords = events.total + receipts.total;
+        const stampedRecords = events.stamped + receipts.stamped;
+        const issues = [...events.issues, ...receipts.issues];
 
         if (issues.length > 0) {
             return {
@@ -415,7 +419,7 @@ export async function checkLedgerIntegrityChain(
             status: 'healthy',
             severity: 'info',
             message:
-                `Ledger integrity intact: ${events.length} event(s) + ${receipts.length} receipt(s) ` +
+                `Ledger integrity intact: ${events.total} event(s) + ${receipts.total} receipt(s) ` +
                 `hash correctly and form an unbroken prevHash chain.`,
             repairAvailable: false,
         };
@@ -457,7 +461,7 @@ export async function checkCommandReceiptBijection(
     ctx?: IntegrityCheckContext,
 ): Promise<HealthCheck> {
     try {
-        const receipts = ctx ? await ctx.getReceipts(stores) : await stores.ledger.listReceipts({});
+        const receipts = (await (ctx ?? createIntegrityCheckContext()).getReceipts(stores)).pairs;
         let commands: Command[] = [];
         try {
             commands = commandQueue.list();
@@ -598,7 +602,7 @@ export async function checkProvenanceReferencesValid(
     ctx?: IntegrityCheckContext,
 ): Promise<HealthCheck> {
     try {
-        const allEvents = ctx ? await ctx.getEvents(stores) : await stores.ledger.listEvents({ limit });
+        const allEvents = ctx ? (await ctx.getEvents(stores)).sample : await stores.ledger.listEvents({ limit });
         const events = ctx && allEvents.length > limit ? allEvents.slice(-limit) : allEvents;
         const verifiable = events.filter(
             (e) => (e.subjectStore === 'canonical' || e.subjectStore === 'artifact') && Boolean(e.subjectId),
@@ -681,7 +685,7 @@ export async function checkReceiptsProvenanceValid(
     ctx?: IntegrityCheckContext,
 ): Promise<HealthCheck> {
     try {
-        const allReceipts = ctx ? await ctx.getReceipts(stores) : await stores.ledger.listReceipts({ limit });
+        const allReceipts = ctx ? (await ctx.getReceipts(stores)).sample : await stores.ledger.listReceipts({ limit });
         const receipts = ctx && allReceipts.length > limit ? allReceipts.slice(-limit) : allReceipts;
         const withEvent = receipts.filter((r) => Boolean(r.provenanceEventId));
 

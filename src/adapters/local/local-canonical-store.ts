@@ -212,7 +212,7 @@ export class LocalCanonicalStore implements CanonicalStore {
     async importSnapshotBatch(entities: readonly Entity[]): Promise<Entity[]> {
         if (entities.length === 0) return [];
         const imported: Entity[] = [];
-        let dirty = false;
+        const staged = new Map<string, Entity[]>();
         for (const entity of entities) {
             const incomingVersion =
                 typeof entity.version === 'number' && Number.isFinite(entity.version)
@@ -223,7 +223,7 @@ export class LocalCanonicalStore implements CanonicalStore {
                 version: incomingVersion,
                 owner: 'canonical',
             };
-            const versions = this.entities.get(entity.id);
+            const versions = staged.get(entity.id) ?? this.entities.get(entity.id)?.slice();
             if (versions) {
                 const existing = versions.find((e) => e.version === incomingVersion);
                 if (existing) {
@@ -238,16 +238,15 @@ export class LocalCanonicalStore implements CanonicalStore {
                 }
                 versions.push(snapshot);
                 versions.sort((a, b) => a.version - b.version);
-                dirty = true;
+                staged.set(entity.id, versions);
                 imported.push(snapshot);
             } else {
-                this.entities.set(snapshot.id, [snapshot]);
-                dirty = true;
+                staged.set(snapshot.id, [snapshot]);
                 imported.push(snapshot);
             }
         }
-        if (dirty) {
-            await this.persist();
+        if (staged.size) {
+            await this.persist(staged);
         }
         return imported;
     }
@@ -292,16 +291,14 @@ export class LocalCanonicalStore implements CanonicalStore {
         }
     }
 
-    private persist(): Promise<void> {
-        const arr: Entity[] = [];
-        for (const versions of this.entities.values()) {
-            for (const e of versions) arr.push(e);
-        }
-        const payload = JSON.stringify(arr, null, 2);
+    private persist(staged?: Map<string, Entity[]>): Promise<void> {
         const task = this.writeChain.then(async () => {
+            const view = staged ? new Map([...this.entities, ...staged]) : this.entities;
+            const payload = JSON.stringify([...view.values()].flat(), null, 2);
             const tmpPath = buildRandomTmpPath(this.filePath);
             await writeFile(tmpPath, payload);
             await rename(tmpPath, this.filePath);
+            if (staged) for (const [id, versions] of staged) this.entities.set(id, versions);
         });
         this.writeChain = task.catch(() => {});
         return task;

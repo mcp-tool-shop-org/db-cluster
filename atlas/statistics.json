@@ -118,7 +118,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 2,
+      "qualifyingSourceCommits": 3,
       "rebaseline": null
     },
     {
@@ -172,7 +172,7 @@
       },
       {
         "commits": 20,
-        "lines": 297,
+        "lines": 308,
         "path": ".github/workflows/ci.yml"
       },
       {
@@ -311,8 +311,8 @@
         "path": ".verifier-outputs/v3-wave-a4-invariant-test-completeness.json"
       },
       {
-        "commits": 13,
-        "lines": 73,
+        "commits": 14,
+        "lines": 81,
         "path": "CHANGELOG.md"
       },
       {
@@ -377,7 +377,7 @@
       },
       {
         "commits": 13,
-        "lines": 609,
+        "lines": 592,
         "path": "atlas/README.md"
       },
       {
@@ -387,17 +387,17 @@
       },
       {
         "commits": 13,
-        "lines": 3562,
+        "lines": 3479,
         "path": "atlas/page.json"
       },
       {
         "commits": 13,
-        "lines": 8695,
+        "lines": 9468,
         "path": "atlas/statistics.json"
       },
       {
         "commits": 13,
-        "lines": 44719,
+        "lines": 45024,
         "path": "atlas/structure.json"
       },
       {
@@ -551,13 +551,13 @@
         "path": "examples/sdk/README.md"
       },
       {
-        "commits": 26,
-        "lines": 9468,
+        "commits": 27,
+        "lines": 9472,
         "path": "package-lock.json"
       },
       {
-        "commits": 23,
-        "lines": 74,
+        "commits": 24,
+        "lines": 76,
         "path": "package.json"
       },
       {
@@ -696,8 +696,8 @@
         "path": "site/src/pages/index.astro"
       },
       {
-        "commits": 1,
-        "lines": 8,
+        "commits": 2,
+        "lines": 10,
         "path": "site/src/site-config.ts"
       },
       {
@@ -1551,9 +1551,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-29T23:21:06.061Z",
+  "generatedAt": "2026-12-30T00:27:37.283Z",
   "generatedFrom": {
-    "commit": "2cb440faf20a507dfa489a22db1c359a3bfa52a8"
+    "commit": "b42939894c4724cc68845c4f2c392017c9aef4c7"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -1644,9 +1644,9 @@
     {
       "a": "package-lock.json",
       "b": "package.json",
-      "either": 24,
-      "shared": 16,
-      "strength": 0.666667
+      "either": 25,
+      "shared": 17,
+      "strength": 0.68
     },
     {
       "a": "src/cli.ts",
@@ -1666,16 +1666,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-29T18:13:59-05:00",
-    "inScopeFiles": 463,
+    "headDate": "2026-12-29T18:38:49-05:00",
+    "inScopeFiles": 464,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 82,
+    "qualifyingCommits": 83,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-02T23:13:59.000Z",
+    "since": "2026-07-02T23:38:49.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
