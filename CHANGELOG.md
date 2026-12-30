@@ -2,6 +2,11 @@
 
 All notable user-facing changes to db-cluster. This project follows [semantic versioning](https://semver.org).
 
+## 3.1.2 - 2026-12-29
+
+### Fixed
+- **CLI backup/restore cluster verification, ledger migration & rotation recovery (`#87`, `#88`):** Fixed cluster verification across CLI backup/restore, preserved legacy JSON arrays during local ledger append/migration, hardened batch restore atomicity so memory and disk stay consistent on failure, and enforced safe write ordering and rotation recovery (`98.25%` changed-line coverage; WS05 verified `0 P0 / 0 P1`).
+
 ## 3.1.1 - 2026-12-29
 
 ### Security & Reliability

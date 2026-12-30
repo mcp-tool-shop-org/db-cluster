@@ -112,9 +112,6 @@
         },
         {
           "hash": "58c0080aff28275de17b2dec60ce44643c7f43ca2da7de72975288b95d23c725",
-          "importsFiles": [
-            "src/dashboard/dashboard-model.ts"
-          ],
           "path": "dashboard/lib/apply-redaction.d.ts"
         },
         {
@@ -148,7 +145,7 @@
       "globs": [
         "dashboard/**"
       ],
-      "importConfidence": "full",
+      "importConfidence": "low",
       "name": "dashboard",
       "origin": "authored",
       "role": "code",
@@ -156,7 +153,14 @@
         "vitest"
       ],
       "testedBy": 3,
-      "unresolvedSites": 0
+      "unresolvedNamed": [
+        {
+          "path": "dashboard/lib/apply-redaction.d.ts",
+          "specifier": "../../dist/dashboard/dashboard-model.js",
+          "why": "generated"
+        }
+      ],
+      "unresolvedSites": 1
     },
     {
       "dynamicReads": 0,
@@ -434,14 +438,6 @@
               "typeOnly": true
             }
           ],
-          "importOrder": [
-            "src/sdk/index.ts",
-            "src/policy/index.ts"
-          ],
-          "importsFiles": [
-            "src/policy/index.ts",
-            "src/sdk/index.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -521,16 +517,6 @@
               "typeOnly": false
             }
           ],
-          "importOrder": [
-            "src/sdk/index.ts",
-            "src/index.ts",
-            "src/unsafe.ts"
-          ],
-          "importsFiles": [
-            "src/index.ts",
-            "src/sdk/index.ts",
-            "src/unsafe.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -608,16 +594,6 @@
               "typeOnly": false
             }
           ],
-          "importOrder": [
-            "src/sdk/index.ts",
-            "src/index.ts",
-            "src/unsafe.ts"
-          ],
-          "importsFiles": [
-            "src/index.ts",
-            "src/sdk/index.ts",
-            "src/unsafe.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -647,9 +623,6 @@
               "typeOnly": false
             }
           ],
-          "importsFiles": [
-            "src/sdk/index.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -674,9 +647,6 @@
               "specifier": "@mcptoolshop/db-cluster/sdk",
               "typeOnly": false
             }
-          ],
-          "importsFiles": [
-            "src/sdk/index.ts"
           ],
           "packages": [
             {
@@ -737,14 +707,6 @@
               "typeOnly": true
             }
           ],
-          "importOrder": [
-            "src/sdk/index.ts",
-            "src/policy/index.ts"
-          ],
-          "importsFiles": [
-            "src/policy/index.ts",
-            "src/sdk/index.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -770,9 +732,6 @@
               "typeOnly": false
             }
           ],
-          "importsFiles": [
-            "src/sdk/index.ts"
-          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -791,7 +750,24 @@
       "origin": "authored",
       "role": "code",
       "testedBy": 0,
-      "unresolvedSites": 0
+      "unresolvedNamed": [
+        {
+          "path": "examples/agent-safe-app-db/index.ts",
+          "specifier": "@mcptoolshop/db-cluster/sdk",
+          "why": "generated"
+        },
+        {
+          "path": "examples/agent-safe-app-db/index.ts",
+          "specifier": "@mcptoolshop/db-cluster/policy",
+          "why": "generated"
+        },
+        {
+          "path": "examples/agent-safe-app-db/index.ts",
+          "specifier": "@mcptoolshop/db-cluster/policy",
+          "why": "generated"
+        }
+      ],
+      "unresolvedSites": 15
     },
     {
       "dynamicReads": 0,
@@ -806,7 +782,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "f36630b571b4903b84e7cc5763973f31c650bdb135366b4320237b9178b2e14c",
+          "hash": "124c9adc470114e9b88900f42b263678e880bdb93028a95b2b70f5b7f233673a",
           "path": "CHANGELOG.md"
         },
         {
@@ -894,11 +870,11 @@
           "path": "eslint.config.mjs"
         },
         {
-          "hash": "4eafd6b53b683b55116d519f8c5824f0f0f6bda6575dcba601e8d8f1ab2707ef",
+          "hash": "e63b02c1eeefba44a414255a4abeccb2ae2e36a738a9327235b4fd3d41c498bd",
           "path": "package-lock.json"
         },
         {
-          "hash": "73ec3bfabc0387818fc0f9c54cbd61596060819e566e566becd1cac287a93c43",
+          "hash": "c5e3c2cb6c41afac283b6c88b0d9c6ddc8f5d12371a39ca3d12374017fc31ff3",
           "path": "package.json"
         },
         {
@@ -1867,7 +1843,7 @@
         },
         {
           "constantOnly": true,
-          "hash": "204318701213b8f7a52f52d066ccae092744df82d32d9072fe8d9dbba6e5bd69",
+          "hash": "47b1f9ee247f76b2aa6563f1985757a0645eb69140ea78c45f2db39a994f66a9",
           "importNames": [
             {
               "form": "import",
@@ -18766,16 +18742,6 @@
   ],
   "edges": [
     {
-      "from": "dashboard",
-      "kind": "file",
-      "to": "src"
-    },
-    {
-      "from": "examples",
-      "kind": "file",
-      "to": "src"
-    },
-    {
       "from": "root",
       "kind": "file",
       "to": "scripts"
@@ -18811,7 +18777,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "279af336b96bb034f1a0defbbd703f57be709f16",
+    "commit": "04f9588ee43575f57d3384e4d3236453004fea44",
     "tracked": 462
   },
   "landings": [
@@ -21977,7 +21943,7 @@
       "path": "package.json",
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "3.1.1"
+      "version": "3.1.2"
     },
     {
       "name": "site",
@@ -22273,7 +22239,7 @@
       "name": "@mcptoolshop/db-cluster",
       "purl": "pkg:npm/%40mcptoolshop/db-cluster",
       "repository": "https://github.com/mcp-tool-shop-org/db-cluster",
-      "version": "3.1.1"
+      "version": "3.1.2"
     }
   ],
   "submodules": [],
