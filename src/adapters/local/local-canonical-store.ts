@@ -1,3 +1,4 @@
+import { WriteQueue } from './write-queue.js';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { writeFile, rename } from 'node:fs/promises';
@@ -34,7 +35,7 @@ export class LocalCanonicalStore implements CanonicalStore {
     private readonly filePath: string;
     /** id → versions ascending by `version` (last element is the latest). */
     private entities: Map<string, Entity[]>;
-    private writeChain: Promise<void> = Promise.resolve();
+    private readonly writes = new WriteQueue();
 
     constructor(dataDir: string) {
         mkdirSync(dataDir, { recursive: true });
@@ -97,45 +98,47 @@ export class LocalCanonicalStore implements CanonicalStore {
     async create(
         input: Omit<Entity, 'id' | 'version' | 'createdAt' | 'updatedAt' | 'owner'>,
     ): Promise<Entity> {
-        const now = new Date().toISOString();
-        // PROV-002: a freshly created entity is its own first version.
-        // Spread first, then stamp generated fields — caller-supplied
-        // id/version/owner (via a raw cast) cannot override the store stamps.
-        const entity: Entity = {
-            ...input,
-            id: randomUUID(),
-            version: 1,
-            createdAt: now,
-            updatedAt: now,
-            owner: 'canonical',
-        };
-        this.entities.set(entity.id, [entity]);
-        await this.persist();
-        return entity;
+        return this.writes.run(async () => {
+            const now = new Date().toISOString();
+            // PROV-002: a freshly created entity is its own first version.
+            // Spread first, then stamp generated fields — caller-supplied
+            // id/version/owner (via a raw cast) cannot override the store stamps.
+            const entity: Entity = {
+                ...input,
+                id: randomUUID(),
+                version: 1,
+                createdAt: now,
+                updatedAt: now,
+                owner: 'canonical',
+            };
+            await this.persist(new Map([[entity.id, [entity]]]));
+            return entity;
+        });
     }
 
     async update(
         id: string,
         patch: Partial<Pick<Entity, 'name' | 'attributes'>>,
     ): Promise<Entity> {
-        const versions = this.entities.get(id);
-        const current = versions && versions.length > 0 ? versions[versions.length - 1] : undefined;
-        if (!current) {
-            throw new Error(`Entity not found: ${id}`);
-        }
-        // PROV-002 APPEND-A-VERSION: build version N+1 from the current latest,
-        // applying the patch. Prior versions are retained immutably — nothing
-        // is mutated or deleted. id / kind / createdAt / owner carry forward;
-        // version increments; updatedAt is restamped.
-        const next: Entity = {
-            ...current,
-            ...patch,
-            version: current.version + 1,
-            updatedAt: new Date().toISOString(),
-        };
-        versions!.push(next);
-        await this.persist();
-        return next;
+        return this.writes.run(async () => {
+            const versions = this.entities.get(id);
+            const current = versions && versions.length > 0 ? versions[versions.length - 1] : undefined;
+            if (!current) {
+                throw new Error(`Entity not found: ${id}`);
+            }
+            // PROV-002 APPEND-A-VERSION: build version N+1 from the current latest,
+            // applying the patch. Prior versions are retained immutably — nothing
+            // is mutated or deleted. id / kind / createdAt / owner carry forward;
+            // version increments; updatedAt is restamped.
+            const next: Entity = {
+                ...current,
+                ...patch,
+                version: current.version + 1,
+                updatedAt: new Date().toISOString(),
+            };
+            await this.persist(new Map([[id, [...versions!, next]]]));
+            return next;
+        });
     }
 
     async listVersions(id: string): Promise<Entity[]> {
@@ -171,84 +174,51 @@ export class LocalCanonicalStore implements CanonicalStore {
      * (id, version) exists but its content DIFFERS from the incoming snapshot.
      */
     async importSnapshot(entity: Entity): Promise<Entity> {
-        // Preserve incoming version; default to 1 for a legacy backup that
-        // predates the version field.
-        const incomingVersion =
-            typeof entity.version === 'number' && Number.isFinite(entity.version)
-                ? entity.version
-                : 1;
-        const snapshot: Entity = {
-            ...entity,
-            version: incomingVersion,
-            owner: 'canonical',
-        };
-
-        const versions = this.entities.get(entity.id);
-        if (versions) {
-            const existing = versions.find((e) => e.version === incomingVersion);
-            if (existing) {
-                // Same (id, version) already present — assert content equality
-                // (tampered-backup detection); idempotent on a true match.
-                assertContentMatch(
-                    'canonical',
-                    `${entity.id}@${incomingVersion}`,
-                    existing as unknown as Record<string, unknown>,
-                    snapshot as unknown as Record<string, unknown>,
-                );
-                return existing;
-            }
-            // New version of a known entity: insert keeping the array ascending.
-            versions.push(snapshot);
-            versions.sort((a, b) => a.version - b.version);
-            await this.persist();
-            return snapshot;
-        }
-
-        this.entities.set(snapshot.id, [snapshot]);
-        await this.persist();
-        return snapshot;
+        return (await this.importSnapshotBatch([entity]))[0];
     }
 
     async importSnapshotBatch(entities: readonly Entity[]): Promise<Entity[]> {
-        if (entities.length === 0) return [];
-        const imported: Entity[] = [];
-        const staged = new Map<string, Entity[]>();
-        for (const entity of entities) {
-            const incomingVersion =
-                typeof entity.version === 'number' && Number.isFinite(entity.version)
-                    ? entity.version
-                    : 1;
-            const snapshot: Entity = {
-                ...entity,
-                version: incomingVersion,
-                owner: 'canonical',
-            };
-            const versions = staged.get(entity.id) ?? this.entities.get(entity.id)?.slice();
-            if (versions) {
-                const existing = versions.find((e) => e.version === incomingVersion);
-                if (existing) {
-                    assertContentMatch(
-                        'canonical',
-                        `${entity.id}@${incomingVersion}`,
-                        existing as unknown as Record<string, unknown>,
-                        snapshot as unknown as Record<string, unknown>,
-                    );
-                    imported.push(existing);
-                    continue;
+        return this.writes.run(async () => {
+            if (entities.length === 0) return [];
+            const imported: Entity[] = [];
+            const staged = new Map<string, Entity[]>();
+            for (const entity of entities) {
+                const incomingVersion =
+                    typeof entity.version === 'number' && Number.isFinite(entity.version)
+                        ? entity.version
+                        : 1;
+                const snapshot: Entity = {
+                    ...entity,
+                    version: incomingVersion,
+                    owner: 'canonical',
+                };
+                const versions = staged.get(entity.id) ?? this.entities.get(entity.id)?.slice();
+                if (versions) {
+                    const existing = versions.find((e) => e.version === incomingVersion);
+                    if (existing) {
+                        assertContentMatch(
+                            'canonical',
+                            `${entity.id}@${incomingVersion}`,
+                            existing as unknown as Record<string, unknown>,
+                            snapshot as unknown as Record<string, unknown>,
+                        );
+                        imported.push(existing);
+                        continue;
+                    }
+                    versions.push(snapshot);
+                    versions.sort((a, b) => a.version - b.version);
+                    staged.set(entity.id, versions);
+                    imported.push(snapshot);
+                } else {
+                    staged.set(snapshot.id, [snapshot]);
+                    imported.push(snapshot);
                 }
-                versions.push(snapshot);
-                versions.sort((a, b) => a.version - b.version);
-                staged.set(entity.id, versions);
-                imported.push(snapshot);
-            } else {
-                staged.set(snapshot.id, [snapshot]);
-                imported.push(snapshot);
             }
-        }
-        if (staged.size) {
-            await this.persist(staged);
-        }
-        return imported;
+            if (staged.size) {
+                await this.persist(staged);
+            }
+            return imported;
+        });
     }
 
     private load(): Map<string, Entity[]> {
@@ -291,16 +261,12 @@ export class LocalCanonicalStore implements CanonicalStore {
         }
     }
 
-    private persist(staged?: Map<string, Entity[]>): Promise<void> {
-        const task = this.writeChain.then(async () => {
-            const view = staged ? new Map([...this.entities, ...staged]) : this.entities;
-            const payload = JSON.stringify([...view.values()].flat(), null, 2);
-            const tmpPath = buildRandomTmpPath(this.filePath);
-            await writeFile(tmpPath, payload);
-            await rename(tmpPath, this.filePath);
-            if (staged) for (const [id, versions] of staged) this.entities.set(id, versions);
-        });
-        this.writeChain = task.catch(() => {});
-        return task;
+    private persist(staged: Map<string, Entity[]>): Promise<void> {
+        const view = new Map([...this.entities, ...staged]);
+        const payload = JSON.stringify([...view.values()].flat(), null, 2);
+        const tmpPath = buildRandomTmpPath(this.filePath);
+        return writeFile(tmpPath, payload)
+            .then(() => rename(tmpPath, this.filePath))
+            .then(() => { this.entities = view; });
     }
 }

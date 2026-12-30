@@ -1,3 +1,4 @@
+import { WriteQueue } from './write-queue.js';
 import { randomUUID } from 'node:crypto';
 import {
     readFileSync,
@@ -7,6 +8,7 @@ import {
     readdirSync,
     renameSync,
     statSync,
+    truncateSync,
     unlinkSync,
     appendFileSync,
     openSync,
@@ -102,7 +104,7 @@ export class LocalLedgerStore implements LedgerStore {
     private readonly eventsById = new Map<string, number>();
     private readonly eventsBySubjectId = new Map<string, ProvenanceEvent[]>();
     private readonly receiptsById = new Map<string, number>();
-    private writeChain: Promise<void> = Promise.resolve();
+    private readonly writes = new WriteQueue();
 
     private eventFor(id: string): ProvenanceEvent | undefined {
         const index = this.eventsById.get(id);
@@ -273,9 +275,9 @@ export class LocalLedgerStore implements LedgerStore {
                         file: tail.file,
                     },
                 });
+                this.appendOneEventSync(recoveryEvent);
                 this.events.push(recoveryEvent);
                 this.indexEvent(recoveryEvent, this.events.length - 1);
-                this.appendOneEventSync(recoveryEvent);
             } catch {
                 // best-effort: stderr is the durable signal even if append
                 // fails (e.g. read-only filesystem)
@@ -286,24 +288,26 @@ export class LocalLedgerStore implements LedgerStore {
     async append(
         event: Omit<ProvenanceEvent, 'id' | 'timestamp' | 'owner' | 'integrityHash' | 'prevHash'>,
     ): Promise<ProvenanceEvent> {
-        // STORES-B-021: spread first, then stamp — caller-supplied id /
-        // timestamp via `as Receipt` cast cannot override the generated
-        // values. The store-side stamps win unconditionally.
-        //
-        // PROV-004: the integrity stamp (prevHash + integrityHash) is applied
-        // AFTER the id/timestamp/owner stamp via stampEventIntegrity, which
-        // reads prevHash from the CURRENT tail of this.events (before the push)
-        // and computes integrityHash over the fully-assembled record.
-        const full = this.stampEventIntegrity({
-            ...event,
-            id: randomUUID(),
-            timestamp: new Date().toISOString(),
-            owner: 'ledger',
+        return this.writes.run(async () => {
+            // STORES-B-021: spread first, then stamp — caller-supplied id /
+            // timestamp via `as Receipt` cast cannot override the generated
+            // values. The store-side stamps win unconditionally.
+            //
+            // PROV-004: the integrity stamp (prevHash + integrityHash) is applied
+            // AFTER the id/timestamp/owner stamp via stampEventIntegrity, which
+            // reads prevHash from the CURRENT tail of this.events (before the push)
+            // and computes integrityHash over the fully-assembled record.
+            const full = this.stampEventIntegrity({
+                ...event,
+                id: randomUUID(),
+                timestamp: new Date().toISOString(),
+                owner: 'ledger',
+            });
+            await this.appendOneEvent(full);
+            this.events.push(full);
+            this.indexEvent(full, this.events.length - 1);
+            return full;
         });
-        this.events.push(full);
-        this.indexEvent(full, this.events.length - 1);
-        await this.appendOneEvent(full);
-        return full;
     }
 
     async getEvent(id: string): Promise<ProvenanceEvent | null> {
@@ -404,27 +408,29 @@ export class LocalLedgerStore implements LedgerStore {
     async appendReceipt(
         receipt: Omit<Receipt, 'id' | 'committedAt' | 'integrityHash' | 'prevHash'>,
     ): Promise<Receipt> {
-        // STORES-B-021 + STORES-B-004 (symmetry): spread first, stamp
-        // generated fields last. A caller bypassing the type via `as Receipt`
-        // cannot inject an id / committedAt that overrides our generated
-        // values. We deliberately do NOT add an `owner` field here — the
-        // Receipt type has no `owner` and adding one is a kernel-domain
-        // change. The pinned test in wave-b1-stores-regression encodes
-        // this decision so future drift surfaces explicitly.
-        //
-        // PROV-004: receipts are a SEPARATE chain from events. prevHash is the
-        // integrityHash of the prior receipt in the receipts file (read from
-        // the current tail of this.receipts before the push); integrityHash is
-        // computed over the fully-assembled receipt.
-        const full = this.stampReceiptIntegrity({
-            ...receipt,
-            id: randomUUID(),
-            committedAt: new Date().toISOString(),
+        return this.writes.run(async () => {
+            // STORES-B-021 + STORES-B-004 (symmetry): spread first, stamp
+            // generated fields last. A caller bypassing the type via `as Receipt`
+            // cannot inject an id / committedAt that overrides our generated
+            // values. We deliberately do NOT add an `owner` field here — the
+            // Receipt type has no `owner` and adding one is a kernel-domain
+            // change. The pinned test in wave-b1-stores-regression encodes
+            // this decision so future drift surfaces explicitly.
+            //
+            // PROV-004: receipts are a SEPARATE chain from events. prevHash is the
+            // integrityHash of the prior receipt in the receipts file (read from
+            // the current tail of this.receipts before the push); integrityHash is
+            // computed over the fully-assembled receipt.
+            const full = this.stampReceiptIntegrity({
+                ...receipt,
+                id: randomUUID(),
+                committedAt: new Date().toISOString(),
+            });
+            await this.appendOneReceipt(full);
+            this.receipts.push(full);
+            this.receiptsById.set(full.id, this.receipts.length - 1);
+            return full;
         });
-        this.receipts.push(full);
-        this.receiptsById.set(full.id, this.receipts.length - 1);
-        await this.appendOneReceipt(full);
-        return full;
     }
 
     async getReceipt(id: string): Promise<Receipt | null> {
@@ -475,80 +481,45 @@ export class LocalLedgerStore implements LedgerStore {
      * backups whose ids collided with live ledger entries.
      */
     async importEvent(event: ProvenanceEvent): Promise<ProvenanceEvent> {
-        // STORES-B-021: spread first, owner-stamp last. Same rationale as
-        // append() — even when callers bypass the Omit<> type via a raw cast,
-        // the store-stamped owner wins.
-        //
-        // PROV-004 restore semantics: this is a RESTORE path, not a fresh
-        // append. The incoming integrityHash + prevHash already commit to the
-        // original content and chain position — we PRESERVE them verbatim
-        // (re-stamping would defeat tamper detection across backup/restore).
-        // We only re-stamp owner='ledger' because that field is store identity,
-        // not event payload — and it is already 'ledger' on any genuine event,
-        // so the committed hash is unaffected.
-        const snapshot: ProvenanceEvent = {
-            ...event,
-            owner: 'ledger',
-        };
-        // Reconcile integrity BEFORE the idempotency / conflict check: verify a
-        // present hash (a tampered backup with a wrong hash throws
-        // LedgerIntegrityError) or compute it when absent (legacy backup). Doing
-        // this first means a legacy hash-less re-import yields the SAME computed
-        // hash as the already-stored copy, so the assertContentMatch idempotency
-        // check below compares equal (STORES-B-003 idempotency preserved); a
-        // genuinely different record still differs in its other fields and is
-        // rejected as a conflict.
-        this.reconcileImportedEventIntegrity(snapshot);
-        const existing = this.eventFor(snapshot.id);
-        if (existing) {
-            assertContentMatch(
-                'ledger.event',
-                snapshot.id,
-                existing as unknown as Record<string, unknown>,
-                snapshot as unknown as Record<string, unknown>,
-            );
-            return existing;
-        }
-        this.events.push(snapshot);
-        this.indexEvent(snapshot, this.events.length - 1);
-        await this.appendOneEvent(snapshot);
-        return snapshot;
+        return (await this.importEventBatch([event]))[0];
     }
 
     async importEventBatch(events: readonly ProvenanceEvent[]): Promise<ProvenanceEvent[]> {
-        if (events.length === 0) return [];
-        const imported: ProvenanceEvent[] = [];
-        const pending = new Map<string, ProvenanceEvent>();
-        const toAppend: ProvenanceEvent[] = [];
-        for (const event of events) {
-            const snapshot: ProvenanceEvent = { ...event, owner: 'ledger' };
-            this.reconcileImportedEventIntegrity(snapshot);
-            const existing = pending.get(snapshot.id) ?? this.eventFor(snapshot.id);
-            if (existing) {
-                assertContentMatch(
-                    'ledger.event',
-                    snapshot.id,
-                    existing as unknown as Record<string, unknown>,
-                    snapshot as unknown as Record<string, unknown>,
+        return this.writes.run(async () => {
+            if (events.length === 0) return [];
+            const imported: ProvenanceEvent[] = [];
+            const pending = new Map<string, ProvenanceEvent>();
+            const toAppend: ProvenanceEvent[] = [];
+            for (const event of events) {
+                const snapshot: ProvenanceEvent = { ...event, owner: 'ledger' };
+                this.reconcileImportedEventIntegrity(snapshot);
+                const existing = pending.get(snapshot.id) ?? this.eventFor(snapshot.id);
+                if (existing) {
+                    assertContentMatch(
+                        'ledger.event',
+                        snapshot.id,
+                        existing as unknown as Record<string, unknown>,
+                        snapshot as unknown as Record<string, unknown>,
+                    );
+                    imported.push(existing);
+                    continue;
+                }
+                pending.set(snapshot.id, snapshot);
+                toAppend.push(snapshot);
+                imported.push(snapshot);
+            }
+            if (toAppend.length > 0) {
+                await this.appendLinesAsync(
+                    this.eventsPath,
+                    toAppend.map((e) => JSON.stringify(e)).join('\n') + '\n',
                 );
-                imported.push(existing);
-                continue;
+                for (const snapshot of toAppend) {
+                    this.events.push(snapshot);
+                    this.indexEvent(snapshot, this.events.length - 1);
+                }
             }
-            pending.set(snapshot.id, snapshot);
-            toAppend.push(snapshot);
-            imported.push(snapshot);
-        }
-        if (toAppend.length > 0) {
-            await this.appendLinesAsync(
-                this.eventsPath,
-                toAppend.map((e) => JSON.stringify(e)).join('\n') + '\n',
-            );
-            for (const snapshot of toAppend) {
-                this.events.push(snapshot);
-                this.indexEvent(snapshot, this.events.length - 1);
-            }
-        }
-        return imported;
+            return imported;
+        });
     }
 
     /**
@@ -560,63 +531,45 @@ export class LocalLedgerStore implements LedgerStore {
      * throws ImportConflictError.
      */
     async importReceipt(receipt: Receipt): Promise<Receipt> {
-        // PROV-004 restore semantics (mirror importEvent): preserve the
-        // incoming integrityHash + prevHash verbatim; verify if present, compute
-        // if absent (legacy backup). A present-but-wrong hash rejects loudly.
-        // Reconcile BEFORE the idempotency / conflict check so a legacy
-        // hash-less re-import compares equal to the already-stored copy.
-        const snapshot: Receipt = { ...receipt };
-        this.reconcileImportedReceiptIntegrity(snapshot);
-        const existing = this.receiptFor(snapshot.id);
-        if (existing) {
-            assertContentMatch(
-                'ledger.receipt',
-                snapshot.id,
-                existing as unknown as Record<string, unknown>,
-                snapshot as unknown as Record<string, unknown>,
-            );
-            return existing;
-        }
-        this.receipts.push(snapshot);
-        this.receiptsById.set(snapshot.id, this.receipts.length - 1);
-        await this.appendOneReceipt(snapshot);
-        return snapshot;
+        return (await this.importReceiptBatch([receipt]))[0];
     }
 
     async importReceiptBatch(receipts: readonly Receipt[]): Promise<Receipt[]> {
-        if (receipts.length === 0) return [];
-        const imported: Receipt[] = [];
-        const pending = new Map<string, Receipt>();
-        const toAppend: Receipt[] = [];
-        for (const receipt of receipts) {
-            const snapshot: Receipt = { ...receipt };
-            this.reconcileImportedReceiptIntegrity(snapshot);
-            const existing = pending.get(snapshot.id) ?? this.receiptFor(snapshot.id);
-            if (existing) {
-                assertContentMatch(
-                    'ledger.receipt',
-                    snapshot.id,
-                    existing as unknown as Record<string, unknown>,
-                    snapshot as unknown as Record<string, unknown>,
+        return this.writes.run(async () => {
+            if (receipts.length === 0) return [];
+            const imported: Receipt[] = [];
+            const pending = new Map<string, Receipt>();
+            const toAppend: Receipt[] = [];
+            for (const receipt of receipts) {
+                const snapshot: Receipt = { ...receipt };
+                this.reconcileImportedReceiptIntegrity(snapshot);
+                const existing = pending.get(snapshot.id) ?? this.receiptFor(snapshot.id);
+                if (existing) {
+                    assertContentMatch(
+                        'ledger.receipt',
+                        snapshot.id,
+                        existing as unknown as Record<string, unknown>,
+                        snapshot as unknown as Record<string, unknown>,
+                    );
+                    imported.push(existing);
+                    continue;
+                }
+                pending.set(snapshot.id, snapshot);
+                toAppend.push(snapshot);
+                imported.push(snapshot);
+            }
+            if (toAppend.length > 0) {
+                await this.appendLinesAsync(
+                    this.receiptsPath,
+                    toAppend.map((r) => JSON.stringify(r)).join('\n') + '\n',
                 );
-                imported.push(existing);
-                continue;
+                for (const snapshot of toAppend) {
+                    this.receipts.push(snapshot);
+                    this.receiptsById.set(snapshot.id, this.receipts.length - 1);
+                }
             }
-            pending.set(snapshot.id, snapshot);
-            toAppend.push(snapshot);
-            imported.push(snapshot);
-        }
-        if (toAppend.length > 0) {
-            await this.appendLinesAsync(
-                this.receiptsPath,
-                toAppend.map((r) => JSON.stringify(r)).join('\n') + '\n',
-            );
-            for (const snapshot of toAppend) {
-                this.receipts.push(snapshot);
-                this.receiptsById.set(snapshot.id, this.receipts.length - 1);
-            }
-        }
-        return imported;
+            return imported;
+        });
     }
 
     /**
@@ -647,10 +600,14 @@ export class LocalLedgerStore implements LedgerStore {
      * archived record still sitting in an active file whose rewrite did not
      * land), then clears the marker. No event is ever dropped.
      *
-     * The pre-existing in-memory snapshot + rollback is preserved: in-memory
-     * state is only mutated after both renames succeed.
+     * Each in-memory collection follows its active file. If a rename
+     * fails after marking, further writes require reopening the store.
      */
     async rotate(beforeTimestamp: string): Promise<RotateResult> {
+        return this.writes.run(async () => this.rotateCommitted(beforeTimestamp));
+    }
+
+    private rotateCommitted(beforeTimestamp: string): RotateResult {
         // AGG-B1-2b: input validation. Pre-fix `rotate('')` and
         // `rotate('not-a-date')` produced silent no-ops or lexicographic
         // surprises because the boundary comparison is a string compare.
@@ -733,10 +690,10 @@ export class LocalLedgerStore implements LedgerStore {
         //   - Remove the marker.
         // A crash at any point after the marker appears is recovered on the
         // next load (the archives are already durable; recovery dedups the
-        // active files against the named archive). The in-memory snapshot +
-        // rollback is preserved: in-memory is only mutated after both renames.
-        const eventsSnapshot = this.events;
-        const receiptsSnapshot = this.receipts;
+        // active files against the named archive). Recovery reads NDJSON.
+        this.migrateBeforeAppend(this.eventsPath);
+        this.migrateBeforeAppend(this.receiptsPath);
+        let marked = false;
         const markerPath = join(this.dataDir, ROTATE_MARKER_FILENAME);
         const eventsTmp = buildRandomTmpPath(this.eventsPath);
         const receiptsTmp = buildRandomTmpPath(this.receiptsPath);
@@ -754,31 +711,32 @@ export class LocalLedgerStore implements LedgerStore {
                     receiptsArchivePath,
                 } satisfies RotateMarker),
             );
+            marked = true;
             this.fsyncBestEffort(markerPath);
             // Commit both active files. If the process dies between these two
             // renames, recovery completes the rotation from the marker.
             renameSync(eventsTmp, this.eventsPath);
+            this.events = retainEvents;
             renameSync(receiptsTmp, this.receiptsPath);
             this.legacyFiles.clear();
             // Both active files now hold only retained records — clear marker.
             this.removeFileBestEffort(markerPath);
             // Only NOW mutate in-memory (both renames succeeded).
-            this.events = retainEvents;
             this.receipts = retainReceipts;
             this.rebuildLookups();
         } catch (err) {
-            // Roll back: in-memory is untouched (we mutate it only after both
-            // renames). Clean up any staged tmp files and the marker so the
-            // store is left exactly as it was pre-rotation. The archive files
-            // are left behind as a harmless recovery artefact (their records
-            // also still live in the active files). Restore the snapshot
-            // defensively in case a partial assignment happened.
-            this.events = eventsSnapshot;
-            this.receipts = receiptsSnapshot;
-            this.rebuildLookups();
             this.removeFileBestEffort(eventsTmp);
             this.removeFileBestEffort(receiptsTmp);
-            this.removeFileBestEffort(markerPath);
+            if (marked) {
+                // Mirror whichever active files were installed. Keep the marker
+                // for constructor recovery and reject even already queued writes.
+                this.rebuildLookups();
+                this.writes.requireRecovery();
+            } else {
+                this.removeFileBestEffort(markerPath);
+                this.removeFileBestEffort(eventsArchivePath);
+                this.removeFileBestEffort(receiptsArchivePath);
+            }
             throw err;
         }
 
@@ -1166,14 +1124,24 @@ export class LocalLedgerStore implements LedgerStore {
         this.fsyncBestEffort(this.eventsPath);
     }
 
-    private appendLinesAsync(targetPath: string, content: string): Promise<void> {
-        const task = this.writeChain.then(async () => {
-            this.migrateBeforeAppend(targetPath);
+    private async appendLinesAsync(targetPath: string, content: string): Promise<void> {
+        this.migrateBeforeAppend(targetPath);
+        const length = existsSync(targetPath) ? statSync(targetPath).size : 0;
+        try {
             await appendFile(targetPath, content);
-            await this.fsyncBestEffortAsync(targetPath);
-        });
-        this.writeChain = task.catch(() => {});
-        return task;
+        } catch (error) {
+            // A short write can leave a valid prefix of a rejected batch.
+            // No other operation can append between the checkpoint and rollback.
+            try {
+                if (existsSync(targetPath) && statSync(targetPath).size > length) {
+                    truncateSync(targetPath, length);
+                }
+            } catch {
+                this.writes.requireRecovery();
+            }
+            throw error;
+        }
+        await this.fsyncBestEffortAsync(targetPath);
     }
 
     private appendOneEvent(event: ProvenanceEvent): Promise<void> {

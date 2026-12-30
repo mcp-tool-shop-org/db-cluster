@@ -140,7 +140,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "src",
-      "qualifyingSourceCommits": 13,
+      "qualifyingSourceCommits": 14,
       "rebaseline": null
     },
     {
@@ -158,7 +158,7 @@
       "confidence": "full",
       "highWater": null,
       "name": "test",
-      "qualifyingSourceCommits": 30,
+      "qualifyingSourceCommits": 31,
       "rebaseline": null
     }
   ],
@@ -376,8 +376,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 13,
-        "lines": 592,
+        "commits": 14,
+        "lines": 615,
         "path": "atlas/README.md"
       },
       {
@@ -386,18 +386,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 13,
-        "lines": 3479,
+        "commits": 14,
+        "lines": 3532,
         "path": "atlas/page.json"
       },
       {
-        "commits": 13,
-        "lines": 9468,
+        "commits": 14,
+        "lines": 9514,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 13,
-        "lines": 45024,
+        "commits": 14,
+        "lines": 45354,
         "path": "atlas/structure.json"
       },
       {
@@ -721,8 +721,8 @@
         "path": "src/adapters/local/local-artifact-store.ts"
       },
       {
-        "commits": 1,
-        "lines": 83,
+        "commits": 2,
+        "lines": 106,
         "path": "src/adapters/local/local-canonical-store.ts"
       },
       {
@@ -731,8 +731,8 @@
         "path": "src/adapters/local/local-index-store.ts"
       },
       {
-        "commits": 5,
-        "lines": 294,
+        "commits": 6,
+        "lines": 329,
         "path": "src/adapters/local/local-ledger-store.ts"
       },
       {
@@ -776,8 +776,8 @@
         "path": "src/adapters/sqlite/sqlite-ledger-store.ts"
       },
       {
-        "commits": 6,
-        "lines": 308,
+        "commits": 7,
+        "lines": 340,
         "path": "src/cli.ts"
       },
       {
@@ -826,8 +826,8 @@
         "path": "src/integrations/repo-knowledge/ingest.ts"
       },
       {
-        "commits": 5,
-        "lines": 299,
+        "commits": 6,
+        "lines": 406,
         "path": "src/kernel/cluster-kernel.ts"
       },
       {
@@ -871,8 +871,8 @@
         "path": "src/mcp/server.ts"
       },
       {
-        "commits": 2,
-        "lines": 171,
+        "commits": 3,
+        "lines": 249,
         "path": "src/ops/backup.ts"
       },
       {
@@ -886,8 +886,8 @@
         "path": "src/ops/errors.ts"
       },
       {
-        "commits": 1,
-        "lines": 206,
+        "commits": 2,
+        "lines": 306,
         "path": "src/ops/integrity-checks.ts"
       },
       {
@@ -911,8 +911,8 @@
         "path": "src/ops/receipt-check.ts"
       },
       {
-        "commits": 1,
-        "lines": 117,
+        "commits": 2,
+        "lines": 142,
         "path": "src/ops/verify.ts"
       },
       {
@@ -1362,6 +1362,11 @@
       },
       {
         "commits": 1,
+        "lines": 154,
+        "path": "test/restore-roundtrip.test.ts"
+      },
+      {
+        "commits": 1,
         "lines": 572,
         "path": "test/round2-concurrency-backup-perf.test.ts"
       },
@@ -1551,9 +1556,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-30T00:27:37.283Z",
+  "generatedAt": "2026-12-30T01:19:40.170Z",
   "generatedFrom": {
-    "commit": "b42939894c4724cc68845c4f2c392017c9aef4c7"
+    "commit": "279af336b96bb034f1a0defbbd703f57be709f16"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -1567,43 +1572,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
@@ -1616,9 +1621,9 @@
     {
       "a": "docs/cli.md",
       "b": "src/cli.ts",
-      "either": 5,
+      "either": 6,
       "shared": 5,
-      "strength": 1
+      "strength": 0.833333
     },
     {
       "a": "docs/cli.md",
@@ -1630,9 +1635,9 @@
     {
       "a": "docs/runbooks/README.md",
       "b": "src/cli.ts",
-      "either": 5,
+      "either": 6,
       "shared": 5,
-      "strength": 1
+      "strength": 0.833333
     },
     {
       "a": "docs/runbooks/README.md",
@@ -1651,9 +1656,9 @@
     {
       "a": "src/cli.ts",
       "b": "test/wave-c1-tests-exit-codes.test.ts",
-      "either": 6,
+      "either": 7,
       "shared": 5,
-      "strength": 0.833333
+      "strength": 0.714286
     }
   ],
   "parameters": {
@@ -1666,16 +1671,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-29T18:38:49-05:00",
-    "inScopeFiles": 464,
+    "headDate": "2026-12-29T19:32:11-05:00",
+    "inScopeFiles": 467,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 83,
+    "qualifyingCommits": 84,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-02T23:38:49.000Z",
+    "since": "2026-07-03T00:32:11.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

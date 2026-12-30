@@ -1,3 +1,4 @@
+import { WriteQueue } from './write-queue.js';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { writeFile, rename } from 'node:fs/promises';
@@ -25,7 +26,7 @@ export class LocalIndexStore implements IndexStore {
     private readonly filePath: string;
     private records: Map<string, IndexRecord>;
     private searchCache: Map<string, CachedSearchText> = new Map();
-    private writeChain: Promise<void> = Promise.resolve();
+    private readonly writes = new WriteQueue();
 
     constructor(dataDir: string) {
         mkdirSync(dataDir, { recursive: true });
@@ -106,49 +107,48 @@ export class LocalIndexStore implements IndexStore {
     async index(
         record: Omit<IndexRecord, 'id' | 'indexedAt' | 'owner'>,
     ): Promise<IndexRecord> {
-        const full: IndexRecord = {
-            id: randomUUID(),
-            ...record,
-            indexedAt: new Date().toISOString(),
-            owner: 'index',
-        };
-        this.records.set(full.id, full);
-        this.searchCache.set(full.id, this.cacheEntryFor(full));
-        await this.persist();
-        return full;
+        return (await this.indexBatch([record]))[0];
     }
 
     async indexBatch(
         records: Omit<IndexRecord, 'id' | 'indexedAt' | 'owner'>[],
     ): Promise<IndexRecord[]> {
-        if (records.length === 0) return [];
-        const now = new Date().toISOString();
-        const created: IndexRecord[] = [];
-        for (const r of records) {
-            const full: IndexRecord = {
-                id: randomUUID(),
-                ...r,
-                indexedAt: now,
-                owner: 'index',
-            };
-            this.records.set(full.id, full);
-            this.searchCache.set(full.id, this.cacheEntryFor(full));
-            created.push(full);
-        }
-        await this.persist();
-        return created;
+        return this.writes.run(async () => {
+            if (records.length === 0) return [];
+            const now = new Date().toISOString();
+            const next = new Map(this.records);
+            const nextCache = new Map(this.searchCache);
+            const created: IndexRecord[] = [];
+            for (const r of records) {
+                const full: IndexRecord = {
+                    id: randomUUID(),
+                    ...r,
+                    indexedAt: now,
+                    owner: 'index',
+                };
+                next.set(full.id, full);
+                nextCache.set(full.id, this.cacheEntryFor(full));
+                created.push(full);
+            }
+            await this.persist(next, nextCache);
+            return created;
+        });
     }
 
     async remove(id: string): Promise<void> {
-        this.records.delete(id);
-        this.searchCache.delete(id);
-        await this.persist();
+        return this.writes.run(async () => {
+            const next = new Map(this.records);
+            const nextCache = new Map(this.searchCache);
+            next.delete(id);
+            nextCache.delete(id);
+            await this.persist(next, nextCache);
+        });
     }
 
     async clear(): Promise<void> {
-        this.records.clear();
-        this.searchCache.clear();
-        await this.persist();
+        return this.writes.run(async () => {
+            await this.persist(new Map(), new Map());
+        });
     }
 
     async count(filter?: Pick<IndexQuery, 'sourceStore' | 'sourceId'>): Promise<number> {
@@ -170,22 +170,22 @@ export class LocalIndexStore implements IndexStore {
      * clear() and the first index() call (STORES-008).
      */
     async replaceAll(records: Omit<IndexRecord, 'id' | 'indexedAt' | 'owner'>[]): Promise<void> {
-        const next = new Map<string, IndexRecord>();
-        const nextCache = new Map<string, CachedSearchText>();
-        const now = new Date().toISOString();
-        for (const r of records) {
-            const full: IndexRecord = {
-                id: randomUUID(),
-                ...r,
-                indexedAt: now,
-                owner: 'index',
-            };
-            next.set(full.id, full);
-            nextCache.set(full.id, this.cacheEntryFor(full));
-        }
-        this.records = next;
-        this.searchCache = nextCache;
-        await this.persist();
+        return this.writes.run(async () => {
+            const next = new Map<string, IndexRecord>();
+            const nextCache = new Map<string, CachedSearchText>();
+            const now = new Date().toISOString();
+            for (const r of records) {
+                const full: IndexRecord = {
+                    id: randomUUID(),
+                    ...r,
+                    indexedAt: now,
+                    owner: 'index',
+                };
+                next.set(full.id, full);
+                nextCache.set(full.id, this.cacheEntryFor(full));
+            }
+            await this.persist(next, nextCache);
+        });
     }
 
     private load(): Map<string, IndexRecord> {
@@ -209,14 +209,14 @@ export class LocalIndexStore implements IndexStore {
         }
     }
 
-    private persist(): Promise<void> {
-        const payload = JSON.stringify(Array.from(this.records.values()), null, 2);
-        const task = this.writeChain.then(async () => {
-            const tmpPath = buildRandomTmpPath(this.filePath);
-            await writeFile(tmpPath, payload);
-            await rename(tmpPath, this.filePath);
-        });
-        this.writeChain = task.catch(() => {});
-        return task;
+    private persist(next: Map<string, IndexRecord>, cache: Map<string, CachedSearchText>): Promise<void> {
+        const payload = JSON.stringify(Array.from(next.values()), null, 2);
+        const tmpPath = buildRandomTmpPath(this.filePath);
+        return writeFile(tmpPath, payload)
+            .then(() => rename(tmpPath, this.filePath))
+            .then(() => {
+                this.records = next;
+                this.searchCache = cache;
+            });
     }
 }
