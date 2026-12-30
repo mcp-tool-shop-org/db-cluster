@@ -1030,7 +1030,8 @@ async function takeAutoSnapshot(operationName: string): Promise<string> {
     const snapshotDir = resolve(CLUSTER_DIR, 'auto-snapshots', `${isoTs}-${safeName}-${randSuffix}`);
     mkdirSync(snapshotDir, { recursive: true });
     const snapshotFile = resolve(snapshotDir, 'cluster-snapshot.json');
-    const data = await backup(stores);
+    const { CommandQueue } = await import('./kernel/command-queue.js');
+    const data = await backup(stores, { commandQueue: new CommandQueue(CLUSTER_DIR), dataDir: CLUSTER_DIR });
     writeFileSync(snapshotFile, JSON.stringify(data, null, 2), 'utf-8');
     return snapshotDir;
 }
@@ -2479,7 +2480,10 @@ program
         // repeat the check after the walk and exit 1. The path goes through
         // as typed, so the message can name a bare filename; the CLI's
         // boundary scrubber hides anything that includes a directory.
+        const { CommandQueue } = await import('./kernel/command-queue.js');
         const data = await backup(stores, {
+            commandQueue: new CommandQueue(CLUSTER_DIR),
+            dataDir: CLUSTER_DIR,
             onProgress: makeProgressRenderer('backup'),
             ...(opts.output ? { outputPath: opts.output, force: !!(opts.force || opts.yes) } : {}),
         });
@@ -2521,15 +2525,22 @@ program
             const got = data === null ? 'null' : Array.isArray(data) ? 'array' : typeof data;
             throw new InvalidBackupError(`expected a backup object, got ${got}`);
         }
+        const { CommandQueue } = await import('./kernel/command-queue.js');
+        const result = await restore(stores, data as import('./ops/backup.js').ClusterBackup, {
+            dryRun: opts.dryRun,
+            dataDir: CLUSTER_DIR,
+            commandQueue: new CommandQueue(CLUSTER_DIR),
+        });
         if (opts.dryRun) {
-            const record = data as Record<string, unknown>;
             const preview = {
-                dryRun: true,
+                ...result,
                 wouldRestore: {
-                    entities: Array.isArray(record.entities) ? record.entities.length : 0,
-                    events: Array.isArray(record.events) ? record.events.length : 0,
-                    receipts: Array.isArray(record.receipts) ? record.receipts.length : 0,
-                    artifacts: Array.isArray(record.artifacts) ? record.artifacts.length : 0,
+                    entities: result.entities.created,
+                    events: result.events.created,
+                    receipts: result.receipts.created,
+                    artifacts: result.artifacts.created,
+                    commands: result.commands?.restored ?? 0,
+                    staging: result.staging?.restored ?? 0,
                 },
             };
             if (opts.json) {
@@ -2538,10 +2549,7 @@ program
                 console.log('Dry run (no mutation performed):');
                 console.log(`  Would restore: ${preview.wouldRestore.entities} entities, ${preview.wouldRestore.events} events, ${preview.wouldRestore.receipts} receipts, ${preview.wouldRestore.artifacts} artifacts`);
             }
-            return;
-        }
-        const result = await restore(stores, data as import('./ops/backup.js').ClusterBackup);
-        if (opts.json) {
+        } else if (opts.json) {
             console.log(JSON.stringify(result, null, 2));
         } else if (!cliQuiet) {
             // Wave C1-Amend fix-up (V2-C1-003): pre-fix the non-JSON
@@ -2551,6 +2559,8 @@ program
             // the canonical summary, then surface per-store errors so
             // operators see the conflict prose.
             console.log(result.summary);
+        }
+        if (!opts.json && !cliQuiet) {
             for (const warning of result.warnings) {
                 process.stderr.write(`Warning: ${warning}\n`);
             }

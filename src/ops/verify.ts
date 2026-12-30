@@ -116,7 +116,7 @@ export interface VerifyOptions {
 export async function verify(stores: ClusterStores, options?: VerifyOptions): Promise<ClusterHealth> {
     const limit = options?.sampleLimit ?? 100;
     const checks: HealthCheck[] = [];
-    const checkCtx = createIntegrityCheckContext();
+    const checkCtx = createIntegrityCheckContext(limit);
     const onProgress = options?.onProgress;
     // 4 legacy checks + 4 new integrity checks (PROV-003).
     const totalSteps = 8;
@@ -157,23 +157,18 @@ export async function verify(stores: ClusterStores, options?: VerifyOptions): Pr
         // Check staleness for canonical entities using an in-memory map built
         // from index records — zero per-entity index.search calls in the loop.
         const entities = await stores.canonical.list({ limit });
-        const canonicalRecords =
-            records.length < limit
-                ? records.filter((r) => r.sourceStore === 'canonical')
-                : await stores.index.search({ sourceStore: 'canonical', limit: 100_000 });
-        const textsByCanonicalId = new Map<string, Set<string>>();
-        for (const rec of canonicalRecords) {
-            let texts = textsByCanonicalId.get(rec.sourceId);
-            if (!texts) {
-                texts = new Set();
-                textsByCanonicalId.set(rec.sourceId, texts);
+        const needed = new Map(entities.map(e => [e.id, e.kind + ': ' + e.name]));
+        const matched = new Set<string>();
+        for (let offset = 0; ; offset += 256) {
+            const page = records.length < limit ? records :
+                await stores.index.search({ sourceStore: 'canonical', limit: 256, offset });
+            for (const rec of page) {
+                if (rec.sourceStore === 'canonical' && needed.get(rec.sourceId) === rec.text) matched.add(rec.sourceId);
             }
-            texts.add(rec.text);
+            if (matched.size === needed.size || records.length < limit || page.length < 256) break;
         }
         for (const entity of entities) {
-            const expectedText = `${entity.kind}: ${entity.name}`;
-            const texts = textsByCanonicalId.get(entity.id);
-            if (!texts || !texts.has(expectedText)) {
+            if (!matched.has(entity.id)) {
                 staleCount++;
             }
         }

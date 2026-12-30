@@ -3,6 +3,7 @@
  * Preserves identity, provenance, mutation history, and policy state.
  */
 
+import { computeIntegrityHash } from '../types/integrity.js';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -114,6 +115,44 @@ export interface BackupOptions {
      * Closes STORES-C-006.
      */
     force?: boolean;
+}
+
+// Keep the fast batch path, isolating a rejected record without dropping
+// unrelated rows or skipping the remaining restore phases.
+async function persistRecords<T extends { id: string }>(
+    items: T[], outcome: { created: number; errors: string[] }, label: string,
+    single: (item: T) => Promise<unknown>, batch?: (items: T[]) => Promise<unknown>,
+): Promise<void> {
+    if (batch) {
+        try {
+            await batch(items);
+            return;
+        } catch (error) {
+            if (items.length === 1) {
+                outcome.created--;
+                outcome.errors.push(label + ' ' + items[0].id + ': ' + String(error));
+                return;
+            }
+            const mid = Math.floor(items.length / 2);
+            await persistRecords(items.slice(0, mid), outcome, label, single, batch);
+            await persistRecords(items.slice(mid), outcome, label, single, batch);
+            return;
+        }
+    }
+    for (const item of items) {
+        try {
+            await single(item);
+        } catch (error) {
+            outcome.created--;
+            outcome.errors.push(label + ' ' + item.id + ': ' + String(error));
+        }
+    }
+}
+
+function validateLedgerHash(item: ProvenanceEvent | Receipt): void {
+    if (item.integrityHash && item.integrityHash !== computeIntegrityHash(item as unknown as Record<string, unknown>)) {
+        throw new Error('Ledger integrity hash mismatch');
+    }
 }
 
 export interface RestoreResult {
@@ -324,7 +363,7 @@ export async function backup(stores: ClusterStores, options?: BackupOptions): Pr
         events,
         receipts,
         commands,
-        staging,
+        staging: staging ?? (options?.commandQueue && options.dataDir ? [] : undefined),
     };
 
     // STORES-C-006: optional library-level atomic write. The overwrite guard ran
@@ -479,13 +518,8 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         const canonicalImportBatch = (
             stores.canonical as { importSnapshotBatch?: (items: Entity[]) => Promise<Entity[]> }
         ).importSnapshotBatch;
-        if (typeof canonicalImportBatch === 'function') {
-            await canonicalImportBatch.call(stores.canonical, toImportEntities);
-        } else {
-            for (const entity of toImportEntities) {
-                await canonicalImport.call(stores.canonical, entity);
-            }
-        }
+        await persistRecords(toImportEntities, result.entities, 'Entity',
+            item => canonicalImport!.call(stores.canonical, item), canonicalImportBatch?.bind(stores.canonical));
     }
 
     // Restore artifacts (from snapshots if available, otherwise metadata-only).
@@ -562,13 +596,16 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         throw new ImportSnapshotNotSupportedError('ledger', 'importEvent');
     }
     const toImportEvents: ProvenanceEvent[] = [];
+    const seenEvents = new Map<string, ProvenanceEvent>();
     for (const event of data.events) {
         try {
-            const existing = await stores.ledger.getEvent(event.id);
+            const existing = seenEvents.get(event.id) ?? await stores.ledger.getEvent(event.id);
             if (existing) {
                 assertContentMatch('ledger-event', event.id, existing as unknown as Record<string, unknown>, event as unknown as Record<string, unknown>);
                 result.events.skipped++;
             } else {
+                validateLedgerHash(event);
+                seenEvents.set(event.id, event);
                 if (!dryRun) {
                     toImportEvents.push(event);
                 }
@@ -584,13 +621,8 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         const ledgerImportEventBatch = (
             stores.ledger as { importEventBatch?: (items: ProvenanceEvent[]) => Promise<ProvenanceEvent[]> }
         ).importEventBatch;
-        if (typeof ledgerImportEventBatch === 'function') {
-            await ledgerImportEventBatch.call(stores.ledger, toImportEvents);
-        } else {
-            for (const event of toImportEvents) {
-                await ledgerImportEvent!.call(stores.ledger, event);
-            }
-        }
+        await persistRecords(toImportEvents, result.events, 'Event',
+            item => ledgerImportEvent!.call(stores.ledger, item), ledgerImportEventBatch?.bind(stores.ledger));
     }
 
     // Restore receipts — same story as events: `appendReceipt()` re-numbers
@@ -600,13 +632,16 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         throw new ImportSnapshotNotSupportedError('ledger', 'importReceipt');
     }
     const toImportReceipts: Receipt[] = [];
+    const seenReceipts = new Map<string, Receipt>();
     for (const receipt of data.receipts) {
         try {
-            const existing = await stores.ledger.getReceipt(receipt.id);
+            const existing = seenReceipts.get(receipt.id) ?? await stores.ledger.getReceipt(receipt.id);
             if (existing) {
                 assertContentMatch('ledger-receipt', receipt.id, existing as unknown as Record<string, unknown>, receipt as unknown as Record<string, unknown>);
                 result.receipts.skipped++;
             } else {
+                validateLedgerHash(receipt);
+                seenReceipts.set(receipt.id, receipt);
                 if (!dryRun) {
                     toImportReceipts.push(receipt);
                 }
@@ -622,13 +657,8 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         const ledgerImportReceiptBatch = (
             stores.ledger as { importReceiptBatch?: (items: Receipt[]) => Promise<Receipt[]> }
         ).importReceiptBatch;
-        if (typeof ledgerImportReceiptBatch === 'function') {
-            await ledgerImportReceiptBatch.call(stores.ledger, toImportReceipts);
-        } else {
-            for (const receipt of toImportReceipts) {
-                await ledgerImportReceipt!.call(stores.ledger, receipt);
-            }
-        }
+        await persistRecords(toImportReceipts, result.receipts, 'Receipt',
+            item => ledgerImportReceipt!.call(stores.ledger, item), ledgerImportReceiptBatch?.bind(stores.ledger));
     }
 
     // Rebuild index after restore (skipped on dry-run).

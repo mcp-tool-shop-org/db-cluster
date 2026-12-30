@@ -2009,62 +2009,71 @@ export class ClusterKernel implements ClusterKernelInterface {
      *   if (stale.length) await kernel.rebuildIndex('ops:admin');
      */
     async listStaleRecords(options?: ListStaleRecordsOptions): Promise<StaleRecord[]> {
-        const allRecords = await this.stores.index.search({
-            sourceStore: options?.sourceStore,
-            sourceId: options?.sourceId,
-            limit: options?.limit ?? 100000,
-            offset: options?.offset,
-        });
-        const filteredRecords = options?.sourceId
-            ? allRecords.filter(
-                  (r) =>
-                      r.sourceId === options.sourceId &&
-                      (!options.sourceStore || r.sourceStore === options.sourceStore),
-              )
-            : allRecords;
+        const stale: StaleRecord[] = [];
+        let remaining = options?.limit ?? Infinity;
+        let offset = options?.offset ?? 0;
+        while (remaining > 0) {
+            const limit = Math.min(remaining, 256);
+            const allRecords = await this.stores.index.search({
+                sourceStore: options?.sourceStore,
+                sourceId: options?.sourceId,
+                limit, offset,
+            });
+            const filteredRecords = options?.sourceId
+                ? allRecords.filter(
+                      (r) =>
+                          r.sourceId === options.sourceId &&
+                          (!options.sourceStore || r.sourceStore === options.sourceStore),
+                  )
+                : allRecords;
 
-        const checked = await mapConcurrent(filteredRecords, 12, async (record): Promise<StaleRecord | null> => {
-            let cause: string | undefined;
+            const checked = await mapConcurrent(filteredRecords, 12, async (record): Promise<StaleRecord | null> => {
+                let cause: string | undefined;
 
-            switch (record.sourceStore) {
-                case 'canonical': {
-                    const entity = await this.stores.canonical.get(record.sourceId);
-                    if (!entity) {
-                        cause = 'Source entity deleted';
-                    } else {
-                        const expectedText = `${entity.kind}: ${entity.name}`;
-                        if (record.text !== expectedText) {
-                            cause = 'Index text does not match current entity state';
+                switch (record.sourceStore) {
+                    case 'canonical': {
+                        const entity = await this.stores.canonical.get(record.sourceId);
+                        if (!entity) {
+                            cause = 'Source entity deleted';
+                        } else {
+                            const expectedText = `${entity.kind}: ${entity.name}`;
+                            if (record.text !== expectedText) {
+                                cause = 'Index text does not match current entity state';
+                            }
                         }
+                        break;
                     }
-                    break;
-                }
-                case 'artifact': {
-                    const artifact = await this.stores.artifact.get(record.sourceId);
-                    if (!artifact) {
-                        cause = 'Source artifact deleted';
+                    case 'artifact': {
+                        const artifact = await this.stores.artifact.get(record.sourceId);
+                        if (!artifact) {
+                            cause = 'Source artifact deleted';
+                        }
+                        break;
                     }
-                    break;
-                }
-                case 'ledger': {
-                    const event = await this.stores.ledger.getEvent(record.sourceId);
-                    if (!event) {
-                        cause = 'Source event deleted';
+                    case 'ledger': {
+                        const event = await this.stores.ledger.getEvent(record.sourceId);
+                        if (!event) {
+                            cause = 'Source event deleted';
+                        }
+                        break;
                     }
-                    break;
                 }
-            }
 
-            if (!cause) return null;
-            return {
-                indexRecordId: record.id,
-                sourceId: record.sourceId,
-                sourceStore: record.sourceStore,
-                cause,
-            };
-        });
+                if (!cause) return null;
+                return {
+                    indexRecordId: record.id,
+                    sourceId: record.sourceId,
+                    sourceStore: record.sourceStore,
+                    cause,
+                };
+            });
 
-        return checked.filter((s): s is StaleRecord => s !== null);
+            stale.push(...checked.filter((s): s is StaleRecord => s !== null));
+            if (allRecords.length < limit) break;
+            offset += limit;
+            remaining -= limit;
+        }
+        return stale;
     }
 
     /**

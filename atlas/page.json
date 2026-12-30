@@ -72,31 +72,40 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 1,
       "assigned": 0,
-      "changed": 1,
+      "changed": 11,
       "moved": 0,
-      "parts": 1,
+      "parts": 4,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "door",
-        "sentence": "CI's push trigger now also names `main`.",
+        "sentence": "CI now also runs test/restore-roundtrip.test.ts.",
         "subjects": [
-          ".github/workflows/ci.yml"
+          ".github/workflows/ci.yml",
+          "test/restore-roundtrip.test.ts"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "Release now also runs test/restore-roundtrip.test.ts.",
+        "subjects": [
+          ".github/workflows/release.yml",
+          "test/restore-roundtrip.test.ts"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "1 file changed content, across 1 part.",
+        "sentence": "1 file added and 11 changed content, across 4 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "4fb0944fc9b7b705f998764db4073524b630beeb",
-      "generatedAt": "2026-12-29T23:13:44.220Z"
+      "commit": "2cb440faf20a507dfa489a22db1c359a3bfa52a8",
+      "generatedAt": "2026-12-29T23:21:06.061Z"
     },
     "unchanged": false
   },
@@ -122,9 +131,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "2cb440faf20a507dfa489a22db1c359a3bfa52a8",
+  "commit": "b42939894c4724cc68845c4f2c392017c9aef4c7",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly TypeScript (293 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
+  "derived": "9 parts, mostly TypeScript (294 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
     {
       "builds": [
@@ -184,7 +193,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 166
+          "files": 167
         },
         {
           "boundary": "dashboard",
@@ -286,6 +295,7 @@
         "test/repo-knowledge-retrieval.test.ts",
         "test/resolver.test.ts",
         "test/restore-artifacts.test.ts",
+        "test/restore-roundtrip.test.ts",
         "test/retrieval.test.ts",
         "test/round2-concurrency-backup-perf.test.ts",
         "test/round2-type-narrowing.test.ts",
@@ -362,8 +372,8 @@
         "test/wave6-policy-proof.test.ts",
         "test/wave6-proof.test.ts"
       ],
-      "runsCount": 168,
-      "runsMore": 165,
+      "runsCount": 169,
+      "runsMore": 166,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -403,7 +413,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 166
+          "files": 167
         },
         {
           "boundary": "dashboard",
@@ -507,6 +517,7 @@
         "test/repo-knowledge-retrieval.test.ts",
         "test/resolver.test.ts",
         "test/restore-artifacts.test.ts",
+        "test/restore-roundtrip.test.ts",
         "test/retrieval.test.ts",
         "test/round2-concurrency-backup-perf.test.ts",
         "test/round2-type-narrowing.test.ts",
@@ -583,8 +594,8 @@
         "test/wave6-policy-proof.test.ts",
         "test/wave6-proof.test.ts"
       ],
-      "runsCount": 165,
-      "runsMore": 162,
+      "runsCount": 166,
+      "runsMore": 163,
       "sends": [
         "publishes to npm",
         "creates a GitHub release"
@@ -907,16 +918,16 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-29T23:21:06.061Z",
+  "generatedAt": "2026-12-30T00:27:37.283Z",
   "limits": [
     "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
     "5 writes and 18 reads use paths built at run time and are not named here.",
     "6 writes go to places this repository does not track, so they are not listed as generated.",
-    "52 writes and 133 reads go to a path their caller passes, not to this repository.",
+    "54 writes and 134 reads go to a path their caller passes, not to this repository.",
     "6 writes and 3 reads go to a temporary directory, not to this repository.",
     "2 reads go to the directory the command is run in, not to this repository.",
     "1 write goes to a temporary directory or a path its caller passes, not to this repository.",
-    "1 command is built at run time and not followed, and it is in tests.",
+    "2 commands are built at run time and not followed, all of them in tests.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
   "mainDoor": ".github/workflows/ci.yml",
@@ -944,12 +955,12 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 180,
+  "testFiles": 181,
   "testedBy": {
     "dashboard": 3,
     "examples": 0,
     "scripts": 19,
-    "src": 159
+    "src": 160
   },
   "testedCodeParts": 4,
   "unnamedWrites": 5,

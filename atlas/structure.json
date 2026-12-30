@@ -806,7 +806,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "30b5b3eb0d1588859a124a6faf84f12bc3bacca9f3aaf1ded644c2ad5b11f2ef",
+          "hash": "f36630b571b4903b84e7cc5763973f31c650bdb135366b4320237b9178b2e14c",
           "path": "CHANGELOG.md"
         },
         {
@@ -894,11 +894,11 @@
           "path": "eslint.config.mjs"
         },
         {
-          "hash": "457f8618a95e25016be384ea32909286ca8b1c9ae237d062cee844bb8d7a5e48",
+          "hash": "4eafd6b53b683b55116d519f8c5824f0f0f6bda6575dcba601e8d8f1ab2707ef",
           "path": "package-lock.json"
         },
         {
-          "hash": "d8b5c5af249806b21d2c4381722e10f6ab5441477617352f1e2684832a67cbee",
+          "hash": "73ec3bfabc0387818fc0f9c54cbd61596060819e566e566becd1cac287a93c43",
           "path": "package.json"
         },
         {
@@ -1867,7 +1867,7 @@
         },
         {
           "constantOnly": true,
-          "hash": "d7d40073c86a3099c74cd6a7fb341d789e4203118278a7b61c047d7497289152",
+          "hash": "204318701213b8f7a52f52d066ccae092744df82d32d9072fe8d9dbba6e5bd69",
           "importNames": [
             {
               "form": "import",
@@ -2242,30 +2242,30 @@
             {
               "in": "load",
               "kind": "catch",
+              "line": 261
+            },
+            {
+              "in": "load",
+              "kind": "throw",
               "line": 262
             },
             {
               "in": "load",
               "kind": "throw",
-              "line": 263
-            },
-            {
-              "in": "load",
-              "kind": "throw",
-              "line": 268
+              "line": 267
             },
             {
               "in": "load",
               "kind": "catch",
-              "line": 290
+              "line": 289
             },
             {
               "in": "load",
               "kind": "throw",
-              "line": 291
+              "line": 290
             }
           ],
-          "hash": "6b5ff7e7b53a1f5f5ad0003dd4ab4983ee7cd9aeb0c320ba1d214e9e30c02f2b",
+          "hash": "a9aed5b77aaeb2517118514c2f9e172a47f5309498deb5f4e229203965dc3812",
           "importOrder": [
             "src/types/entity.ts",
             "src/contracts/canonical-store.ts",
@@ -2328,67 +2328,52 @@
             {
               "in": "constructor",
               "kind": "catch",
-              "line": 163
+              "line": 174
             },
             {
               "in": "constructor",
               "kind": "catch",
-              "line": 167
+              "line": 178
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 223
+              "line": 234
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 238
+              "line": 249
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 268
+              "line": 279
             },
             {
               "in": "trace",
               "kind": "throw",
-              "line": 382
+              "line": 393
             },
             {
               "in": "rotate",
               "kind": "throw",
-              "line": 641
+              "line": 660
             },
             {
               "in": "rotate",
               "kind": "throw",
-              "line": 652
+              "line": 671
             },
             {
               "in": "rotate",
               "kind": "catch",
-              "line": 749
+              "line": 769
             },
             {
               "in": "rotate",
               "kind": "throw",
-              "line": 762
-            },
-            {
-              "in": "loadArray",
-              "kind": "catch",
-              "line": 788
-            },
-            {
-              "in": "loadArray",
-              "kind": "throw",
-              "line": 789
-            },
-            {
-              "in": "loadArray",
-              "kind": "throw",
-              "line": 805
+              "line": 782
             },
             {
               "in": "loadArray",
@@ -2403,85 +2388,100 @@
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 840
-            },
-            {
-              "in": "loadArray",
-              "kind": "throw",
-              "line": 855
+              "line": 825
             },
             {
               "in": "loadArray",
               "kind": "catch",
-              "line": 860
+              "line": 829
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 875
+              "line": 830
             },
             {
               "in": "loadArray",
               "kind": "throw",
+              "line": 861
+            },
+            {
+              "in": "loadArray",
+              "kind": "throw",
+              "line": 876
+            },
+            {
+              "in": "loadArray",
+              "kind": "catch",
               "line": 881
             },
             {
+              "in": "loadArray",
+              "kind": "throw",
+              "line": 896
+            },
+            {
+              "in": "loadArray",
+              "kind": "throw",
+              "line": 902
+            },
+            {
               "in": "recoverInterruptedRotation",
               "kind": "throw",
-              "line": 936
+              "line": 957
             },
             {
               "in": "recoverInterruptedRotation",
               "kind": "catch",
-              "line": 939
+              "line": 960
             },
             {
               "in": "dedupActiveAgainstArchive",
               "kind": "catch",
-              "line": 970
+              "line": 991
             },
             {
               "in": "readNdjsonIds",
               "kind": "catch",
-              "line": 993
+              "line": 1014
             },
             {
               "in": "removeFileBestEffort",
               "kind": "catch",
-              "line": 1011
+              "line": 1032
             },
             {
               "in": "verifyEventIntegrity",
               "kind": "throw",
-              "line": 1085
+              "line": 1106
             },
             {
               "in": "verifyReceiptIntegrity",
               "kind": "throw",
-              "line": 1099
+              "line": 1120
             },
             {
               "in": "fsyncBestEffortAsync",
               "kind": "catch",
-              "line": 1169
+              "line": 1192
             },
             {
               "in": "fsyncBestEffortAsync",
               "kind": "catch",
-              "line": 1175
+              "line": 1198
             },
             {
               "in": "fsyncBestEffort",
               "kind": "catch",
-              "line": 1222
+              "line": 1245
             },
             {
               "in": "fsyncBestEffort",
               "kind": "catch",
-              "line": 1228
+              "line": 1251
             }
           ],
-          "hash": "e1589eabb276ed4dc8539feb0ac5fee96a60989fbdcacb0dea4dec83fcdffbea",
+          "hash": "0411cc70b25b864013433c027280fb935039500cba700a62cf8bc40212766064",
           "importOrder": [
             "src/types/provenance-event.ts",
             "src/types/receipt.ts",
@@ -3044,23 +3044,23 @@
             },
             {
               "kind": "catch",
-              "line": 2161
+              "line": 2162
             },
             {
               "kind": "catch",
-              "line": 2169
+              "line": 2170
             },
             {
               "kind": "throw",
-              "line": 2522
+              "line": 2526
             },
             {
               "in": "isCliEntryPoint",
               "kind": "catch",
-              "line": 2793
+              "line": 2803
             }
           ],
-          "hash": "ccd9da1af3e15969b10941acf3905759ae9aaf15e0dfe137e3758194b2e66dad",
+          "hash": "de1656f95e3c7eba72dc47827ba44783735a38816ba2d97f21dddf7c959a3db6",
           "importNames": [
             {
               "form": "import",
@@ -3076,7 +3076,7 @@
             },
             {
               "form": "dynamic",
-              "line": 2140,
+              "line": 2141,
               "names": [
                 {
                   "name": "Pool"
@@ -3088,7 +3088,7 @@
             },
             {
               "form": "dynamic",
-              "line": 2210,
+              "line": 2211,
               "names": [
                 {
                   "name": "Pool"
@@ -3100,7 +3100,7 @@
             },
             {
               "form": "dynamic",
-              "line": 2600,
+              "line": 2610,
               "names": [
                 {
                   "name": "*"
@@ -3112,7 +3112,7 @@
             },
             {
               "form": "dynamic",
-              "line": 2642,
+              "line": 2652,
               "names": [
                 {
                   "name": "*"
@@ -3310,7 +3310,7 @@
                   "via": "openStores"
                 },
                 {
-                  "line": 1033,
+                  "line": 1034,
                   "name": "backup",
                   "target": {
                     "file": "src/ops/backup.ts"
@@ -3342,7 +3342,7 @@
                   "via": "openStores"
                 },
                 {
-                  "line": 1033,
+                  "line": 1034,
                   "name": "backup",
                   "target": {
                     "file": "src/ops/backup.ts"
@@ -3947,7 +3947,7 @@
               "line": 1939
             }
           ],
-          "hash": "e05d2feaba7d12ddb44eff54f8927ea386cf8a3e2ab567bf84f957683ae19473",
+          "hash": "1f7da0675a45488892aad44460b4440cfe626a1592640c7bc6177749407c5f41",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/entity.ts",
@@ -4993,44 +4993,49 @@
           ],
           "failurePaths": [
             {
+              "in": "persistRecords",
+              "kind": "catch",
+              "line": 130
+            },
+            {
+              "in": "persistRecords",
+              "kind": "catch",
+              "line": 145
+            },
+            {
+              "in": "validateLedgerHash",
+              "kind": "throw",
+              "line": 154
+            },
+            {
               "in": "backup",
               "kind": "throw",
-              "line": 215
+              "line": 254
             },
             {
               "in": "tick",
               "kind": "catch",
-              "line": 248
+              "line": 287
             },
             {
               "in": "backup",
               "kind": "catch",
-              "line": 298
+              "line": 337
             },
             {
               "in": "backup",
               "kind": "catch",
-              "line": 309
+              "line": 348
             },
             {
               "in": "backup",
               "kind": "catch",
-              "line": 338
+              "line": 377
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 390
-            },
-            {
-              "in": "restore",
-              "kind": "throw",
-              "line": 393
-            },
-            {
-              "in": "tick",
-              "kind": "catch",
-              "line": 420
+              "line": 429
             },
             {
               "in": "restore",
@@ -5038,52 +5043,62 @@
               "line": 432
             },
             {
-              "in": "restore",
+              "in": "tick",
               "kind": "catch",
-              "line": 472
+              "line": 459
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 500
+              "line": 471
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 548
+              "line": 511
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 562
+              "line": 534
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 577
+              "line": 582
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 600
+              "line": 596
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 615
+              "line": 614
+            },
+            {
+              "in": "restore",
+              "kind": "throw",
+              "line": 632
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 667
+              "line": 650
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 699
+              "line": 697
+            },
+            {
+              "in": "restore",
+              "kind": "catch",
+              "line": 729
             }
           ],
-          "hash": "bdfee9b44c96de8cb8b254661e3110135216e3499b046d3b4e4bebe2fe15ff56",
+          "hash": "699eb549afa71ba89fce9b4e2ee841271fa82f7d732a9bbe69782064f8671e90",
           "importsFiles": [
             "src/adapters/local/errors.ts",
             "src/contracts/index.ts",
@@ -5092,6 +5107,7 @@
             "src/types/artifact.ts",
             "src/types/command.ts",
             "src/types/entity.ts",
+            "src/types/integrity.ts",
             "src/types/provenance-event.ts",
             "src/types/receipt.ts",
             "src/util/tmp-paths.ts"
@@ -5101,7 +5117,22 @@
             {
               "calls": [
                 {
-                  "line": 333,
+                  "line": 153,
+                  "name": "computeIntegrityHash",
+                  "target": {
+                    "file": "src/types/integrity.ts"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "validateLedgerHash"
+            },
+            {
+              "calls": [
+                {
+                  "line": 372,
                   "name": "buildRandomTmpPath",
                   "target": {
                     "file": "src/util/tmp-paths.ts"
@@ -5116,31 +5147,46 @@
             {
               "calls": [
                 {
-                  "line": 458,
+                  "line": 497,
                   "name": "assertContentMatch",
                   "target": {
                     "file": "src/adapters/local/errors.ts"
                   }
                 },
                 {
-                  "line": 637,
+                  "line": 153,
+                  "name": "computeIntegrityHash",
+                  "target": {
+                    "file": "src/types/integrity.ts"
+                  },
+                  "via": "validateLedgerHash"
+                },
+                {
+                  "line": 640,
+                  "name": "assertContentMatch",
+                  "target": {
+                    "file": "src/adapters/local/errors.ts"
+                  }
+                },
+                {
+                  "line": 667,
                   "name": "rebuildIndex",
                   "target": {
                     "file": "src/ops/rebuild.ts"
                   }
                 },
                 {
-                  "line": 647,
+                  "line": 677,
                   "name": "saveBatch",
                   "target": null
                 },
                 {
-                  "line": 650,
+                  "line": 680,
                   "name": "save",
                   "target": null
                 },
                 {
-                  "line": 694,
+                  "line": 724,
                   "name": "buildRandomTmpPath",
                   "target": {
                     "file": "src/util/tmp-paths.ts"
@@ -5279,45 +5325,45 @@
             {
               "in": "checkArtifactContentIntegrity",
               "kind": "catch",
-              "line": 259
+              "line": 278
             },
             {
               "in": "checkArtifactContentIntegrity",
               "kind": "catch",
-              "line": 319
+              "line": 338
             },
             {
               "in": "checkLedgerIntegrityChain",
               "kind": "catch",
-              "line": 422
+              "line": 426
             },
             {
               "in": "checkCommandReceiptBijection",
               "kind": "catch",
-              "line": 464
+              "line": 468
             },
             {
               "in": "checkCommandReceiptBijection",
               "kind": "throw",
-              "line": 465
+              "line": 469
             },
             {
               "in": "checkCommandReceiptBijection",
               "kind": "catch",
-              "line": 538
+              "line": 542
             },
             {
               "in": "checkProvenanceReferencesValid",
               "kind": "catch",
-              "line": 641
+              "line": 645
             },
             {
               "in": "checkReceiptsProvenanceValid",
               "kind": "catch",
-              "line": 719
+              "line": 723
             }
           ],
-          "hash": "c3f15de23e53dd52c52e0d0cd1328ccf8c85349a6a7d6989205b8798f4cbc957",
+          "hash": "43360600a45e3634f5700efd752255124bd04af052bf060c8fc98015cde8a887",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/health.ts",
@@ -5464,20 +5510,20 @@
             {
               "in": "verify",
               "kind": "catch",
-              "line": 220
+              "line": 215
             },
             {
               "in": "verify",
               "kind": "catch",
-              "line": 294
+              "line": 289
             },
             {
               "in": "verify",
               "kind": "catch",
-              "line": 487
+              "line": 482
             }
           ],
-          "hash": "34d312030a4034938f7ec5d75a78c51776ddc9d1331b57f254c863e30003acd9",
+          "hash": "e2c82af78d1991e7fdb1f020f18cf6703efa8453e83f3757d1a7a27368f2ec4b",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/health.ts",
@@ -6257,11 +6303,11 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 115,
+          "reads": 116,
           "where": [
             "caller"
           ],
-          "writes": 48
+          "writes": 50
         },
         {
           "reads": 0,
@@ -6279,19 +6325,19 @@
           "writes": 0
         }
       ],
-      "outsideReads": 117,
-      "outsideWrites": 49,
+      "outsideReads": 118,
+      "outsideWrites": 51,
       "role": "code",
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 159,
+      "testedBy": 160,
       "unresolvedSites": 0
     },
     {
       "dynamicReads": 0,
-      "dynamicSpawns": 1,
-      "dynamicSpawnsInTests": 1,
+      "dynamicSpawns": 2,
+      "dynamicSpawnsInTests": 2,
       "dynamicWrites": 0,
       "entryPoints": [],
       "externals": 0,
@@ -10825,6 +10871,56 @@
           "testFramework": "vitest"
         },
         {
+          "hash": "b335143d0ad8ecd5c2b1e7a01365ac26e919b73e9bde34b6c160bcbddab4f000",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "afterEach"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "vi"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "src/ops/verify.ts",
+            "src/ops/doctor.ts",
+            "src/adapters/local/index.ts",
+            "src/kernel/cluster-kernel.ts",
+            "src/kernel/command-queue.ts",
+            "src/ops/backup.ts"
+          ],
+          "importsFiles": [
+            "src/adapters/local/index.ts",
+            "src/kernel/cluster-kernel.ts",
+            "src/kernel/command-queue.ts",
+            "src/ops/backup.ts",
+            "src/ops/doctor.ts",
+            "src/ops/verify.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "test/restore-roundtrip.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "294cc71953e19266117d2131fdb3c7b8cbc47d27d8b4887c472a024d1f7c0d34",
           "importNames": [
             {
@@ -14928,7 +15024,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 166
+          "files": 167
         },
         {
           "boundary": "dashboard",
@@ -15666,6 +15762,13 @@
         {
           "job": "test",
           "matched": true,
+          "path": "test/restore-roundtrip.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "test",
+          "matched": true,
           "path": "test/retrieval.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -16199,7 +16302,7 @@
           }
         }
       ],
-      "runsCount": 177,
+      "runsCount": 178,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -16216,7 +16319,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 165,
+          "files": 166,
           "job": "test",
           "junit": true,
           "runner": "vitest",
@@ -16908,7 +17011,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 166
+          "files": 167
         },
         {
           "boundary": "dashboard",
@@ -17581,6 +17684,13 @@
         {
           "job": "release",
           "matched": true,
+          "path": "test/restore-roundtrip.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "release",
+          "matched": true,
           "path": "test/retrieval.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -18104,7 +18214,7 @@
           "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 167,
+      "runsCount": 168,
       "secrets": [
         "GITHUB_TOKEN"
       ],
@@ -18131,7 +18241,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 165,
+          "files": 166,
           "job": "release",
           "runner": "vitest",
           "step": "Test",
@@ -18574,8 +18684,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "2cb440faf20a507dfa489a22db1c359a3bfa52a8",
-    "tracked": 458
+    "commit": "b42939894c4724cc68845c4f2c392017c9aef4c7",
+    "tracked": 459
   },
   "landings": [
     {
@@ -21740,7 +21850,7 @@
       "path": "package.json",
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "3.1.0"
+      "version": "3.1.1"
     },
     {
       "name": "site",
@@ -22036,11 +22146,11 @@
       "name": "@mcptoolshop/db-cluster",
       "purl": "pkg:npm/%40mcptoolshop/db-cluster",
       "repository": "https://github.com/mcp-tool-shop-org/db-cluster",
-      "version": "3.1.0"
+      "version": "3.1.1"
     }
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 180,
+  "testFiles": 181,
   "unassigned": []
 }

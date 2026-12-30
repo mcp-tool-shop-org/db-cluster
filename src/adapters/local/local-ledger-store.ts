@@ -83,6 +83,17 @@ interface RotateMarker {
  * NDJSON form on the next mutation. No operator action required.
  */
 export class LocalLedgerStore implements LedgerStore {
+    private readonly legacyFiles = new Map<string, string>();
+
+    private migrateBeforeAppend(path: string): void {
+        const content = this.legacyFiles.get(path);
+        if (content === undefined) return;
+        const tmp = buildRandomTmpPath(path);
+        writeFileSync(tmp, content);
+        this.fsyncBestEffort(tmp);
+        renameSync(tmp, path);
+        this.legacyFiles.delete(path);
+    }
     private readonly dataDir: string;
     private readonly eventsPath: string;
     private readonly receiptsPath: string;
@@ -507,11 +518,12 @@ export class LocalLedgerStore implements LedgerStore {
     async importEventBatch(events: readonly ProvenanceEvent[]): Promise<ProvenanceEvent[]> {
         if (events.length === 0) return [];
         const imported: ProvenanceEvent[] = [];
+        const pending = new Map<string, ProvenanceEvent>();
         const toAppend: ProvenanceEvent[] = [];
         for (const event of events) {
             const snapshot: ProvenanceEvent = { ...event, owner: 'ledger' };
             this.reconcileImportedEventIntegrity(snapshot);
-            const existing = this.eventFor(snapshot.id);
+            const existing = pending.get(snapshot.id) ?? this.eventFor(snapshot.id);
             if (existing) {
                 assertContentMatch(
                     'ledger.event',
@@ -522,8 +534,7 @@ export class LocalLedgerStore implements LedgerStore {
                 imported.push(existing);
                 continue;
             }
-            this.events.push(snapshot);
-            this.indexEvent(snapshot, this.events.length - 1);
+            pending.set(snapshot.id, snapshot);
             toAppend.push(snapshot);
             imported.push(snapshot);
         }
@@ -532,6 +543,10 @@ export class LocalLedgerStore implements LedgerStore {
                 this.eventsPath,
                 toAppend.map((e) => JSON.stringify(e)).join('\n') + '\n',
             );
+            for (const snapshot of toAppend) {
+                this.events.push(snapshot);
+                this.indexEvent(snapshot, this.events.length - 1);
+            }
         }
         return imported;
     }
@@ -571,11 +586,12 @@ export class LocalLedgerStore implements LedgerStore {
     async importReceiptBatch(receipts: readonly Receipt[]): Promise<Receipt[]> {
         if (receipts.length === 0) return [];
         const imported: Receipt[] = [];
+        const pending = new Map<string, Receipt>();
         const toAppend: Receipt[] = [];
         for (const receipt of receipts) {
             const snapshot: Receipt = { ...receipt };
             this.reconcileImportedReceiptIntegrity(snapshot);
-            const existing = this.receiptFor(snapshot.id);
+            const existing = pending.get(snapshot.id) ?? this.receiptFor(snapshot.id);
             if (existing) {
                 assertContentMatch(
                     'ledger.receipt',
@@ -586,8 +602,7 @@ export class LocalLedgerStore implements LedgerStore {
                 imported.push(existing);
                 continue;
             }
-            this.receipts.push(snapshot);
-            this.receiptsById.set(snapshot.id, this.receipts.length - 1);
+            pending.set(snapshot.id, snapshot);
             toAppend.push(snapshot);
             imported.push(snapshot);
         }
@@ -596,6 +611,10 @@ export class LocalLedgerStore implements LedgerStore {
                 this.receiptsPath,
                 toAppend.map((r) => JSON.stringify(r)).join('\n') + '\n',
             );
+            for (const snapshot of toAppend) {
+                this.receipts.push(snapshot);
+                this.receiptsById.set(snapshot.id, this.receipts.length - 1);
+            }
         }
         return imported;
     }
@@ -740,6 +759,7 @@ export class LocalLedgerStore implements LedgerStore {
             // renames, recovery completes the rotation from the marker.
             renameSync(eventsTmp, this.eventsPath);
             renameSync(receiptsTmp, this.receiptsPath);
+            this.legacyFiles.clear();
             // Both active files now hold only retained records — clear marker.
             this.removeFileBestEffort(markerPath);
             // Only NOW mutate in-memory (both renames succeeded).
@@ -804,6 +824,7 @@ export class LocalLedgerStore implements LedgerStore {
                 if (!Array.isArray(parsed)) {
                     throw new Error(`expected JSON array, got ${typeof parsed}`);
                 }
+                this.legacyFiles.set(path, this.serializeNdjson(parsed));
                 return parsed as T[];
             } catch (err) {
                 throw new CorruptStoreError(path, err);
@@ -1140,12 +1161,14 @@ export class LocalLedgerStore implements LedgerStore {
 
     private appendOneEventSync(event: ProvenanceEvent): void {
         const line = JSON.stringify(event) + '\n';
+        this.migrateBeforeAppend(this.eventsPath);
         appendFileSync(this.eventsPath, line);
         this.fsyncBestEffort(this.eventsPath);
     }
 
     private appendLinesAsync(targetPath: string, content: string): Promise<void> {
         const task = this.writeChain.then(async () => {
+            this.migrateBeforeAppend(targetPath);
             await appendFile(targetPath, content);
             await this.fsyncBestEffortAsync(targetPath);
         });
