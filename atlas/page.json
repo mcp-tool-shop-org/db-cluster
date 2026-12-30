@@ -9,6 +9,8 @@
     {
       "doors": 8,
       "importedBy": [
+        "dashboard",
+        "examples",
         "scripts"
       ],
       "importedByTests": [
@@ -70,7 +72,7 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 3,
       "assigned": 0,
       "changed": 4,
       "moved": 0,
@@ -80,30 +82,32 @@
     },
     "items": [
       {
-        "kind": "import-removed",
-        "sentence": "dashboard no longer imports src.",
+        "kind": "door",
+        "sentence": "CI now also runs test/local-write-order.test.ts and test/local-write-rollback.test.ts.",
         "subjects": [
-          "dashboard",
-          "src"
+          ".github/workflows/ci.yml",
+          "test/local-write-order.test.ts",
+          "test/local-write-rollback.test.ts"
         ]
       },
       {
-        "kind": "import-removed",
-        "sentence": "examples no longer imports src.",
+        "kind": "door",
+        "sentence": "Release now also runs test/local-write-order.test.ts and test/local-write-rollback.test.ts.",
         "subjects": [
-          "examples",
-          "src"
+          ".github/workflows/release.yml",
+          "test/local-write-order.test.ts",
+          "test/local-write-rollback.test.ts"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "4 files changed content, across 2 parts.",
+        "sentence": "3 files added and 4 changed content, across 2 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "279af336b96bb034f1a0defbbd703f57be709f16",
-      "generatedAt": "2026-12-30T01:19:40.170Z"
+      "commit": "b42939894c4724cc68845c4f2c392017c9aef4c7",
+      "generatedAt": "2026-12-30T00:27:37.283Z"
     },
     "unchanged": false
   },
@@ -129,7 +133,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "04f9588ee43575f57d3384e4d3236453004fea44",
+  "commit": "279af336b96bb034f1a0defbbd703f57be709f16",
   "defaultBranch": "main",
   "derived": "9 parts, mostly TypeScript (297 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
@@ -883,6 +887,16 @@
   "duplicatesNote": [],
   "edges": [
     {
+      "from": "dashboard",
+      "fromTests": false,
+      "to": "src"
+    },
+    {
+      "from": "examples",
+      "fromTests": false,
+      "to": "src"
+    },
+    {
       "from": "root",
       "fromTests": false,
       "to": "scripts"
@@ -910,9 +924,9 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-30T02:48:55.207Z",
+  "generatedAt": "2026-12-30T01:19:40.170Z",
   "limits": [
-    "17 imports could not be resolved: `dashboard/lib/apply-redaction.d.ts` imports `../../dist/dashboard/dashboard-model.js`, which a build generates; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/policy`, which a build generates, twice; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/sdk`, which a build generates; and 13 more.",
+    "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
     "5 writes and 18 reads use paths built at run time and are not named here.",
     "6 writes go to places this repository does not track, so they are not listed as generated.",
     "54 writes and 136 reads go to a path their caller passes, not to this repository.",
