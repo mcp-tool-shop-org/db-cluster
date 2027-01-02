@@ -11,16 +11,44 @@
   --sl-color-text-accent: #065f46;
 }
 
-/* WCAG 2.2 SC 1.4.11 Non-text Contrast: light-mode search button & input borders >= 3.0:1 */
+/* WCAG 2.2 SC 1.4.11 Non-text Contrast: light-mode & dark-mode search button & input borders >= 3.0:1 */
 @media (min-width: 50rem) {
   :root[data-theme="light"] site-search button[data-open-modal],
   :root[data-theme="light"] button[data-open-modal] {
     border-color: #71717a;
   }
+
+  :root:not([data-theme="light"]) site-search button[data-open-modal],
+  :root:not([data-theme="light"]) button[data-open-modal] {
+    border-color: #8b93a7;
+  }
 }
 
 :root[data-theme="light"] #starlight__search {
   --pagefind-ui-border: #71717a;
+}
+
+:root[data-theme="light"] #starlight__search .pagefind-ui__search-input {
+  border-color: #71717a;
+}
+
+:root:not([data-theme="light"]) #starlight__search {
+  --pagefind-ui-border: #8b93a7;
+}
+
+:root:not([data-theme="light"]) #starlight__search .pagefind-ui__search-input {
+  border-color: #8b93a7;
+}
+
+/* WCAG 2.2 SC 1.4.3 Contrast (Minimum): search input placeholder >= 4.5:1 in light and dark modes */
+:root[data-theme="light"] #starlight__search .pagefind-ui__search-input::placeholder {
+  color: #52525b;
+  opacity: 1;
+}
+
+:root:not([data-theme="light"]) #starlight__search .pagefind-ui__search-input::placeholder {
+  color: #a8b1c4;
+  opacity: 1;
 }
 
 /* WCAG 2.2 SC 2.1.1 / 1.4.10: keyboard-focusable horizontal scroll for handbook tables */

@@ -1,21 +1,25 @@
 # db-cluster: how it works
 
-Mapped at 2026-12-30 from commit 279af33 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit bf2babe by Atlas 1.28.0.
 
 ## What this is
 
-9 parts, mostly TypeScript (297 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
+9 parts, mostly TypeScript (298 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
 
-## What changed since 2026-12-30 (b429398)
+## What changed since 2026-12-30 (279af33)
 
-- CI now also runs test/local-write-order.test.ts and test/local-write-rollback.test.ts.
-- Release now also runs test/local-write-order.test.ts and test/local-write-rollback.test.ts.
-- 3 files added and 4 changed content, across 2 parts.
+- CI now also runs test/stitch-wf-db-cluster-health.test.ts.
+- Release now also runs test/stitch-wf-db-cluster-health.test.ts.
+- dashboard/ClusterTruthInspector.jsx is now also read by test/stitch-wf-db-cluster-health.test.ts.
+- dashboard/index.html is now also read by test/stitch-wf-db-cluster-health.test.ts.
+- site/src/components/Search.astro is now read by test/stitch-wf-db-cluster-health.test.ts.
+- And 1 more new writer or reader of a place.
+- 1 file added and 11 changed content, across 5 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push to main except when only LICENSE changes; or by hand. Runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, scripts/merge-child-coverage.mjs and 168 more; builds src/; checks examples/. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
-2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 165 more; builds src/; checks examples/.
+1. **CI.** On a pull request; on a push to main except when only LICENSE changes; or by hand. Runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, scripts/merge-child-coverage.mjs and 169 more; builds src/; checks examples/. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 166 more; builds src/; checks examples/.
 3. **Smoke Install.** On a pull request touching 1 path; when a tag matching `v*` is pushed; or by hand. Runs scripts/smoke-install.mjs; builds src/.
 4. **Docker Publish.** When a tag matching `v*` is pushed; or by hand. Runs src/cli.ts; builds src/; packs LICENSE, README.md, docs/ and 3 more into an image.
 5. **Release Gate.** On a push to main except when only **/*.md, .gitignore or LICENSE change; when a tag matching `v*` is pushed; or by hand. Runs scripts/check-manifest.mjs, scripts/completeness-checks.mjs, scripts/doc-drift.mjs and 3 more; builds src/.
@@ -27,7 +31,7 @@ Mapped at 2026-12-30 from commit 279af33 by Atlas 1.28.0.
 
 ## What happens through CI
 
-1. The workflow runs scripts/check-manifest.mjs, scripts/doc-drift.mjs and scripts/merge-child-coverage.mjs in scripts and 168 files in test; it builds src/ in src; it checks examples/ in examples.
+1. The workflow runs scripts/check-manifest.mjs, scripts/doc-drift.mjs and scripts/merge-child-coverage.mjs in scripts and 169 files in test; it builds src/ in src; it checks examples/ in examples.
 2. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
 3. That reaches dashboard (1 file).
 4. It writes to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cluster, which are not tracked.
@@ -39,7 +43,7 @@ CI writes only to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cl
 
 ## The other doors
 
-**Release** runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 165 more, builds src/, checks examples/, reaches dashboard and scripts, writes to examples/dogfood-project-memory/.db-cluster, which is not tracked, publishes to npm, and creates a GitHub release.
+**Release** runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 166 more, builds src/, checks examples/, reaches dashboard and scripts, writes to examples/dogfood-project-memory/.db-cluster, which is not tracked, publishes to npm, and creates a GitHub release.
 
 **Smoke Install** runs scripts/smoke-install.mjs and builds src/.
 

@@ -66,20 +66,20 @@
             {
               "in": "ProposeMutationPanel",
               "kind": "catch",
-              "line": 507
+              "line": 513
             },
             {
               "in": "tryPayload",
               "kind": "catch",
-              "line": 594
+              "line": 600
             },
             {
               "in": "ClusterTruthInspector",
               "kind": "catch",
-              "line": 698
+              "line": 725
             }
           ],
-          "hash": "bf7ebd087c008bce6f284bc3def21c164227bb6e438b31706cfd69d71318982d",
+          "hash": "87abd476b2f35e721c54ee6d34a646a6ddd58258586b30e5f970e9c775240664",
           "path": "dashboard/ClusterTruthInspector.jsx"
         },
         {
@@ -107,7 +107,7 @@
           "path": "dashboard/demo-data.js"
         },
         {
-          "hash": "4a8fdb8090ccdc04b92f800ec6ac4bc36dcad5a9cf061ae9176d70144efcbd4c",
+          "hash": "008eede474a42000e462d4e15c95e8357e2cc4a3c10dc7405fc021ae354aa9fc",
           "path": "dashboard/index.html"
         },
         {
@@ -806,7 +806,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "f36630b571b4903b84e7cc5763973f31c650bdb135366b4320237b9178b2e14c",
+          "hash": "124c9adc470114e9b88900f42b263678e880bdb93028a95b2b70f5b7f233673a",
           "path": "CHANGELOG.md"
         },
         {
@@ -894,11 +894,11 @@
           "path": "eslint.config.mjs"
         },
         {
-          "hash": "4eafd6b53b683b55116d519f8c5824f0f0f6bda6575dcba601e8d8f1ab2707ef",
+          "hash": "e63b02c1eeefba44a414255a4abeccb2ae2e36a738a9327235b4fd3d41c498bd",
           "path": "package-lock.json"
         },
         {
-          "hash": "73ec3bfabc0387818fc0f9c54cbd61596060819e566e566becd1cac287a93c43",
+          "hash": "c5e3c2cb6c41afac283b6c88b0d9c6ddc8f5d12371a39ca3d12374017fc31ff3",
           "path": "package.json"
         },
         {
@@ -1669,7 +1669,7 @@
           "path": "site/src/components/MarkdownContent.astro"
         },
         {
-          "hash": "162d4923bfef0a7becac195418ada3878b4865cd056379cae5b3e90323ff6d85",
+          "hash": "c0e720b16934f62e493898418f92a6a174bcda64811f9f3187b7ccd476b02e1c",
           "importNames": [
             {
               "form": "import",
@@ -1867,7 +1867,7 @@
         },
         {
           "constantOnly": true,
-          "hash": "204318701213b8f7a52f52d066ccae092744df82d32d9072fe8d9dbba6e5bd69",
+          "hash": "47b1f9ee247f76b2aa6563f1985757a0645eb69140ea78c45f2db39a994f66a9",
           "importNames": [
             {
               "form": "import",
@@ -1896,7 +1896,7 @@
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "5d951e3cff89bff96339f01f00ca9128d53eb197649cdc07b5c54dfc0ca4956c",
+          "hash": "8b20f24faeb235b00ecd4033b135f87f5ad5764751abe0a98e85c8b2db9aa47d",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -4231,45 +4231,45 @@
             {
               "in": "getEntityVersion",
               "kind": "throw",
-              "line": 424
+              "line": 436
             },
             {
               "in": "commitMutation",
               "kind": "catch",
-              "line": 929
+              "line": 941
             },
             {
               "in": "commitMutation",
               "kind": "throw",
-              "line": 937
+              "line": 949
             },
             {
               "in": "compensateMutation",
               "kind": "catch",
-              "line": 979
+              "line": 991
             },
             {
               "in": "compensateMutation",
               "kind": "throw",
-              "line": 984
+              "line": 996
             },
             {
               "in": "inspectCommand",
               "kind": "catch",
-              "line": 1028
-            },
-            {
-              "in": "inspectCommand",
-              "kind": "throw",
-              "line": 1030
+              "line": 1040
             },
             {
               "in": "inspectCommand",
               "kind": "throw",
               "line": 1042
+            },
+            {
+              "in": "inspectCommand",
+              "kind": "throw",
+              "line": 1054
             }
           ],
-          "hash": "a5c989e5634d5b7419dce15e199406443016c33f2c38771fc0ba97d48f97153b",
+          "hash": "1370dc0ec0eaeba899da9db3eb1ef2c60db5c808434573c05d10be00f670d7ab",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/policy.ts",
@@ -4506,168 +4506,173 @@
             {
               "in": "assertCommandVerb",
               "kind": "throw",
-              "line": 84
+              "line": 85
             },
             {
               "in": "assertStoreName",
               "kind": "throw",
-              "line": 91
+              "line": 92
             },
             {
               "in": "assertCapability",
               "kind": "throw",
-              "line": 98
+              "line": 99
             },
             {
               "in": "assertPrincipalArg",
               "kind": "throw",
-              "line": 105
+              "line": 106
             },
             {
               "in": "assertPolicyActionsArg",
               "kind": "throw",
-              "line": 121
+              "line": 122
             },
             {
               "in": "assertPolicyActionsArg",
               "kind": "throw",
-              "line": 125
+              "line": 126
             },
             {
               "in": "assertPolicyActionsArg",
               "kind": "throw",
-              "line": 137
+              "line": 138
             },
             {
               "in": "enforceMcpTrustZone",
               "kind": "throw",
-              "line": 227
+              "line": 228
             },
             {
               "kind": "catch",
-              "line": 248
-            },
-            {
-              "in": "buildSDKOptions",
-              "kind": "catch",
-              "line": 312
-            },
-            {
-              "in": "buildSDKOptions",
-              "kind": "throw",
-              "line": 332
-            },
-            {
-              "in": "buildSDKOptions",
-              "kind": "throw",
-              "line": 337
+              "line": 249
             },
             {
               "in": "buildSDKOptions",
               "kind": "catch",
-              "line": 342
+              "line": 313
             },
             {
               "in": "buildSDKOptions",
               "kind": "throw",
+              "line": 333
+            },
+            {
+              "in": "buildSDKOptions",
+              "kind": "throw",
+              "line": 338
+            },
+            {
+              "in": "buildSDKOptions",
+              "kind": "catch",
               "line": 343
             },
             {
               "in": "buildSDKOptions",
               "kind": "throw",
-              "line": 348
-            },
-            {
-              "in": "buildSDKOptions",
-              "kind": "catch",
-              "line": 355
+              "line": 344
             },
             {
               "in": "buildSDKOptions",
               "kind": "throw",
+              "line": 349
+            },
+            {
+              "in": "buildSDKOptions",
+              "kind": "catch",
               "line": 356
             },
             {
               "in": "buildSDKOptions",
               "kind": "throw",
-              "line": 366
+              "line": 357
             },
             {
               "in": "buildSDKOptions",
               "kind": "throw",
-              "line": 404
+              "line": 367
+            },
+            {
+              "in": "buildSDKOptions",
+              "kind": "throw",
+              "line": 405
             },
             {
               "in": "getSDK",
               "kind": "throw",
-              "line": 439
+              "line": 440
             },
             {
               "in": "handleTool",
               "kind": "throw",
-              "line": 820
+              "line": 849
             },
             {
               "in": "handleTool",
               "kind": "catch",
-              "line": 856
+              "line": 871
             },
             {
               "in": "handleTool",
               "kind": "throw",
-              "line": 1022
+              "line": 1037
             },
             {
               "in": "handleTool",
               "kind": "throw",
-              "line": 1060
+              "line": 1075
             },
             {
               "in": "handleTool",
               "kind": "catch",
-              "line": 1156
-            },
-            {
-              "in": "handleTool",
-              "kind": "throw",
-              "line": 1163
-            },
-            {
-              "in": "handleTool",
-              "kind": "throw",
-              "line": 1168
-            },
-            {
-              "in": "handleTool",
-              "kind": "throw",
-              "line": 1215
+              "line": 1152
             },
             {
               "in": "handleTool",
               "kind": "catch",
-              "line": 1272
+              "line": 1187
             },
             {
               "in": "handleTool",
               "kind": "throw",
-              "line": 1323
+              "line": 1194
             },
             {
               "in": "handleTool",
               "kind": "throw",
-              "line": 1346
+              "line": 1199
+            },
+            {
+              "in": "handleTool",
+              "kind": "throw",
+              "line": 1246
+            },
+            {
+              "in": "handleTool",
+              "kind": "catch",
+              "line": 1293
+            },
+            {
+              "in": "handleTool",
+              "kind": "throw",
+              "line": 1344
+            },
+            {
+              "in": "handleTool",
+              "kind": "throw",
+              "line": 1367
             },
             {
               "kind": "catch",
-              "line": 1548
+              "line": 1569
             },
             {
               "in": "isDirectEntry",
               "kind": "catch",
-              "line": 1594
+              "line": 1615
             }
           ],
-          "hash": "e649d2b584458be9c16ece816f94ca97d449866d9c3dda8e1117105bdb9af1fe",
+          "hash": "d06c09551742cbe6396183b72bd81538d5a1403fbdd388597a043958ddfb9d89",
           "importNames": [
             {
               "form": "import",
@@ -4719,6 +4724,7 @@
             "src/policy/default-policies.ts",
             "src/policy/approval-gate-denied-error.ts",
             "src/kernel/errors.ts",
+            "src/types/ai-envelope.ts",
             "src/types/command.ts"
           ],
           "importsFiles": [
@@ -4730,6 +4736,7 @@
             "src/policy/default-policies.ts",
             "src/policy/store-output-sanitizers.ts",
             "src/sdk/cluster-sdk.ts",
+            "src/types/ai-envelope.ts",
             "src/types/command.ts",
             "src/types/policy.ts"
           ],
@@ -4744,7 +4751,7 @@
             {
               "calls": [
                 {
-                  "line": 104,
+                  "line": 105,
                   "name": "validatePrincipal",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4759,14 +4766,14 @@
             {
               "calls": [
                 {
-                  "line": 303,
+                  "line": 304,
                   "name": "backendConfigFromEnv",
                   "target": {
                     "file": "src/adapters/factory.ts"
                   }
                 },
                 {
-                  "line": 318,
+                  "line": 319,
                   "name": "validatePrincipal",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4774,7 +4781,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 378,
+                  "line": 379,
                   "name": "validatePolicyConfig",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4782,7 +4789,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 386,
+                  "line": 387,
                   "name": "validatePrincipal",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4790,7 +4797,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 403,
+                  "line": 404,
                   "name": "some",
                   "target": {
                     "file": "src/policy/default-policies.ts"
@@ -4805,7 +4812,7 @@
             {
               "calls": [
                 {
-                  "line": 303,
+                  "line": 304,
                   "name": "backendConfigFromEnv",
                   "target": {
                     "file": "src/adapters/factory.ts"
@@ -4813,7 +4820,7 @@
                   "via": "buildSDKOptions"
                 },
                 {
-                  "line": 318,
+                  "line": 319,
                   "name": "validatePrincipal",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4822,7 +4829,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 378,
+                  "line": 379,
                   "name": "validatePolicyConfig",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4831,7 +4838,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 386,
+                  "line": 387,
                   "name": "validatePrincipal",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4840,7 +4847,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 403,
+                  "line": 404,
                   "name": "some",
                   "target": {
                     "file": "src/policy/default-policies.ts"
@@ -4856,7 +4863,7 @@
             {
               "calls": [
                 {
-                  "line": 303,
+                  "line": 304,
                   "name": "backendConfigFromEnv",
                   "target": {
                     "file": "src/adapters/factory.ts"
@@ -4864,7 +4871,7 @@
                   "via": "buildSDKOptions"
                 },
                 {
-                  "line": 318,
+                  "line": 319,
                   "name": "validatePrincipal",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4873,7 +4880,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 378,
+                  "line": 379,
                   "name": "validatePolicyConfig",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4882,7 +4889,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 386,
+                  "line": 387,
                   "name": "validatePrincipal",
                   "target": {
                     "file": "src/mcp/config-validator.ts"
@@ -4891,7 +4898,7 @@
                 },
                 {
                   "branch": "policiesFile && policiesFile.trim() !== ''",
-                  "line": 403,
+                  "line": 404,
                   "name": "some",
                   "target": {
                     "file": "src/policy/default-policies.ts"
@@ -4899,113 +4906,113 @@
                   "via": "buildSDKOptions"
                 },
                 {
-                  "line": 824,
+                  "line": 853,
                   "name": "findSources",
                   "target": null
                 },
                 {
-                  "line": 879,
+                  "line": 894,
                   "name": "sanitizeIndexRecordForOutput",
                   "target": {
                     "file": "src/policy/store-output-sanitizers.ts"
                   }
                 },
                 {
-                  "line": 884,
+                  "line": 899,
                   "name": "sanitizeEntityForOutput",
                   "target": {
                     "file": "src/mcp/sanitize.ts"
                   }
                 },
                 {
-                  "line": 888,
+                  "line": 903,
                   "name": "sanitizeArtifactForOutput",
                   "target": {
                     "file": "src/mcp/sanitize.ts"
                   }
-                },
-                {
-                  "line": 895,
-                  "name": "retrieveBundle",
-                  "target": null
                 },
                 {
                   "line": 910,
+                  "name": "retrieveBundle",
+                  "target": null
+                },
+                {
+                  "line": 925,
                   "name": "sanitizeEntityForOutput",
                   "target": {
                     "file": "src/mcp/sanitize.ts"
                   }
                 },
                 {
-                  "line": 919,
+                  "line": 934,
                   "name": "sanitizeArtifactForOutput",
                   "target": {
                     "file": "src/mcp/sanitize.ts"
                   }
                 },
                 {
-                  "line": 932,
+                  "line": 947,
                   "name": "retrieveBundle",
                   "target": null
                 },
                 {
-                  "line": 933,
+                  "line": 948,
                   "name": "explainRetrieval",
                   "target": null
                 },
                 {
-                  "line": 941,
+                  "line": 956,
                   "name": "resolve",
                   "target": null
                 },
                 {
-                  "line": 942,
+                  "line": 957,
                   "name": "sanitizeResolvedObject",
                   "target": {
                     "file": "src/policy/store-output-sanitizers.ts"
                   }
                 },
                 {
-                  "line": 952,
+                  "line": 967,
                   "name": "traceObject",
                   "target": null
                 },
                 {
-                  "line": 964,
+                  "line": 979,
                   "name": "sanitizeProvenanceGraphForOutput",
                   "target": {
                     "file": "src/policy/store-output-sanitizers.ts"
                   }
                 },
                 {
-                  "line": 978,
+                  "line": 993,
                   "name": "traceObject",
                   "target": null
                 },
                 {
-                  "line": 986,
+                  "line": 1001,
                   "name": "sanitizeProvenanceGraphForOutput",
                   "target": {
                     "file": "src/policy/store-output-sanitizers.ts"
                   }
                 },
                 {
-                  "line": 1024,
+                  "line": 1039,
                   "name": "proposeMutation",
                   "target": null
                 },
                 {
-                  "line": 1046,
+                  "line": 1061,
                   "name": "validateMutation",
                   "target": null
                 },
                 {
-                  "line": 1066,
+                  "line": 1081,
                   "name": "approveMutation",
                   "target": null
                 },
                 {
-                  "line": 1081,
+                  "line": 1096,
                   "name": "rejectMutation",
                   "target": null
                 }
@@ -5995,10 +6002,10 @@
             {
               "in": "getReceipt",
               "kind": "catch",
-              "line": 771
+              "line": 781
             }
           ],
-          "hash": "f8e16322990614092bd0effc4c60d51e25c86c102a374322a5480ad950712b23",
+          "hash": "c4f83432e2e7b8135a2582b511461d504212cba366e0695da45053cdb424dd50",
           "importNames": [
             {
               "form": "import",
@@ -6028,6 +6035,7 @@
             "src/kernel/policy-enforced-kernel.ts",
             "src/policy/index.ts",
             "src/types/artifact.ts",
+            "src/types/ai-envelope.ts",
             "src/types/entity.ts",
             "src/types/index-record.ts",
             "src/types/provenance-event.ts",
@@ -6043,6 +6051,7 @@
             "src/policy/policy-engine.ts",
             "src/policy/store-output-sanitizers.ts",
             "src/resolver/index.ts",
+            "src/types/ai-envelope.ts",
             "src/types/artifact.ts",
             "src/types/command.ts",
             "src/types/entity.ts",
@@ -6365,7 +6374,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 162,
+      "testedBy": 163,
       "unresolvedSites": 0
     },
     {
@@ -11267,6 +11276,60 @@
           "testFramework": "vitest"
         },
         {
+          "hash": "e7f25816d30bf7dab89487fdf9acc2b62532e1661cf57f662ff29528c5d83444",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 10,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "beforeAll"
+                },
+                {
+                  "name": "afterAll"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "src/adapters/local/index.ts",
+            "src/kernel/cluster-kernel.ts",
+            "src/sdk/cluster-sdk.ts",
+            "src/mcp/server.ts",
+            "src/types/policy.ts"
+          ],
+          "importsFiles": [
+            "src/adapters/local/index.ts",
+            "src/kernel/cluster-kernel.ts",
+            "src/mcp/server.ts",
+            "src/sdk/cluster-sdk.ts",
+            "src/types/policy.ts"
+          ],
+          "names": [
+            "dashboard/ClusterTruthInspector.jsx"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "test/stitch-wf-db-cluster-health.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "9f76fc0d6337509cdc8ded7ee24703a1541d39f7198f9cc0f57657db5e4478f4",
           "importNames": [
             {
@@ -15123,7 +15186,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 169
+          "files": 170
         },
         {
           "boundary": "dashboard",
@@ -15917,6 +15980,13 @@
         {
           "job": "test",
           "matched": true,
+          "path": "test/stitch-wf-db-cluster-health.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "test",
+          "matched": true,
           "path": "test/stryker-exclusions.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -16415,7 +16485,7 @@
           }
         }
       ],
-      "runsCount": 180,
+      "runsCount": 181,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -16432,7 +16502,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 168,
+          "files": 169,
           "job": "test",
           "junit": true,
           "runner": "vitest",
@@ -17124,7 +17194,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 169
+          "files": 170
         },
         {
           "boundary": "dashboard",
@@ -17853,6 +17923,13 @@
         {
           "job": "release",
           "matched": true,
+          "path": "test/stitch-wf-db-cluster-health.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "release",
+          "matched": true,
           "path": "test/stryker-exclusions.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -18341,7 +18418,7 @@
           "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 170,
+      "runsCount": 171,
       "secrets": [
         "GITHUB_TOKEN"
       ],
@@ -18368,7 +18445,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 168,
+          "files": 169,
           "job": "release",
           "runner": "vitest",
           "step": "Test",
@@ -18811,8 +18888,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "279af336b96bb034f1a0defbbd703f57be709f16",
-    "tracked": 462
+    "commit": "bf2babe8c322dfeb1d66d3764b6a46f7de01d47d",
+    "tracked": 463
   },
   "landings": [
     {
@@ -19081,6 +19158,12 @@
           "fromTests": true
         },
         {
+          "by": "test/stitch-wf-db-cluster-health.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "test/wave-b1-surface-regression.test.ts",
           "call": "readFileSync",
           "confidence": "ast",
@@ -19327,6 +19410,12 @@
         },
         {
           "by": "test/phase13-proof.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "test/stitch-wf-db-cluster-health.test.ts",
           "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true
@@ -20743,6 +20832,18 @@
     {
       "readers": [
         {
+          "by": "test/stitch-wf-db-cluster-health.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/components/Search.astro",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "scripts/doc-drift.mjs",
           "call": "existsSync",
           "confidence": "ast"
@@ -20847,6 +20948,18 @@
         }
       ],
       "target": "site/src/site-config.ts",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "test/stitch-wf-db-cluster-health.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/styles/starlight-custom.css",
       "writers": []
     },
     {
@@ -21977,7 +22090,7 @@
       "path": "package.json",
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "3.1.1"
+      "version": "3.1.2"
     },
     {
       "name": "site",
@@ -22273,11 +22386,11 @@
       "name": "@mcptoolshop/db-cluster",
       "purl": "pkg:npm/%40mcptoolshop/db-cluster",
       "repository": "https://github.com/mcp-tool-shop-org/db-cluster",
-      "version": "3.1.1"
+      "version": "3.1.2"
     }
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 183,
+  "testFiles": 184,
   "unassigned": []
 }

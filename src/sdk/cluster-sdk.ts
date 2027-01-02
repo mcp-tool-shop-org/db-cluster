@@ -15,6 +15,7 @@ import type { FindSourcesResult } from '../kernel/cluster-kernel.js';
 import { PolicyEnforcedKernel } from '../kernel/policy-enforced-kernel.js';
 import { INTERNAL_TRUSTED_PRINCIPAL } from '../policy/index.js';
 import type { Artifact } from '../types/artifact.js';
+import type { EmptyResultMeta } from '../types/ai-envelope.js';
 import type { Entity } from '../types/entity.js';
 import type { IndexRecord } from '../types/index-record.js';
 import type { ProvenanceEvent } from '../types/provenance-event.js';
@@ -107,7 +108,9 @@ export interface PolicyTestInput {
         capability: Capability;
         resourceUri?: string;
         ownerStore?: 'canonical' | 'artifact' | 'index' | 'ledger';
+        entityKind?: string;
         commandVerb?: string;
+        expectedDecision?: 'allow' | 'deny';
     }>;
 }
 
@@ -120,6 +123,8 @@ export interface PolicyTestResult {
         reason: string;
         matchedPolicyId: string;
         requiresApproval: boolean;
+        expectedDecision?: 'allow' | 'deny';
+        matchesExpected?: boolean;
     }>;
     summary: string;
 }
@@ -718,7 +723,12 @@ export class ClusterSDK {
      */
     async listEntityVersions(id: string): Promise<Entity[]> {
         const versions = await this.kernel.listEntityVersions(id);
-        return versions.map((e) => sanitizeEntityForOutput(e) ?? e) as unknown as Entity[];
+        const sanitized = versions.map((e) => sanitizeEntityForOutput(e) ?? e) as unknown as Entity[];
+        const meta = (versions as unknown as { _meta?: EmptyResultMeta['_meta'] })._meta;
+        if (meta) {
+            Object.defineProperty(sanitized, '_meta', { value: meta, enumerable: false });
+        }
+        return sanitized;
     }
 
     /**
@@ -853,6 +863,7 @@ export class ClusterSDK {
                 capability: action.capability,
                 resourceUri: action.resourceUri,
                 ownerStore: action.ownerStore,
+                entityKind: action.entityKind,
                 commandVerb: action.commandVerb,
             });
             return {
@@ -861,6 +872,12 @@ export class ClusterSDK {
                 reason: result.reason,
                 matchedPolicyId: result.matchedPolicyId,
                 requiresApproval: result.requiresApproval,
+                ...(action.expectedDecision !== undefined
+                    ? {
+                        expectedDecision: action.expectedDecision,
+                        matchesExpected: result.decision === action.expectedDecision,
+                    }
+                    : {}),
             };
         });
 

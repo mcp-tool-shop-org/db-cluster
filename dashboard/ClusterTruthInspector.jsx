@@ -172,9 +172,9 @@ function StoreBadge({ store }) {
 }
 
 function FreshnessPill({ status }) {
-  if (status === 'fresh')   return <Badge kind="ok"><span className="w-1.5 h-1.5 rounded-full bg-ok inline-block animate-pulse"></span>index · fresh</Badge>;
-  if (status === 'stale')   return <Badge kind="warn"><span className="w-1.5 h-1.5 rounded-full bg-warn inline-block"></span>index · stale</Badge>;
-  if (status === 'missing') return <Badge kind="danger"><span className="w-1.5 h-1.5 rounded-full bg-danger inline-block"></span>index · missing</Badge>;
+  if (status === 'fresh')   return <Badge kind="ok"><span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-ok inline-block"></span>index · fresh</Badge>;
+  if (status === 'stale')   return <Badge kind="warn"><span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-warn inline-block"></span>index · stale</Badge>;
+  if (status === 'missing') return <Badge kind="danger"><span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-danger inline-block"></span>index · missing</Badge>;
   return <Badge kind="neutral">index · {status}</Badge>;
 }
 
@@ -233,12 +233,14 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
   for (const s of STORES) byStore[s.id] = [];
   plotted.forEach((p) => byStore[p.owner].push(p));
 
-  const width = 720;
-  const height = 240;
+  const width = 760;
+  const height = 280;
   const laneH = height / STORES.length;
-  // Compute x for each plotted node — distribute within available area (leave room for lane label)
-  const xStart = 130;
-  const xEnd = width - 30;
+  const laneHeaderW = 140;
+  // Compute x for each plotted node — leave >=100px margin from the lane header
+  // and right edge so centered node labels never collide even under WCAG 1.4.12 text spacing.
+  const xStart = laneHeaderW + 100;
+  const xEnd = width - 100;
 
   const positions = {};
   plotted.forEach((p, i) => {
@@ -246,7 +248,7 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
     const t = plotted.length === 1 ? 0.5 : i / (plotted.length - 1);
     const x = xStart + (xEnd - xStart) * t;
     const laneIdx = STORES.findIndex((s) => s.id === p.owner);
-    const y = laneIdx * laneH + laneH / 2;
+    const y = laneIdx * laneH + laneH / 2 + 5;
     positions[p.uri] = { x, y, ...p };
   });
 
@@ -261,7 +263,14 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
   const focalPos = positions[focal.uri];
 
   return (
-    <div className="relative overflow-x-auto">
+    <div className="space-y-2">
+      {/* legend placed outside the SVG so it never overlaps lanes or node labels */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mono text-[10px] text-ink-500" style={{ justifyContent: 'flex-end' }}>
+        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-canonical"></span>source</span>
+        <span className="flex items-center gap-1.5"><span className="w-2 h-2 border border-index inline-block" style={{background:'#0f1115'}}></span>derivative</span>
+        <span className="flex items-center gap-1.5"><span className="w-px h-2 bg-ledger"></span>event</span>
+      </div>
+      <div className="relative overflow-x-auto">
       <svg role="group" aria-label="Cross-store relationships" style={{ minWidth: width }} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} className="block">
         {/* lane backgrounds + labels */}
         {STORES.map((s, i) => {
@@ -272,13 +281,13 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
               <rect x="0" y={y + 4} width={width} height={laneH - 8}
                     fill="#0d0f13" stroke="#1a1d24" strokeDasharray="2 4" />
               {/* lane label block */}
-              <rect x="0" y={y + 4} width="112" height={laneH - 8} fill="#0b0d10" stroke="#1a1d24" />
+              <rect x="0" y={y + 4} width={laneHeaderW} height={laneH - 8} fill="#0b0d10" stroke="#1a1d24" />
               <circle cx="14" cy={y + laneH / 2} r="3" fill={STORE_STROKE[s.id]} />
-              <text x="26" y={y + laneH / 2 - 5} fontFamily="JetBrains Mono" fontSize="10.5"
+              <text x="26" y={y + laneH / 2 - 6} fontFamily="JetBrains Mono" fontSize="10.5"
                     fontWeight="600" fill={STORE_STROKE[s.id]} style={{ letterSpacing: '0.06em' }}>
                 {s.label.toUpperCase()}
               </text>
-              <text x="26" y={y + laneH / 2 + 9} fontFamily="JetBrains Mono" fontSize="9.5"
+              <text x="26" y={y + laneH / 2 + 10} fontFamily="JetBrains Mono" fontSize="9.5"
                     fill="#b1baca">{s.kind}</text>
               {/* dashed connector tail at right edge to suggest the lane continues */}
               <line x1={width - 12} y1={y + laneH / 2} x2={width} y2={y + laneH / 2}
@@ -291,14 +300,16 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
         {plotted.filter((p) => !p.focal && !(sourceOnly && p.owner === 'index')).map((p) => {
           const a = positions[focal.uri];
           const b = positions[p.uri];
-          // a curved path: control point pulled toward the midpoint vertically
-          const mx = (a.x + b.x) / 2;
-          const my = (a.y + b.y) / 2;
           const dy = b.y - a.y;
-          const cx1 = mx;
-          const cy1 = a.y + dy * 0.4;
-          const cx2 = mx;
-          const cy2 = a.y + dy * 0.6;
+          const spansMultipleLanes = Math.abs(dy) > laneH + 4;
+          const mx = (a.x + b.x) / 2;
+          const cx1 = spansMultipleLanes ? a.x + (b.x - a.x) * 0.75 : mx;
+          const cy1 = spansMultipleLanes ? a.y + dy * 0.15 : a.y + dy * 0.4;
+          const cx2 = spansMultipleLanes ? b.x : mx;
+          const cy2 = spansMultipleLanes ? a.y + dy * 0.55 : a.y + dy * 0.6;
+          // Exact cubic Bezier midpoint at t=0.5 so multi-lane edge labels clear intermediate nodes.
+          const lx = 0.125 * a.x + 0.375 * cx1 + 0.375 * cx2 + 0.125 * b.x;
+          const ly = 0.125 * a.y + 0.375 * cy1 + 0.375 * cy2 + 0.125 * b.y;
           const stroke = STORE_STROKE[p.owner];
           return (
             <g key={p.uri}>
@@ -307,7 +318,7 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
                 fill="none" stroke={stroke} strokeOpacity="0.55" strokeWidth="1.25"
               />
               {/* edge label */}
-              <text x={mx} y={my - 4} fontFamily="JetBrains Mono" fontSize="9.5"
+              <text x={lx} y={ly - 6} fontFamily="JetBrains Mono" fontSize="9.5"
                     textAnchor="middle" fill="#bcc6d8">{p.edge}</text>
             </g>
           );
@@ -357,7 +368,7 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
               {p.truth === 'derivative' && !p.focal && (
                 <rect x={pos.x - 2} y={pos.y - 2} width="4" height="4" fill={stroke} fillOpacity="0.35" />
               )}
-              <text x={pos.x} y={pos.y - 14} fontFamily="JetBrains Mono" fontSize="10.5"
+              <text x={pos.x} y={pos.y - 16} fontFamily="JetBrains Mono" fontSize="10.5"
                     textAnchor="middle" fill={p.focal ? '#e2e5ec' : '#a8aebc'} fontWeight={p.focal ? 600 : 400}>
                 {p.label}
               </text>
@@ -365,11 +376,6 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
           );
         })}
       </svg>
-      {/* legend */}
-      <div className="absolute right-3 top-2 mono text-[10px] text-ink-500 flex items-center gap-3">
-        <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-canonical"></span>source</span>
-        <span className="flex items-center gap-1.5"><span className="w-2 h-2 border border-index inline-block" style={{background:'#0f1115'}}></span>derivative</span>
-        <span className="flex items-center gap-1.5"><span className="w-px h-2 bg-ledger"></span>event</span>
       </div>
     </div>
   );
@@ -639,9 +645,31 @@ function ClusterTruthInspector() {
   const [openDrawer, setOpenDrawer] = React.useState(null); // null | 'explain' | 'propose'
   const [traceExpanded, setTraceExpanded] = React.useState(false);
   const [notice, setNotice] = React.useState('');
+  const drawerTriggerRef = React.useRef(null);
+  const prevDrawerRef = React.useRef(null);
+  const toggleDrawer = (drawer, event) => {
+    const triggerEl = event?.currentTarget ?? document.activeElement;
+    setOpenDrawer((current) => {
+      if (current === drawer) return null;
+      if (triggerEl && typeof triggerEl.focus === 'function') {
+        drawerTriggerRef.current = triggerEl;
+      }
+      return drawer;
+    });
+  };
   React.useEffect(() => {
-    if (!openDrawer) return;
-    const trigger = document.activeElement;
+    const prevDrawer = prevDrawerRef.current;
+    prevDrawerRef.current = openDrawer;
+    if (!openDrawer) {
+      if (prevDrawer) {
+        drawerTriggerRef.current?.focus();
+        drawerTriggerRef.current = null;
+      }
+      return;
+    }
+    if (!drawerTriggerRef.current && document.activeElement && typeof document.activeElement.focus === 'function') {
+      drawerTriggerRef.current = document.activeElement;
+    }
     const panel = document.getElementById('action-panel');
     panel?.querySelector('button')?.focus();
     function close(event) {
@@ -650,7 +678,6 @@ function ClusterTruthInspector() {
     document.addEventListener('keydown', close);
     return () => {
       document.removeEventListener('keydown', close);
-      trigger?.focus();
     };
   }, [openDrawer]);
   const [hoverEdge, setHoverEdge] = React.useState(null);
@@ -793,13 +820,14 @@ function ClusterTruthInspector() {
                       onMouseEnter={() => setHoverEdge(r.uri)}
                       onMouseLeave={() => setHoverEdge(null)}
                       disabled={hidden}
+                      title={`${r.edge}: ${shortLabel(o)} (${r.uri})`}
                       className={`group w-full text-left flex items-center gap-2 px-2 py-1.5 rounded border transition
                         ${hidden ? 'border-ink-850 opacity-40 cursor-not-allowed'
                                  : hoverEdge === r.uri ? 'border-ink-650 bg-ink-850' : 'border-ink-850 hover:border-ink-700 hover:bg-ink-850/70'}`}
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${STORE_DOT[o.owner]} shrink-0`}></span>
                       <span className="mono text-[10.5px] text-ink-500 w-[68px] shrink-0">{r.edge}</span>
-                      <span className={`mono text-[11px] ${STORE_TEXT[o.owner]} truncate`}>{shortLabel(o)}</span>
+                      <span title={shortLabel(o)} className={`mono text-[11px] ${STORE_TEXT[o.owner]} truncate min-w-0`}>{shortLabel(o)}</span>
                       <span aria-hidden="true" className="ml-auto mono text-[10px] text-ink-600 group-hover:text-ink-400">→</span>
                     </button>
                   </li>
@@ -891,12 +919,6 @@ function ClusterTruthInspector() {
             )}
           </Panel>
 
-          {/* Drawer panels live here */}
-          <div id="action-panel">
-          {openDrawer === 'explain' && <ExplainIndexPanel focal={focal} onClose={() => setOpenDrawer(null)} />}
-          {openDrawer === 'propose' && <ProposeMutationPanel focal={focal} onClose={() => setOpenDrawer(null)} />}
-          </div>
-
         </section>
 
         {/* ── Right column: provenance & receipts ───────────────────────── */}
@@ -956,20 +978,26 @@ function ClusterTruthInspector() {
                         onClick={() => setTraceExpanded((v) => !v)} />
           <ActionButton icon="?" label="explain index" hint="why does the index record exist" tone="index"
                         active={openDrawer === 'explain'}
-                        onClick={() => setOpenDrawer((d) => d === 'explain' ? null : 'explain')} />
+                        onClick={(e) => toggleDrawer('explain', e)} />
           <ActionButton icon="↻" label="rebuild index" hint="delete & re-derive from owner stores"
                         disabled
                         disabledReason="run: db-cluster rebuild index --dry-run (preview), then without --dry-run to apply" />
           <ActionButton icon="⇢" label="propose mutation" hint="typed command · AI may propose · operator commits"
                         tone="warn"
                         active={openDrawer === 'propose'}
-                        onClick={() => setOpenDrawer((d) => d === 'propose' ? null : 'propose')} />
+                        onClick={(e) => toggleDrawer('propose', e)} />
         </div>
         <div className="mt-2.5 mono text-[10.5px] text-ink-500">
           <span className="text-ink-400">db-cluster</span> inspect <span className="text-ink-300">{focal.id}</span>
           <span className="text-ink-700"> · </span>
           <span className="text-ink-400">db-cluster</span> trace <span className="text-ink-300">{focal.id}</span>
         </div>
+      </div>
+
+      {/* Drawer panels placed immediately after the action bar for logical DOM focus order (WCAG 2.4.3) */}
+      <div id="action-panel" className={openDrawer ? 'border-t border-ink-800 bg-ink-925/95 px-5 py-3' : ''}>
+        {openDrawer === 'explain' && <ExplainIndexPanel focal={focal} onClose={() => setOpenDrawer(null)} />}
+        {openDrawer === 'propose' && <ProposeMutationPanel focal={focal} onClose={() => setOpenDrawer(null)} />}
       </div>
     </div>
   );

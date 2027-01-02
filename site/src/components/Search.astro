@@ -16,11 +16,29 @@ import DefaultSearch from '@astrojs/starlight/components/Search.astro';
 <script is:inline>
   (() => {
     const openBtn = document.querySelector('site-search button[data-open-modal]');
-    if (!openBtn) return;
-    const shortcut = openBtn.querySelector('kbd');
-    if (shortcut) {
-      shortcut.setAttribute('aria-hidden', 'true');
-      shortcut.remove();
+    if (openBtn) {
+      const shortcut = openBtn.querySelector('kbd');
+      if (shortcut) {
+        shortcut.setAttribute('aria-hidden', 'true');
+        shortcut.remove();
+      }
+    }
+
+    const applySearchStatusAttrs = (root) => {
+      if (!root || typeof root.querySelectorAll !== 'function') return;
+      const messages = root.querySelectorAll('.pagefind-ui__message');
+      for (const el of messages) {
+        if (el.getAttribute('role') !== 'status') el.setAttribute('role', 'status');
+        if (el.getAttribute('aria-live') !== 'polite') el.setAttribute('aria-live', 'polite');
+        if (el.getAttribute('aria-atomic') !== 'true') el.setAttribute('aria-atomic', 'true');
+      }
+    };
+
+    const searchHost = document.querySelector('site-search') || document.querySelector('#starlight__search');
+    if (searchHost) {
+      applySearchStatusAttrs(searchHost);
+      const observer = new MutationObserver(() => applySearchStatusAttrs(searchHost));
+      observer.observe(searchHost, { childList: true, subtree: true });
     }
   })();
 </script>
