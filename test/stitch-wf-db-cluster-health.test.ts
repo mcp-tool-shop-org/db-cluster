@@ -105,6 +105,32 @@ describe('Dashboard WCAG & layout fixes ([f4db5214], [e54be44a], [3cee1785])', (
         expect(pillSrc).toContain('aria-hidden="true"');
         expect(indexHtmlSrc).toContain('@media (prefers-reduced-motion: reduce)');
     });
+
+    it('[5635b5d9][7d7d0a9c][0b3f658e] preserves >=4.5:1 suppressed lane label contrast, keyboard-focusable map wrapper, and object-switch focus + live announcement', () => {
+        const mapStart = inspectorSrc.indexOf('function StoreLanesMap');
+        const mapEnd = inspectorSrc.indexOf('function shortLabel');
+        const mapSrc = inspectorSrc.slice(mapStart, mapEnd);
+
+        // [5635b5d9]: never dim the lane <g> text via opacity={hideLane ? 0.25 : 1}
+        expect(mapSrc).not.toMatch(/opacity=\{hideLane\s*\?\s*0\.25/);
+        expect(mapSrc).toContain("fill={hideLane ? '#b1baca' : STORE_STROKE[s.id]}");
+        expect(contrastRatio('#b1baca', '#0b0d10')).toBeGreaterThanOrEqual(4.5);
+
+        // [7d7d0a9c]: scrollable overflow-x-auto wrapper is keyboard focusable with region label
+        expect(mapSrc).toContain('overflow-x-auto');
+        expect(mapSrc).toContain('tabIndex={0}');
+        expect(mapSrc).toContain('role="region"');
+        expect(mapSrc).toContain('aria-label="Cross-store relationships map"');
+
+        // [0b3f658e]: object switches focus the heading and announce via live status region
+        expect(inspectorSrc).toContain('const headingRef = React.useRef(null);');
+        expect(inspectorSrc).toContain('const selectObject = React.useCallback');
+        expect(inspectorSrc).toContain('headingRef.current?.focus();');
+        expect(inspectorSrc).toContain('announceNotice(`Inspecting ${next.name}');
+        expect(inspectorSrc).toContain('ref={headingRef}');
+        expect(inspectorSrc).toContain('tabIndex={-1}');
+        expect(inspectorSrc).toContain('<StoreLanesMap focal={focal} onPick={selectObject} sourceOnly={sourceOnly} />');
+    });
 });
 
 // ─── MCP EmptyResultMeta & cluster_policy_test schema ([c2ebd62d]) ──────────

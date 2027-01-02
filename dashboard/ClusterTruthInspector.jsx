@@ -270,28 +270,37 @@ function StoreLanesMap({ focal, onPick, sourceOnly }) {
         <span className="flex items-center gap-1.5"><span className="w-2 h-2 border border-index inline-block" style={{background:'#0f1115'}}></span>derivative</span>
         <span className="flex items-center gap-1.5"><span className="w-px h-2 bg-ledger"></span>event</span>
       </div>
-      <div className="relative overflow-x-auto">
+      <div
+        className="relative overflow-x-auto rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-canonical"
+        tabIndex={0}
+        role="region"
+        aria-label="Cross-store relationships map"
+      >
       <svg role="group" aria-label="Cross-store relationships" style={{ minWidth: width }} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} className="block">
         {/* lane backgrounds + labels */}
         {STORES.map((s, i) => {
           const y = i * laneH;
           const hideLane = sourceOnly && s.id === 'index';
+          // 5635b5d9: never dim visible lane <text> labels via group opacity (would
+          // drop contrast to ~1.5:1); dim only decorative lane geometry and keep
+          // labels at WCAG 2.2 AA (>= 4.5:1) contrast with explicit suppressed text.
           return (
-            <g key={s.id} opacity={hideLane ? 0.25 : 1}>
+            <g key={s.id}>
               <rect x="0" y={y + 4} width={width} height={laneH - 8}
-                    fill="#0d0f13" stroke="#1a1d24" strokeDasharray="2 4" />
+                    fill="#0d0f13" fillOpacity={hideLane ? 0.35 : 1}
+                    stroke={hideLane ? '#262b34' : '#1a1d24'} strokeDasharray="2 4" />
               {/* lane label block */}
               <rect x="0" y={y + 4} width={laneHeaderW} height={laneH - 8} fill="#0b0d10" stroke="#1a1d24" />
-              <circle cx="14" cy={y + laneH / 2} r="3" fill={STORE_STROKE[s.id]} />
+              <circle cx="14" cy={y + laneH / 2} r="3" fill={STORE_STROKE[s.id]} fillOpacity={hideLane ? 0.45 : 1} />
               <text x="26" y={y + laneH / 2 - 6} fontFamily="JetBrains Mono" fontSize="10.5"
-                    fontWeight="600" fill={STORE_STROKE[s.id]} style={{ letterSpacing: '0.06em' }}>
+                    fontWeight="600" fill={hideLane ? '#b1baca' : STORE_STROKE[s.id]} style={{ letterSpacing: '0.06em' }}>
                 {s.label.toUpperCase()}
               </text>
               <text x="26" y={y + laneH / 2 + 10} fontFamily="JetBrains Mono" fontSize="9.5"
-                    fill="#b1baca">{s.kind}</text>
+                    fill="#b1baca">{hideLane ? `${s.kind} · hidden` : s.kind}</text>
               {/* dashed connector tail at right edge to suggest the lane continues */}
               <line x1={width - 12} y1={y + laneH / 2} x2={width} y2={y + laneH / 2}
-                    stroke="#262b34" strokeDasharray="2 3" />
+                    stroke="#262b34" strokeOpacity={hideLane ? 0.45 : 1} strokeDasharray="2 3" />
             </g>
           );
         })}
@@ -700,6 +709,27 @@ function ClusterTruthInspector() {
     };
   }, [openDrawer]);
   const [hoverEdge, setHoverEdge] = React.useState(null);
+  // 0b3f658e: move keyboard focus to the newly inspected object heading and
+  // announce the switch via the polite live region so selecting an edge or map
+  // node never drops focus to document.body silently (WCAG 2.2 SC 2.4.3, 4.1.3).
+  const headingRef = React.useRef(null);
+  const didSelectObjectRef = React.useRef(false);
+  const selectObject = React.useCallback((nextUri) => {
+    if (nextUri === uri) return;
+    didSelectObjectRef.current = true;
+    setUri(nextUri);
+  }, [uri]);
+  React.useEffect(() => {
+    if (!didSelectObjectRef.current) return;
+    didSelectObjectRef.current = false;
+    const next = OBJECTS[uri];
+    headingRef.current?.focus();
+    if (next) {
+      announceNotice(`Inspecting ${next.name} (${next.type}, owned by ${next.owner}).`);
+    } else {
+      announceNotice(`Object not found: ${uri}`);
+    }
+  }, [uri]);
 
   const focal = OBJECTS[uri];
   // SURFACE-B-005 (Wave B1-Amend): pre-fix the inspector crashed with
@@ -835,7 +865,7 @@ function ClusterTruthInspector() {
                 return (
                   <li key={r.uri}>
                     <button
-                      onClick={() => !hidden && setUri(r.uri)}
+                      onClick={() => !hidden && selectObject(r.uri)}
                       onMouseEnter={() => setHoverEdge(r.uri)}
                       onMouseLeave={() => setHoverEdge(null)}
                       disabled={hidden}
@@ -864,7 +894,11 @@ function ClusterTruthInspector() {
           <div className="flex items-start justify-between">
             <div>
               <div className="mono text-[10.5px] uppercase tracking-[0.16em] text-ink-500 mb-1">{focal.type} · owned by {focal.owner}</div>
-              <h2 className="text-[20px] font-semibold text-ink-100 tracking-tight">{focal.name}</h2>
+              <h2
+                ref={headingRef}
+                tabIndex={-1}
+                className="text-[20px] font-semibold text-ink-100 tracking-tight rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-canonical"
+              >{focal.name}</h2>
               {focal.attributes?.definition && (
                 <p className="text-[13px] text-ink-300 mt-1 max-w-[64ch]">{focal.attributes.definition}</p>
               )}
@@ -883,7 +917,7 @@ function ClusterTruthInspector() {
                 <div className="mono text-[10.5px] text-ink-500">click any node to re-inspect</div>
               }
             >cross-store map</SectionHead>
-            <StoreLanesMap focal={focal} onPick={setUri} sourceOnly={sourceOnly} />
+            <StoreLanesMap focal={focal} onPick={selectObject} sourceOnly={sourceOnly} />
           </Panel>
 
           {/* Attributes / payload detail */}
