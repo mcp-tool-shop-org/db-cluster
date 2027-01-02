@@ -72,52 +72,81 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 2,
       "assigned": 0,
-      "changed": 2,
+      "changed": 16,
       "moved": 0,
-      "parts": 1,
-      "removed": 0,
+      "parts": 4,
+      "removed": 4,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "door",
+        "sentence": "CI now also runs test/wave-ab-contracts-integrity.test.ts.",
+        "subjects": [
+          ".github/workflows/ci.yml",
+          "test/wave-ab-contracts-integrity.test.ts"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "Release now also runs test/wave-ab-contracts-integrity.test.ts.",
+        "subjects": [
+          ".github/workflows/release.yml",
+          "test/wave-ab-contracts-integrity.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "src/ops/integrity-checks.ts is now read by test/wave-c1-fixup-regression.test.ts and test/wave-c1-stores-regression.test.ts.",
+        "subjects": [
+          "src/ops/integrity-checks.ts",
+          "test/wave-c1-fixup-regression.test.ts",
+          "test/wave-c1-stores-regression.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "src/ops/provenance-check.ts is now also read by test/wave-ab-contracts-integrity.test.ts.",
+        "subjects": [
+          "src/ops/provenance-check.ts",
+          "test/wave-ab-contracts-integrity.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "src/ops/receipt-check.ts is now also read by test/wave-ab-contracts-integrity.test.ts.",
+        "subjects": [
+          "src/ops/receipt-check.ts",
+          "test/wave-ab-contracts-integrity.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 2 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2027-01-02; 2 files changed content.",
+        "sentence": "2 files added, 4 removed and 16 changed content, across 4 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "053d4f44c8515a95058eb9db6f8599c310ec2dbf",
-      "generatedAt": "2027-01-02T06:33:02.020Z"
+      "commit": "0da8004d699e81b97b02cec2d2ef2466ac811d42",
+      "generatedAt": "2027-01-02T06:49:10.855Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
-  "changesTogether": [
-    {
-      "a": "src/cli.ts",
-      "b": "test/wave-c1-tests-exit-codes.test.ts",
-      "either": 7,
-      "partLabels": [
-        "src",
-        "test"
-      ],
-      "parts": [
-        "src",
-        "test"
-      ],
-      "relation": "b-imports-a",
-      "shared": 5
-    }
-  ],
+  "changesTogether": [],
   "changesTogetherNote": [
-    "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
-    "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
+    "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "0da8004d699e81b97b02cec2d2ef2466ac811d42",
-  "defaultBranch": "main",
-  "derived": "9 parts, mostly TypeScript (299 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
+  "commit": "1c1c6e84887ed290519f423c66e426807361edfa",
+  "defaultBranch": "stitch/wave-ab-db-cluster",
+  "derived": "9 parts, mostly TypeScript (297 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
     {
       "builds": [
@@ -172,12 +201,12 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         },
         {
           "boundary": "test",
           "depth": 0,
-          "files": 171
+          "files": 172
         },
         {
           "boundary": "dashboard",
@@ -304,6 +333,7 @@
         "test/wave-a4-stores-regression.test.ts",
         "test/wave-a4-surface-regression.test.ts",
         "test/wave-a4-tests-regression.test.ts",
+        "test/wave-ab-contracts-integrity.test.ts",
         "test/wave-b1-cidocs-regression.test.ts",
         "test/wave-b1-fixup-regression.test.ts",
         "test/wave-b1-kernel-regression.test.ts",
@@ -360,8 +390,8 @@
         "test/wave6-policy-proof.test.ts",
         "test/wave6-proof.test.ts"
       ],
-      "runsCount": 173,
-      "runsMore": 170,
+      "runsCount": 174,
+      "runsMore": 171,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -396,12 +426,12 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         },
         {
           "boundary": "test",
           "depth": 0,
-          "files": 171
+          "files": 172
         },
         {
           "boundary": "dashboard",
@@ -530,6 +560,7 @@
         "test/wave-a4-stores-regression.test.ts",
         "test/wave-a4-surface-regression.test.ts",
         "test/wave-a4-tests-regression.test.ts",
+        "test/wave-ab-contracts-integrity.test.ts",
         "test/wave-b1-cidocs-regression.test.ts",
         "test/wave-b1-fixup-regression.test.ts",
         "test/wave-b1-kernel-regression.test.ts",
@@ -586,8 +617,8 @@
         "test/wave6-policy-proof.test.ts",
         "test/wave6-proof.test.ts"
       ],
-      "runsCount": 170,
-      "runsMore": 167,
+      "runsCount": 171,
+      "runsMore": 168,
       "sends": [
         "publishes to npm",
         "creates a GitHub release"
@@ -620,7 +651,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         }
       ],
       "runs": [
@@ -665,7 +696,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         }
       ],
       "runs": [
@@ -704,7 +735,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         }
       ],
       "runs": [
@@ -795,7 +826,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 86
+          "files": 87
         }
       ],
       "runs": [
@@ -827,7 +858,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 79
+          "files": 80
         }
       ],
       "runs": [
@@ -854,7 +885,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 79
+          "files": 80
         }
       ],
       "runs": [
@@ -910,7 +941,7 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2027-01-02T06:49:10.855Z",
+  "generatedAt": "2027-01-02T09:22:14.672Z",
   "limits": [
     "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
     "5 writes and 18 reads use paths built at run time and are not named here.",
@@ -920,7 +951,7 @@
     "2 reads go to the directory the command is run in, not to this repository.",
     "1 write goes to a temporary directory or a path its caller passes, not to this repository.",
     "2 commands are built at run time and not followed, all of them in tests.",
-    "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
+    "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
   ],
   "mainDoor": ".github/workflows/ci.yml",
   "partLabels": {
@@ -947,12 +978,12 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 185,
+  "testFiles": 186,
   "testedBy": {
     "dashboard": 3,
     "examples": 0,
     "scripts": 19,
-    "src": 164
+    "src": 165
   },
   "testedCodeParts": 4,
   "unnamedWrites": 5,

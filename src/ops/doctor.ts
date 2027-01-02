@@ -609,8 +609,8 @@ export async function doctor(stores: ClusterStores, options?: DoctorOptions): Pr
     }
 
     // --- Integrity-awareness (Wave S2-A1 fix-up, Defect 2) ---
-    // PROV-003's scope named `doctor`, but pre-fix only verify /
-    // provenance-check / receipt-check got the tamper-detecting checks.
+    // PROV-003's scope named `doctor`, but pre-fix only verify got the
+    // tamper-detecting checks.
     // `db-cluster doctor` — the operator's FIRST-LINE command — therefore gave a
     // clean bill to a tampered store that `verify()` calls `corrupt`. We add the
     // SAME artifact-content + ledger-chain checks here, calling the SHARED check

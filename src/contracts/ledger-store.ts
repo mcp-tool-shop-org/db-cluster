@@ -200,6 +200,13 @@ export interface LedgerStore {
     importEvent(event: ProvenanceEvent): Promise<ProvenanceEvent>;
 
     /**
+     * Optional batch import that persists multiple provenance events in one
+     * write/transaction with the same integrity and conflict semantics as
+     * {@link importEvent}.
+     */
+    importEventBatch?(events: readonly ProvenanceEvent[]): Promise<ProvenanceEvent[]>;
+
+    /**
      * Import a receipt preserving the original `id` and `committedAt`.
      * Same rationale as {@link importEvent} but for receipts.
      *
@@ -214,6 +221,13 @@ export interface LedgerStore {
      * @throws  {@link ImportConflictError} on id collision with different content.
      */
     importReceipt(receipt: Receipt): Promise<Receipt>;
+
+    /**
+     * Optional batch import that persists multiple receipts in one
+     * write/transaction with the same integrity and conflict semantics as
+     * {@link importReceipt}.
+     */
+    importReceiptBatch?(receipts: readonly Receipt[]): Promise<Receipt[]>;
 
     /**
      * Archive events whose `timestamp < beforeTimestamp` to a sibling

@@ -190,7 +190,11 @@ export interface RestoreResult {
 
 export interface RestoreOptions {
     /** CommandQueue instance to restore commands into. */
-    commandQueue?: { save(command: Command): void; list(): Command[] };
+    commandQueue?: {
+        save(command: Command): void;
+        saveBatch?(commands: Command[]): void;
+        list(): Command[];
+    };
     /**
      * Cluster data directory — required to restore staging files
      * (V1-A4-004). Without it the staging snapshot is ignored. Most
@@ -260,12 +264,9 @@ export async function backup(stores: ClusterStores, options?: BackupOptions): Pr
 
     const latestEntities = await stores.canonical.list({});
     const entities: Entity[] = [];
-    const canonicalListVersions = (
-        stores.canonical as { listVersions?: (id: string) => Promise<Entity[]> }
-    ).listVersions;
     for (const latest of latestEntities) {
-        if (typeof canonicalListVersions === 'function') {
-            const versions = await canonicalListVersions.call(stores.canonical, latest.id);
+        if (typeof stores.canonical.listVersions === 'function') {
+            const versions = await stores.canonical.listVersions(latest.id);
             if (versions.length > 0) {
                 const sorted = [...versions].sort((a, b) => (a.version ?? 1) - (b.version ?? 1));
                 entities.push(...sorted);
@@ -466,13 +467,9 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
     // assign a fresh randomUUID and break every restored entity's provenance
     // chain (the post-restore provenance events still reference the original
     // subjectId). If the adapter doesn't implement it, fail loudly.
-    const canonicalImport = (stores.canonical as { importSnapshot?: (entity: Entity) => Promise<Entity> }).importSnapshot;
-    if (typeof canonicalImport !== 'function') {
+    if (typeof stores.canonical.importSnapshot !== 'function') {
         throw new ImportSnapshotNotSupportedError('canonical', 'importSnapshot');
     }
-    const canonicalGetVersion = (
-        stores.canonical as { getVersion?: (id: string, version: number) => Promise<Entity | null> }
-    ).getVersion;
     const seenEntityVersions = new Map<string, Entity>();
     const toImportEntities: Entity[] = [];
     for (const rawEntity of data.entities) {
@@ -482,8 +479,8 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         try {
             let existing: Entity | null = seenEntityVersions.get(versionKey) ?? null;
             if (!existing) {
-                if (typeof canonicalGetVersion === 'function') {
-                    existing = await canonicalGetVersion.call(stores.canonical, entity.id, version);
+                if (typeof stores.canonical.getVersion === 'function') {
+                    existing = await stores.canonical.getVersion(entity.id, version);
                 } else if (await stores.canonical.exists(entity.id)) {
                     const current = await stores.canonical.get(entity.id);
                     if (current && (current.version ?? 1) === version) {
@@ -515,11 +512,9 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         tick(`entity ${versionKey}`);
     }
     if (!dryRun && toImportEntities.length > 0) {
-        const canonicalImportBatch = (
-            stores.canonical as { importSnapshotBatch?: (items: Entity[]) => Promise<Entity[]> }
-        ).importSnapshotBatch;
+        const canonicalImportBatch = stores.canonical.importSnapshotBatch?.bind(stores.canonical);
         await persistRecords(toImportEntities, result.entities, 'Entity',
-            item => canonicalImport!.call(stores.canonical, item), canonicalImportBatch?.bind(stores.canonical));
+            item => stores.canonical.importSnapshot(item), canonicalImportBatch);
     }
 
     // Restore artifacts (from snapshots if available, otherwise metadata-only).
@@ -529,8 +524,7 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
     // loudly before mutating anything.
     const snapshots: ArtifactSnapshot[] = data.artifactSnapshots ?? data.artifacts.map((a) => ({ metadata: a }));
     if (snapshots.length > 0) {
-        const artifactImport = (stores.artifact as { importSnapshot?: (metadata: Artifact, content: Buffer) => Promise<Artifact> }).importSnapshot;
-        if (typeof artifactImport !== 'function') {
+        if (typeof stores.artifact.importSnapshot !== 'function') {
             throw new ImportSnapshotNotSupportedError('artifact', 'importSnapshot');
         }
         for (const snapshot of snapshots) {
@@ -570,7 +564,7 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
                         continue;
                     }
                     if (!dryRun) {
-                        await artifactImport.call(stores.artifact, snapshot.metadata, content);
+                        await stores.artifact.importSnapshot(snapshot.metadata, content);
                     }
                     result.artifacts.created++;
                 } else {
@@ -591,8 +585,7 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
     // links (STORES-002). `append()` always assigns a fresh randomUUID, so a
     // re-run finds the original id absent and re-inserts → silent duplication.
     // `importEvent(event)` is mandatory; if missing, fail loudly.
-    const ledgerImportEvent = (stores.ledger as { importEvent?: (event: ProvenanceEvent) => Promise<ProvenanceEvent> }).importEvent;
-    if (data.events.length > 0 && typeof ledgerImportEvent !== 'function') {
+    if (data.events.length > 0 && typeof stores.ledger.importEvent !== 'function') {
         throw new ImportSnapshotNotSupportedError('ledger', 'importEvent');
     }
     const toImportEvents: ProvenanceEvent[] = [];
@@ -618,17 +611,14 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         tick(`event ${event.id}`);
     }
     if (!dryRun && toImportEvents.length > 0) {
-        const ledgerImportEventBatch = (
-            stores.ledger as { importEventBatch?: (items: ProvenanceEvent[]) => Promise<ProvenanceEvent[]> }
-        ).importEventBatch;
+        const ledgerImportEventBatch = stores.ledger.importEventBatch?.bind(stores.ledger);
         await persistRecords(toImportEvents, result.events, 'Event',
-            item => ledgerImportEvent!.call(stores.ledger, item), ledgerImportEventBatch?.bind(stores.ledger));
+            item => stores.ledger.importEvent(item), ledgerImportEventBatch);
     }
 
     // Restore receipts — same story as events: `appendReceipt()` re-numbers
     // ids, breaking idempotency. `importReceipt(receipt)` is mandatory.
-    const ledgerImportReceipt = (stores.ledger as { importReceipt?: (receipt: Receipt) => Promise<Receipt> }).importReceipt;
-    if (data.receipts.length > 0 && typeof ledgerImportReceipt !== 'function') {
+    if (data.receipts.length > 0 && typeof stores.ledger.importReceipt !== 'function') {
         throw new ImportSnapshotNotSupportedError('ledger', 'importReceipt');
     }
     const toImportReceipts: Receipt[] = [];
@@ -654,11 +644,9 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
         tick(`receipt ${receipt.id}`);
     }
     if (!dryRun && toImportReceipts.length > 0) {
-        const ledgerImportReceiptBatch = (
-            stores.ledger as { importReceiptBatch?: (items: Receipt[]) => Promise<Receipt[]> }
-        ).importReceiptBatch;
+        const ledgerImportReceiptBatch = stores.ledger.importReceiptBatch?.bind(stores.ledger);
         await persistRecords(toImportReceipts, result.receipts, 'Receipt',
-            item => ledgerImportReceipt!.call(stores.ledger, item), ledgerImportReceiptBatch?.bind(stores.ledger));
+            item => stores.ledger.importReceipt(item), ledgerImportReceiptBatch);
     }
 
     // Rebuild index after restore (skipped on dry-run).
@@ -672,12 +660,11 @@ export async function restore(stores: ClusterStores, data: ClusterBackup, option
     // Restore commands if command queue provided
     if (data.commands && options?.commandQueue) {
         if (!dryRun) {
-            const cq = options.commandQueue as { save(command: Command): void; saveBatch?: (commands: Command[]) => void; list(): Command[] };
-            if (typeof cq.saveBatch === 'function') {
-                cq.saveBatch(data.commands);
+            if (typeof options.commandQueue.saveBatch === 'function') {
+                options.commandQueue.saveBatch(data.commands);
             } else {
                 for (const command of data.commands) {
-                    cq.save(command);
+                    options.commandQueue.save(command);
                 }
             }
         }

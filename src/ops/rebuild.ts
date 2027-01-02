@@ -6,29 +6,7 @@
 import { createHash } from 'node:crypto';
 import type { ClusterStores } from '../contracts/index.js';
 import type { IndexRecord } from '../types/index-record.js';
-import { buildArtifactIndexText } from '../indexing/content-indexer.js';
-
-/**
- * Structurally detect a content-read integrity failure thrown by the hardened
- * `ArtifactStore.getContent` (PROV-001). Matched by `name` / `code` rather than
- * `instanceof` so the ops layer does NOT take a hard import on the adapter
- * package (no back-edge) and so it recognizes the error regardless of which
- * concrete class the adapter throws (`ContentReadIntegrityError`, and the
- * adjacent `InvalidContentHashError` path-traversal guard). Both mean "the
- * stored content cannot be trusted — do not index it."
- */
-function isContentIntegrityError(err: unknown): boolean {
-    if (!err || typeof err !== 'object') return false;
-    const name = (err as { name?: unknown }).name;
-    const code = (err as { code?: unknown }).code;
-    if (typeof name === 'string' && /ContentReadIntegrity|InvalidContentHash/i.test(name)) {
-        return true;
-    }
-    if (typeof code === 'string' && /CONTENT_READ_INTEGRITY|INVALID_CONTENT_HASH/i.test(code)) {
-        return true;
-    }
-    return false;
-}
+import { buildArtifactIndexText, isContentIntegrityError } from '../indexing/content-indexer.js';
 
 export interface RebuildResult {
     rebuilt: number;

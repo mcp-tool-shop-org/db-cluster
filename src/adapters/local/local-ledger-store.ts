@@ -28,13 +28,19 @@ import type {
 import {
     CorruptStoreError,
     LedgerCycleDetectedError,
-    LedgerIntegrityError,
     InvalidRotateTimestampError,
     RotateBoundaryInFutureError,
     assertContentMatch,
 } from './errors.js';
 import { buildRandomTmpPath, cleanupOrphanTmpFiles } from './tmp-cleanup.js';
-import { computeIntegrityHash } from '../../types/integrity.js';
+import {
+    stampEventIntegrity,
+    stampReceiptIntegrity,
+    verifyEventIntegrity,
+    verifyReceiptIntegrity,
+    reconcileImportedEventIntegrity,
+    reconcileImportedReceiptIntegrity,
+} from '../ledger-integrity.js';
 
 /**
  * Filename of the crash-recovery marker written by {@link LocalLedgerStore.rotate}
@@ -262,7 +268,8 @@ export class LocalLedgerStore implements LedgerStore {
                 // trip over an unhashed sibling. stampEventIntegrity reads
                 // prevHash from the current tail of this.events (the records
                 // already loaded by loadArray) before we push.
-                const recoveryEvent = this.stampEventIntegrity({
+                const prevHash = this.events[this.events.length - 1]?.integrityHash;
+                const recoveryEvent = stampEventIntegrity({
                     id: randomUUID(),
                     action: 'ledger_tail_corruption_recovered',
                     subjectId: tail.file,
@@ -274,7 +281,7 @@ export class LocalLedgerStore implements LedgerStore {
                         discardedLines: tail.discarded,
                         file: tail.file,
                     },
-                });
+                }, prevHash);
                 this.appendOneEventSync(recoveryEvent);
                 this.events.push(recoveryEvent);
                 this.indexEvent(recoveryEvent, this.events.length - 1);
@@ -297,12 +304,13 @@ export class LocalLedgerStore implements LedgerStore {
             // AFTER the id/timestamp/owner stamp via stampEventIntegrity, which
             // reads prevHash from the CURRENT tail of this.events (before the push)
             // and computes integrityHash over the fully-assembled record.
-            const full = this.stampEventIntegrity({
+            const prevHash = this.events[this.events.length - 1]?.integrityHash;
+            const full = stampEventIntegrity({
                 ...event,
                 id: randomUUID(),
                 timestamp: new Date().toISOString(),
                 owner: 'ledger',
-            });
+            }, prevHash);
             await this.appendOneEvent(full);
             this.events.push(full);
             this.indexEvent(full, this.events.length - 1);
@@ -316,7 +324,7 @@ export class LocalLedgerStore implements LedgerStore {
         // PROV-004 verify-on-read: recompute the integrity hash on the stored
         // record and throw if it no longer matches. A non-throwing, non-null
         // return is proof the event's content is intact.
-        this.verifyEventIntegrity(found);
+        verifyEventIntegrity(found);
         return found;
     }
 
@@ -421,11 +429,12 @@ export class LocalLedgerStore implements LedgerStore {
             // integrityHash of the prior receipt in the receipts file (read from
             // the current tail of this.receipts before the push); integrityHash is
             // computed over the fully-assembled receipt.
-            const full = this.stampReceiptIntegrity({
+            const prevHash = this.receipts[this.receipts.length - 1]?.integrityHash;
+            const full = stampReceiptIntegrity({
                 ...receipt,
                 id: randomUUID(),
                 committedAt: new Date().toISOString(),
-            });
+            }, prevHash);
             await this.appendOneReceipt(full);
             this.receipts.push(full);
             this.receiptsById.set(full.id, this.receipts.length - 1);
@@ -437,7 +446,7 @@ export class LocalLedgerStore implements LedgerStore {
         const found = this.receiptFor(id);
         if (!found) return null;
         // PROV-004 verify-on-read (receipts chain).
-        this.verifyReceiptIntegrity(found);
+        verifyReceiptIntegrity(found);
         return found;
     }
 
@@ -492,7 +501,7 @@ export class LocalLedgerStore implements LedgerStore {
             const toAppend: ProvenanceEvent[] = [];
             for (const event of events) {
                 const snapshot: ProvenanceEvent = { ...event, owner: 'ledger' };
-                this.reconcileImportedEventIntegrity(snapshot);
+                reconcileImportedEventIntegrity(snapshot);
                 const existing = pending.get(snapshot.id) ?? this.eventFor(snapshot.id);
                 if (existing) {
                     assertContentMatch(
@@ -542,7 +551,7 @@ export class LocalLedgerStore implements LedgerStore {
             const toAppend: Receipt[] = [];
             for (const receipt of receipts) {
                 const snapshot: Receipt = { ...receipt };
-                this.reconcileImportedReceiptIntegrity(snapshot);
+                reconcileImportedReceiptIntegrity(snapshot);
                 const existing = pending.get(snapshot.id) ?? this.receiptFor(snapshot.id);
                 if (existing) {
                     assertContentMatch(
@@ -990,131 +999,6 @@ export class LocalLedgerStore implements LedgerStore {
         } catch {
             // best-effort
         }
-    }
-
-    // ---- PROV-004 tamper-evidence helpers -------------------------------
-    //
-    // ALL stamping routes through computeIntegrityHash (src/types/integrity.ts)
-    // — the single source of truth shared with the verifier (ops/verify). If
-    // this serialization ever diverged from the verifier's, tamper-evidence
-    // would silently break, so we NEVER hand-roll a hash here.
-
-    /**
-     * Stamp `prevHash` + `integrityHash` on an event that has every field
-     * EXCEPT the two tamper-evidence fields (the pre-stamp shape), returning a
-     * complete {@link ProvenanceEvent}. MUST be called BEFORE the event is
-     * pushed onto `this.events`, so `prevHash` reads the integrityHash of the
-     * current tail (the immediately-preceding event in the file) — `undefined`
-     * for the genesis event.
-     */
-    private stampEventIntegrity(
-        event: Omit<ProvenanceEvent, 'integrityHash' | 'prevHash'>,
-    ): ProvenanceEvent {
-        const prev = this.events[this.events.length - 1];
-        const prevHash = prev ? prev.integrityHash : undefined;
-        // Assemble with prevHash included so it is part of the hashed content,
-        // then compute the hash over the assembled record. Build the final
-        // object once so the returned value carries both fields with the right
-        // types (no in-place mutation of a partial record).
-        const withPrev: ProvenanceEvent = {
-            ...event,
-            prevHash,
-            // Placeholder; computeIntegrityHash strips integrityHash before
-            // hashing, so the value we put here does not affect the result.
-            integrityHash: '',
-        };
-        withPrev.integrityHash = computeIntegrityHash(
-            withPrev as unknown as Record<string, unknown>,
-        );
-        return withPrev;
-    }
-
-    /**
-     * Receipts are a SEPARATE chain from events. Same discipline as
-     * {@link stampEventIntegrity} but against `this.receipts`.
-     */
-    private stampReceiptIntegrity(
-        receipt: Omit<Receipt, 'integrityHash' | 'prevHash'>,
-    ): Receipt {
-        const prev = this.receipts[this.receipts.length - 1];
-        const prevHash = prev ? prev.integrityHash : undefined;
-        const withPrev: Receipt = {
-            ...receipt,
-            prevHash,
-            integrityHash: '',
-        };
-        withPrev.integrityHash = computeIntegrityHash(
-            withPrev as unknown as Record<string, unknown>,
-        );
-        return withPrev;
-    }
-
-    /**
-     * Recompute the integrity hash on a stored event and throw
-     * {@link LedgerIntegrityError} if it does not match the stored value
-     * (verify-on-read, PROV-004). The helper in `integrity.ts` strips the
-     * `integrityHash` field itself before hashing, so we compare against the
-     * stored value directly.
-     */
-    private verifyEventIntegrity(event: ProvenanceEvent): void {
-        const recomputed = computeIntegrityHash(
-            event as unknown as Record<string, unknown>,
-        );
-        if (recomputed !== event.integrityHash) {
-            throw new LedgerIntegrityError(
-                'event',
-                event.id,
-                String(event.integrityHash),
-                recomputed,
-            );
-        }
-    }
-
-    private verifyReceiptIntegrity(receipt: Receipt): void {
-        const recomputed = computeIntegrityHash(
-            receipt as unknown as Record<string, unknown>,
-        );
-        if (recomputed !== receipt.integrityHash) {
-            throw new LedgerIntegrityError(
-                'receipt',
-                receipt.id,
-                String(receipt.integrityHash),
-                recomputed,
-            );
-        }
-    }
-
-    /**
-     * Restore-path integrity reconciliation for an imported event (PROV-004).
-     *  - integrityHash PRESENT → verify it (a tampered backup with a wrong hash
-     *    throws LedgerIntegrityError; a genuine backup passes and is preserved).
-     *  - integrityHash ABSENT (legacy pre-Wave-S2-A1 backup) → compute + stamp
-     *    it from the snapshot's content (including its preserved prevHash).
-     * The snapshot's `prevHash` is preserved verbatim either way — it is part
-     * of the committed content and reflects the original chain position.
-     */
-    private reconcileImportedEventIntegrity(event: ProvenanceEvent): void {
-        const hasHash =
-            typeof event.integrityHash === 'string' && event.integrityHash.length > 0;
-        if (hasHash) {
-            this.verifyEventIntegrity(event);
-            return;
-        }
-        event.integrityHash = computeIntegrityHash(
-            event as unknown as Record<string, unknown>,
-        );
-    }
-
-    private reconcileImportedReceiptIntegrity(receipt: Receipt): void {
-        const hasHash =
-            typeof receipt.integrityHash === 'string' && receipt.integrityHash.length > 0;
-        if (hasHash) {
-            this.verifyReceiptIntegrity(receipt);
-            return;
-        }
-        receipt.integrityHash = computeIntegrityHash(
-            receipt as unknown as Record<string, unknown>,
-        );
     }
 
     private appendOneEventSync(event: ProvenanceEvent): void {

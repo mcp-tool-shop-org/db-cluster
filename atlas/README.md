@@ -1,19 +1,25 @@
 # db-cluster: how it works
 
-Mapped at 2027-01-02 from commit 0da8004 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 1c1c6e8 by Atlas 1.28.0.
 
 ## What this is
 
-9 parts, mostly TypeScript (299 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
+9 parts, mostly TypeScript (297 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
 
-## What changed since 2027-01-02 (053d4f4)
+## What changed since 2027-01-02 (0da8004)
 
-Nothing structural changed since 2027-01-02; 2 files changed content.
+- CI now also runs test/wave-ab-contracts-integrity.test.ts.
+- Release now also runs test/wave-ab-contracts-integrity.test.ts.
+- src/ops/integrity-checks.ts is now read by test/wave-c1-fixup-regression.test.ts and test/wave-c1-stores-regression.test.ts.
+- src/ops/provenance-check.ts is now also read by test/wave-ab-contracts-integrity.test.ts.
+- src/ops/receipt-check.ts is now also read by test/wave-ab-contracts-integrity.test.ts.
+- And 2 more new writers and readers of places.
+- 2 files added, 4 removed and 16 changed content, across 4 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push to main except when only LICENSE changes; or by hand. Runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, scripts/merge-child-coverage.mjs and 170 more; builds src/; checks examples/. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
-2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 167 more; builds src/; checks examples/.
+1. **CI.** On a pull request; on a push to main except when only LICENSE changes; or by hand. Runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, scripts/merge-child-coverage.mjs and 171 more; builds src/; checks examples/. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 168 more; builds src/; checks examples/.
 3. **Smoke Install.** On a pull request touching 1 path; when a tag matching `v*` is pushed; or by hand. Runs scripts/smoke-install.mjs; builds src/.
 4. **Docker Publish.** When a tag matching `v*` is pushed; or by hand. Runs src/cli.ts; builds src/; packs LICENSE, README.md, docs/ and 3 more into an image.
 5. **Release Gate.** On a push to main except when only **/*.md, .gitignore or LICENSE change; when a tag matching `v*` is pushed; or by hand. Runs scripts/check-manifest.mjs, scripts/completeness-checks.mjs, scripts/doc-drift.mjs and 3 more; builds src/.
@@ -25,7 +31,7 @@ Nothing structural changed since 2027-01-02; 2 files changed content.
 
 ## What happens through CI
 
-1. The workflow runs scripts/check-manifest.mjs, scripts/doc-drift.mjs and scripts/merge-child-coverage.mjs in scripts and 170 files in test; it builds src/ in src; it checks examples/ in examples.
+1. The workflow runs scripts/check-manifest.mjs, scripts/doc-drift.mjs and scripts/merge-child-coverage.mjs in scripts and 171 files in test; it builds src/ in src; it checks examples/ in examples.
 2. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
 3. That reaches dashboard (1 file).
 4. It writes to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cluster, which are not tracked.
@@ -37,7 +43,7 @@ CI writes only to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cl
 
 ## The other doors
 
-**Release** runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 167 more, builds src/, checks examples/, reaches dashboard and scripts, writes to examples/dogfood-project-memory/.db-cluster, which is not tracked, publishes to npm, and creates a GitHub release.
+**Release** runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 168 more, builds src/, checks examples/, reaches dashboard and scripts, writes to examples/dogfood-project-memory/.db-cluster, which is not tracked, publishes to npm, and creates a GitHub release.
 
 **Smoke Install** runs scripts/smoke-install.mjs and builds src/.
 
@@ -66,11 +72,9 @@ CI writes only to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cl
 
 ## What tends to change together
 
-- **src/cli.ts** and **test/wave-c1-tests-exit-codes.test.ts** changed together in 5 of 7 commits, and the test part imports the src part.
+No two source files changed together often enough to name.
 
-Confidence is low: fewer than 25 source files reach 10 revisions in the window.
-
-Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do.
+Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits.
 
 ## What no test touches
 
@@ -108,6 +112,6 @@ Read those in order to follow one pull request end to end.
 - 2 reads go to the directory the command is run in, not to this repository.
 - 1 write goes to a temporary directory or a path its caller passes, not to this repository.
 - 2 commands are built at run time and not followed, all of them in tests.
-- Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.
+- Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.

@@ -14,8 +14,7 @@ import type { ClusterStores } from '../src/contracts/index.js';
 import { doctor } from '../src/ops/doctor.js';
 import { verify } from '../src/ops/verify.js';
 import { rebuildIndex, checkStale } from '../src/ops/rebuild.js';
-import { checkProvenance } from '../src/ops/provenance-check.js';
-import { checkReceipts } from '../src/ops/receipt-check.js';
+import { checkProvenanceReferencesValid, checkReceiptsProvenanceValid } from '../src/ops/integrity-checks.js';
 import { backup, restore } from '../src/ops/backup.js';
 import { buildClusterHealth, worstStatus } from '../src/ops/health.js';
 
@@ -127,16 +126,14 @@ describe('Phase 9 Proof Suite — Operations, Rebuild, and Recovery', () => {
 
     // Proof 6: Provenance check verifies event integrity
     it('provenance check reports healthy when all events reference valid subjects', async () => {
-        const result = await checkProvenance(stores);
-        expect(result.orphans).toBe(0);
-        expect(result.checks[0].status).toBe('healthy');
+        const check = await checkProvenanceReferencesValid(stores, 200);
+        expect(check.status).toBe('healthy');
     });
 
     // Proof 7: Receipt check verifies receipt→event links
     it('receipt check reports healthy when all receipts reference valid events', async () => {
-        const result = await checkReceipts(stores);
-        expect(result.orphans).toBe(0);
-        expect(result.checks[0].status).toBe('healthy');
+        const check = await checkReceiptsProvenanceValid(stores, 200);
+        expect(check.status).toBe('healthy');
     });
 
     // Proof 8: Backup captures all cluster state
