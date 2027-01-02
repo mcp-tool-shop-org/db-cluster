@@ -27,6 +27,7 @@ import { validatePrincipal, validatePolicyConfig, PolicyConfigError } from './co
 import { DEFAULT_POLICIES, DEFAULT_TRUST_ZONES, DEFAULT_VISIBILITY_RULES } from '../policy/default-policies.js';
 import { ApprovalGateDeniedError } from '../policy/approval-gate-denied-error.js';
 import { NotFoundError } from '../kernel/errors.js';
+import type { EmptyResultMeta } from '../types/ai-envelope.js';
 import type { Command, CommandVerb } from '../types/command.js';
 
 /**
@@ -770,10 +771,12 @@ export const TOOLS: AnnotatedTool[] = [
                     items: {
                         type: 'object',
                         properties: {
-                            capability: { type: 'string' },
-                            resourceUri: { type: 'string' },
-                            ownerStore: { type: 'string' },
-                            commandVerb: { type: 'string' },
+                            capability: { type: 'string', description: 'Capability to check (e.g. read_owner_truth, commit_command)' },
+                            resourceUri: { type: 'string', description: 'Cluster URI of the target resource (optional)' },
+                            ownerStore: { type: 'string', enum: ['canonical', 'artifact', 'index', 'ledger'], description: 'Owner store (optional)' },
+                            entityKind: { type: 'string', description: 'Entity kind filter (optional)' },
+                            commandVerb: { type: 'string', description: 'Command verb filter (optional)' },
+                            expectedDecision: { type: 'string', enum: ['allow', 'deny'], description: 'Expected policy decision (optional)' },
                         },
                         required: ['capability'],
                     },
@@ -809,6 +812,32 @@ export interface McpBoundary {
     aiFacingGate?: boolean;
 }
 
+type EmptyMetaFields = {
+    empty_reason: EmptyResultMeta['_meta']['empty_reason'];
+    remediation_hint?: string;
+    filteredCount?: number;
+};
+
+function extractEmptyMeta(value: unknown): EmptyMetaFields | undefined {
+    if (!value || typeof value !== 'object') return undefined;
+    const raw = (value as { _meta?: unknown })._meta;
+    if (!raw || typeof raw !== 'object') return undefined;
+    const meta = raw as Record<string, unknown>;
+    const reason = meta.empty_reason;
+    if (reason !== 'no_data' && reason !== 'no_match' && reason !== 'all_filtered_by_policy') {
+        return undefined;
+    }
+    return {
+        empty_reason: reason,
+        ...(typeof meta.remediation_hint === 'string' && meta.remediation_hint.length > 0
+            ? { remediation_hint: meta.remediation_hint }
+            : {}),
+        ...(typeof meta.filteredCount === 'number'
+            ? { filteredCount: meta.filteredCount }
+            : {}),
+    };
+}
+
 export async function handleTool(
     name: string,
     args: Record<string, unknown>,
@@ -822,26 +851,12 @@ export async function handleTool(
     switch (name) {
         case 'cluster_find_sources': {
             const result = await sdk.findSources(args.query as string, args.limit as number | undefined, args.offset as number | undefined);
-            // SURFACE-C-003 §2a (Wave C1-Amend): when find_sources returns
-            // empty, attach `_meta.empty_reason` so AI consumers can branch
-            // on:
-            //   - no_data: no records in any owner store (cluster is empty)
-            //   - no_match: index has records but query matched none
-            //   - all_filtered_by_policy: index matched, but policy filtered ALL results
-            //
-            // Wave C1-Amend fix-up (Cluster C — V1-C1-003 + V3-C1-002):
-            // promote the third arm when PolicyEnforcedKernel surfaces a
-            // _meta.empty_reason on its own result. The canonical value is
-            // `'all_filtered_by_policy'`.
-            let emptyReason: 'no_data' | 'no_match' | 'all_filtered_by_policy' | undefined;
-            // Honor any kernel-side _meta.empty_reason (set by
-            // PolicyEnforcedKernel when policy stripped everything).
-            const resultMeta = (result as { _meta?: { empty_reason?: string } })._meta;
-            if (resultMeta?.empty_reason === 'all_filtered_by_policy') {
-                emptyReason = 'all_filtered_by_policy';
-            } else if (resultMeta?.empty_reason === 'no_data' || resultMeta?.empty_reason === 'no_match') {
-                emptyReason = resultMeta.empty_reason;
-            } else if (
+            // SURFACE-C-003 §2a (Wave C1-Amend): preserve full EmptyResultMeta
+            // (empty_reason, remediation_hint, filteredCount) from the kernel
+            // instead of stripping remediation_hint / filteredCount.
+            let emptyMeta = extractEmptyMeta(result);
+            if (
+                emptyMeta === undefined &&
                 result.indexRecords.length === 0 &&
                 result.resolvedEntities.length === 0 &&
                 result.resolvedArtifacts.length === 0
@@ -858,14 +873,14 @@ export async function handleTool(
                     // avoid masking a real error as 'cluster empty'.
                     isEmpty = false;
                 }
-                emptyReason = isEmpty ? 'no_data' : 'no_match';
+                emptyMeta = { empty_reason: isEmpty ? 'no_data' : 'no_match' };
             }
             return {
                 _meta: {
                     operation: 'read',
                     writesCluster: false,
                     storeAccessed: 'index → canonical, artifact',
-                    ...(emptyReason !== undefined ? { empty_reason: emptyReason } : {}),
+                    ...(emptyMeta ?? {}),
                 },
                 // SURFACE-B-001 fix (Wave A4): pre-fix the LIST arm spread
                 // `...r` raw, which leaked IndexRecord.metadata (mirrors
@@ -1103,12 +1118,13 @@ export async function handleTool(
             // sdk.listEntityVersions delegates to the policed kernel (PER-ELEMENT
             // redaction) and sanitizes each version — the surface adds no raw read.
             const versions = await sdk.listEntityVersions(args.id as string);
+            const emptyMeta = extractEmptyMeta(versions) ?? (versions.length === 0 ? { empty_reason: 'no_data' as const } : undefined);
             return {
                 _meta: {
                     operation: 'read',
                     writesCluster: false,
                     storeAccessed: 'canonical',
-                    ...(versions.length === 0 ? { empty_reason: 'no_data' as const } : {}),
+                    ...(emptyMeta ?? {}),
                 },
                 versions,
             };
@@ -1126,12 +1142,27 @@ export async function handleTool(
             // sdk.listCommands delegates to the policed kernel (PER-ITEM gate +
             // redaction). formatCommandOutput wraps each with next-valid-actions.
             const commands = await sdk.listCommands(args.status as Command['status'] | undefined);
+            let emptyMeta = extractEmptyMeta(commands);
+            if (emptyMeta === undefined && commands.length === 0) {
+                if (args.status !== undefined) {
+                    let isEmpty = true;
+                    try {
+                        const probe = await sdk.listCommands();
+                        isEmpty = probe.length === 0 && extractEmptyMeta(probe) === undefined;
+                    } catch {
+                        isEmpty = false;
+                    }
+                    emptyMeta = { empty_reason: isEmpty ? 'no_data' : 'no_match' };
+                } else {
+                    emptyMeta = { empty_reason: 'no_data' };
+                }
+            }
             return {
                 _meta: {
                     operation: 'read',
                     writesCluster: false,
                     storeAccessed: 'ledger',
-                    ...(commands.length === 0 ? { empty_reason: 'no_data' as const } : {}),
+                    ...(emptyMeta ?? {}),
                 },
                 commands: commands.map((c) => formatCommandOutput(c)),
             };
@@ -1247,21 +1278,11 @@ export async function handleTool(
                 commandId: args.commandId as string | undefined,
                 limit: (args.limit as number) ?? 20,
             });
-            // SURFACE-C-003 §2a (Wave C1-Amend): empty receipts list →
-            // empty_reason. When filtering by commandId and the command
-            // exists but has no receipts, that's no_match. When the cluster
-            // has no committed mutations at all, that's no_data.
-            //
-            // Wave C1-Amend fix-up (Cluster C — V1-C1-003 + V3-C1-002):
-            // 'all_filtered_by_policy' arm added — surfaced when a
-            // PolicyEnforcedKernel signals everything was filtered out.
-            let emptyReason: 'no_data' | 'no_match' | 'all_filtered_by_policy' | undefined;
-            const listMeta = (receipts as unknown as { _meta?: { empty_reason?: string } })._meta;
-            if (listMeta?.empty_reason === 'all_filtered_by_policy') {
-                emptyReason = 'all_filtered_by_policy';
-            } else if (receipts.length === 0) {
+            // Preserve full EmptyResultMeta from the kernel when present.
+            let emptyMeta = extractEmptyMeta(receipts);
+            if (emptyMeta === undefined && receipts.length === 0) {
                 if (args.commandId) {
-                    emptyReason = 'no_match';
+                    emptyMeta = { empty_reason: 'no_match' };
                 } else {
                     // Probe with a wider limit to differentiate empty cluster
                     // vs filter-trimmed.
@@ -1272,14 +1293,14 @@ export async function handleTool(
                     } catch {
                         isEmpty = true;
                     }
-                    emptyReason = isEmpty ? 'no_data' : 'no_match';
+                    emptyMeta = { empty_reason: isEmpty ? 'no_data' : 'no_match' };
                 }
             }
             return {
                 _meta: {
                     operation: 'read',
                     writesCluster: false,
-                    ...(emptyReason !== undefined ? { empty_reason: emptyReason } : {}),
+                    ...(emptyMeta ?? {}),
                 },
                 receipts: receipts.map((r) => sanitizeReceiptForOutput(r)),
             };

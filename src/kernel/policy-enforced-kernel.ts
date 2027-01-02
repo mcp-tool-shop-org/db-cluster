@@ -407,6 +407,18 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             const rules = this.collectRedactionRules(decision);
             out.push(rules.length > 0 ? redactEntity(version, rules) : version);
         }
+        if (versions.length > 0 && out.length === 0) {
+            Object.defineProperty(out, '_meta', {
+                value: {
+                    empty_reason: 'all_filtered_by_policy' as const,
+                    remediation_hint:
+                        `${versions.length} entity version(s) existed but were filtered out by policy. ` +
+                        `The principal lacks 'read_owner_truth' for these versions.`,
+                    filteredCount: versions.length,
+                },
+                enumerable: false,
+            });
+        }
         return out;
     }
 
@@ -1092,6 +1104,18 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             const rules = this.collectRedactionRules(decision);
             filtered.push(rules.length > 0 ? redactReceipt(receipt, rules) : receipt);
         }
+        if (allReceipts.length > 0 && filtered.length === 0) {
+            Object.defineProperty(filtered, '_meta', {
+                value: {
+                    empty_reason: 'all_filtered_by_policy' as const,
+                    remediation_hint:
+                        `${allReceipts.length} receipt(s) matched but were filtered out by policy. ` +
+                        `The principal lacks 'read_receipts' for these receipts.`,
+                    filteredCount: allReceipts.length,
+                },
+                enumerable: false,
+            });
+        }
         return filtered;
     }
 
@@ -1121,6 +1145,18 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             if (decision.decision !== 'allow') continue;
             const rules = this.collectRedactionRules(decision);
             filtered.push(rules.length > 0 ? redactCommand(command, rules) : command);
+        }
+        if (all.length > 0 && filtered.length === 0) {
+            Object.defineProperty(filtered, '_meta', {
+                value: {
+                    empty_reason: 'all_filtered_by_policy' as const,
+                    remediation_hint:
+                        `${all.length} command(s) matched but were filtered out by policy. ` +
+                        `The principal lacks 'read_command' for these commands.`,
+                    filteredCount: all.length,
+                },
+                enumerable: false,
+            });
         }
         return filtered;
     }

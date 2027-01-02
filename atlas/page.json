@@ -72,42 +72,69 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 3,
+      "added": 1,
       "assigned": 0,
-      "changed": 4,
+      "changed": 11,
       "moved": 0,
-      "parts": 2,
+      "parts": 5,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "door",
-        "sentence": "CI now also runs test/local-write-order.test.ts and test/local-write-rollback.test.ts.",
+        "sentence": "CI now also runs test/stitch-wf-db-cluster-health.test.ts.",
         "subjects": [
           ".github/workflows/ci.yml",
-          "test/local-write-order.test.ts",
-          "test/local-write-rollback.test.ts"
+          "test/stitch-wf-db-cluster-health.test.ts"
         ]
       },
       {
         "kind": "door",
-        "sentence": "Release now also runs test/local-write-order.test.ts and test/local-write-rollback.test.ts.",
+        "sentence": "Release now also runs test/stitch-wf-db-cluster-health.test.ts.",
         "subjects": [
           ".github/workflows/release.yml",
-          "test/local-write-order.test.ts",
-          "test/local-write-rollback.test.ts"
+          "test/stitch-wf-db-cluster-health.test.ts"
         ]
       },
       {
+        "kind": "landing",
+        "sentence": "dashboard/ClusterTruthInspector.jsx is now also read by test/stitch-wf-db-cluster-health.test.ts.",
+        "subjects": [
+          "dashboard/ClusterTruthInspector.jsx",
+          "test/stitch-wf-db-cluster-health.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "dashboard/index.html is now also read by test/stitch-wf-db-cluster-health.test.ts.",
+        "subjects": [
+          "dashboard/index.html",
+          "test/stitch-wf-db-cluster-health.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "site/src/components/Search.astro is now read by test/stitch-wf-db-cluster-health.test.ts.",
+        "subjects": [
+          "site/src/components/Search.astro",
+          "test/stitch-wf-db-cluster-health.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 1 more new writer or reader of a place.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "3 files added and 4 changed content, across 2 parts.",
+        "sentence": "1 file added and 11 changed content, across 5 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "b42939894c4724cc68845c4f2c392017c9aef4c7",
-      "generatedAt": "2026-12-30T00:27:37.283Z"
+      "commit": "279af336b96bb034f1a0defbbd703f57be709f16",
+      "generatedAt": "2026-12-30T01:19:40.170Z"
     },
     "unchanged": false
   },
@@ -133,9 +160,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "279af336b96bb034f1a0defbbd703f57be709f16",
+  "commit": "bf2babe8c322dfeb1d66d3764b6a46f7de01d47d",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly TypeScript (297 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
+  "derived": "9 parts, mostly TypeScript (298 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
     {
       "builds": [
@@ -195,7 +222,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 169
+          "files": 170
         },
         {
           "boundary": "dashboard",
@@ -305,6 +332,7 @@
         "test/round2-type-narrowing.test.ts",
         "test/sql-injection.test.ts",
         "test/sqlite-driver-presence.test.ts",
+        "test/stitch-wf-db-cluster-health.test.ts",
         "test/stryker-exclusions.test.ts",
         "test/stryker-trust-check.test.ts",
         "test/typed-error-regression.test.ts",
@@ -376,8 +404,8 @@
         "test/wave6-policy-proof.test.ts",
         "test/wave6-proof.test.ts"
       ],
-      "runsCount": 171,
-      "runsMore": 168,
+      "runsCount": 172,
+      "runsMore": 169,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -417,7 +445,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 169
+          "files": 170
         },
         {
           "boundary": "dashboard",
@@ -529,6 +557,7 @@
         "test/round2-type-narrowing.test.ts",
         "test/sql-injection.test.ts",
         "test/sqlite-driver-presence.test.ts",
+        "test/stitch-wf-db-cluster-health.test.ts",
         "test/stryker-exclusions.test.ts",
         "test/stryker-trust-check.test.ts",
         "test/typed-error-regression.test.ts",
@@ -600,8 +629,8 @@
         "test/wave6-policy-proof.test.ts",
         "test/wave6-proof.test.ts"
       ],
-      "runsCount": 168,
-      "runsMore": 165,
+      "runsCount": 169,
+      "runsMore": 166,
       "sends": [
         "publishes to npm",
         "creates a GitHub release"
@@ -924,7 +953,7 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-30T01:19:40.170Z",
+  "generatedAt": "2027-01-02T02:35:17.498Z",
   "limits": [
     "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
     "5 writes and 18 reads use paths built at run time and are not named here.",
@@ -961,12 +990,12 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 183,
+  "testFiles": 184,
   "testedBy": {
     "dashboard": 3,
     "examples": 0,
     "scripts": 19,
-    "src": 162
+    "src": 163
   },
   "testedCodeParts": 4,
   "unnamedWrites": 5,
