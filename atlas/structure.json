@@ -66,20 +66,20 @@
             {
               "in": "ProposeMutationPanel",
               "kind": "catch",
-              "line": 525
+              "line": 516
             },
             {
               "in": "tryPayload",
               "kind": "catch",
-              "line": 612
+              "line": 603
             },
             {
               "in": "ClusterTruthInspector",
               "kind": "catch",
-              "line": 774
+              "line": 744
             }
           ],
-          "hash": "433607f0379ffbb8b662196b34db0f69b5e4b672fd72f1666d80567bfafa5a12",
+          "hash": "5b8ce2f40ac475149864f3075295041fec6833dcb1499bf7fcacebdd4e9fc30a",
           "path": "dashboard/ClusterTruthInspector.jsx"
         },
         {
@@ -112,6 +112,9 @@
         },
         {
           "hash": "58c0080aff28275de17b2dec60ce44643c7f43ca2da7de72975288b95d23c725",
+          "importsFiles": [
+            "src/dashboard/dashboard-model.ts"
+          ],
           "path": "dashboard/lib/apply-redaction.d.ts"
         },
         {
@@ -145,7 +148,7 @@
       "globs": [
         "dashboard/**"
       ],
-      "importConfidence": "low",
+      "importConfidence": "full",
       "name": "dashboard",
       "origin": "authored",
       "role": "code",
@@ -153,14 +156,7 @@
         "vitest"
       ],
       "testedBy": 3,
-      "unresolvedNamed": [
-        {
-          "path": "dashboard/lib/apply-redaction.d.ts",
-          "specifier": "../../dist/dashboard/dashboard-model.js",
-          "why": "generated"
-        }
-      ],
-      "unresolvedSites": 1
+      "unresolvedSites": 0
     },
     {
       "dynamicReads": 0,
@@ -438,6 +434,14 @@
               "typeOnly": true
             }
           ],
+          "importOrder": [
+            "src/sdk/index.ts",
+            "src/policy/index.ts"
+          ],
+          "importsFiles": [
+            "src/policy/index.ts",
+            "src/sdk/index.ts"
+          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -517,6 +521,16 @@
               "typeOnly": false
             }
           ],
+          "importOrder": [
+            "src/sdk/index.ts",
+            "src/index.ts",
+            "src/unsafe.ts"
+          ],
+          "importsFiles": [
+            "src/index.ts",
+            "src/sdk/index.ts",
+            "src/unsafe.ts"
+          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -594,6 +608,16 @@
               "typeOnly": false
             }
           ],
+          "importOrder": [
+            "src/sdk/index.ts",
+            "src/index.ts",
+            "src/unsafe.ts"
+          ],
+          "importsFiles": [
+            "src/index.ts",
+            "src/sdk/index.ts",
+            "src/unsafe.ts"
+          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -623,6 +647,9 @@
               "typeOnly": false
             }
           ],
+          "importsFiles": [
+            "src/sdk/index.ts"
+          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -647,6 +674,9 @@
               "specifier": "@mcptoolshop/db-cluster/sdk",
               "typeOnly": false
             }
+          ],
+          "importsFiles": [
+            "src/sdk/index.ts"
           ],
           "packages": [
             {
@@ -707,6 +737,14 @@
               "typeOnly": true
             }
           ],
+          "importOrder": [
+            "src/sdk/index.ts",
+            "src/policy/index.ts"
+          ],
+          "importsFiles": [
+            "src/policy/index.ts",
+            "src/sdk/index.ts"
+          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -732,6 +770,9 @@
               "typeOnly": false
             }
           ],
+          "importsFiles": [
+            "src/sdk/index.ts"
+          ],
           "packages": [
             {
               "manifest": "package.json",
@@ -750,24 +791,7 @@
       "origin": "authored",
       "role": "code",
       "testedBy": 0,
-      "unresolvedNamed": [
-        {
-          "path": "examples/agent-safe-app-db/index.ts",
-          "specifier": "@mcptoolshop/db-cluster/sdk",
-          "why": "generated"
-        },
-        {
-          "path": "examples/agent-safe-app-db/index.ts",
-          "specifier": "@mcptoolshop/db-cluster/policy",
-          "why": "generated"
-        },
-        {
-          "path": "examples/agent-safe-app-db/index.ts",
-          "specifier": "@mcptoolshop/db-cluster/policy",
-          "why": "generated"
-        }
-      ],
-      "unresolvedSites": 15
+      "unresolvedSites": 0
     },
     {
       "dynamicReads": 0,
@@ -11291,7 +11315,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "a4d0f46f8e2359ea7028eb9b19963ef7945921e3d512b079a5a023fa4ccf168b",
+          "hash": "e7f25816d30bf7dab89487fdf9acc2b62532e1661cf57f662ff29528c5d83444",
           "importNames": [
             {
               "form": "import",
@@ -19014,6 +19038,16 @@
   ],
   "edges": [
     {
+      "from": "dashboard",
+      "kind": "file",
+      "to": "src"
+    },
+    {
+      "from": "examples",
+      "kind": "file",
+      "to": "src"
+    },
+    {
       "from": "root",
       "kind": "file",
       "to": "scripts"
@@ -19049,7 +19083,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "4a88e1d4fa571940294c09f0b15ca22bebdbd634",
+    "commit": "1c1c6e84887ed290519f423c66e426807361edfa",
     "tracked": 462
   },
   "landings": [

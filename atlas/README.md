@@ -1,16 +1,20 @@
 # db-cluster: how it works
 
-Mapped at 2027-01-02 from commit 4a88e1d by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 1c1c6e8 by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, mostly TypeScript (297 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
 
-## What changed since 2027-01-02 (1c1c6e8)
+## What changed since 2027-01-02 (0da8004)
 
-- dashboard no longer imports src.
-- examples no longer imports src.
-- 2 files changed content, across 2 parts.
+- CI now also runs test/wave-ab-contracts-integrity.test.ts.
+- Release now also runs test/wave-ab-contracts-integrity.test.ts.
+- src/ops/integrity-checks.ts is now read by test/wave-c1-fixup-regression.test.ts and test/wave-c1-stores-regression.test.ts.
+- src/ops/provenance-check.ts is now also read by test/wave-ab-contracts-integrity.test.ts.
+- src/ops/receipt-check.ts is now also read by test/wave-ab-contracts-integrity.test.ts.
+- And 2 more new writers and readers of places.
+- 2 files added, 4 removed and 16 changed content, across 4 parts.
 
 ## What comes in
 
@@ -59,7 +63,7 @@ CI writes only to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cl
 
 ## What breaks what
 
-- **src** is imported by 1 part (scripts), and by 1 more only from tests, is run as a child process by 1 part (scripts), and sits on the path of 8 doors.
+- **src** is imported by 3 parts (dashboard, examples, scripts), and by 1 more only from tests, is run as a child process by 1 part (scripts), and sits on the path of 8 doors.
 - **scripts** is imported by 1 part (the repository root), and by 1 more only from tests; it sits on the path of 4 doors.
 - **dashboard** is imported only from tests, by 1 part (test), and sits on the path of 2 doors.
 - **examples** is imported by no other part and sits on the path of 2 doors.
@@ -68,11 +72,9 @@ CI writes only to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cl
 
 ## What tends to change together
 
-- **src/cli.ts** and **test/wave-c1-tests-exit-codes.test.ts** changed together in 5 of 7 commits, and the test part imports the src part.
+No two source files changed together often enough to name.
 
-Confidence is low: fewer than 25 source files reach 10 revisions in the window.
-
-Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do.
+Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits.
 
 ## What no test touches
 
@@ -102,7 +104,7 @@ Read those in order to follow one pull request end to end.
 
 ## What this map cannot see
 
-- 17 imports could not be resolved: `dashboard/lib/apply-redaction.d.ts` imports `../../dist/dashboard/dashboard-model.js`, which a build generates; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/policy`, which a build generates, twice; `examples/agent-safe-app-db/index.ts` imports `@mcptoolshop/db-cluster/sdk`, which a build generates; and 13 more.
+- 1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.
 - 5 writes and 18 reads use paths built at run time and are not named here.
 - 6 writes go to places this repository does not track, so they are not listed as generated.
 - 54 writes and 134 reads go to a path their caller passes, not to this repository.
@@ -110,6 +112,6 @@ Read those in order to follow one pull request end to end.
 - 2 reads go to the directory the command is run in, not to this repository.
 - 1 write goes to a temporary directory or a path its caller passes, not to this repository.
 - 2 commands are built at run time and not followed, all of them in tests.
-- Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.
+- Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.
