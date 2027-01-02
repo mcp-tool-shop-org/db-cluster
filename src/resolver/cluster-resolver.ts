@@ -4,7 +4,7 @@ import type { Artifact } from '../types/artifact.js';
 import type { IndexRecord } from '../types/index-record.js';
 import type { ProvenanceEvent } from '../types/provenance-event.js';
 import type { Receipt } from '../types/receipt.js';
-import { parseClusterUri, type ClusterUri } from '../uri/cluster-uri.js';
+import { parseClusterUri } from '../uri/cluster-uri.js';
 import { mapConcurrent } from '../util/concurrency.js';
 
 /**
@@ -41,6 +41,46 @@ export class ResolveError extends Error {
 }
 
 /**
+ * Resolve a single cluster URI directly against the provided owner stores.
+ * Shared by {@link ClusterResolver} and {@link ClusterKernel.resolveObject}
+ * without instantiating a raw resolver outside the SDK boundary (R3).
+ *
+ * @param stores - Cluster store bundle.
+ * @param uri - Cluster URI (`cluster://<store>/<id>`).
+ * @returns Resolved owner-store object envelope.
+ */
+export async function resolveFromStores(stores: ClusterStores, uri: string): Promise<ResolvedObject> {
+    const parsed = parseClusterUri(uri);
+    switch (parsed.store) {
+        case 'canonical': {
+            const entity = await stores.canonical.get(parsed.id);
+            if (!entity) throw new ResolveError(parsed.raw, `Entity not found: ${parsed.id}`);
+            return { kind: 'entity', uri: parsed.raw, store: 'canonical', object: entity };
+        }
+        case 'artifact': {
+            const artifact = await stores.artifact.get(parsed.id);
+            if (!artifact) throw new ResolveError(parsed.raw, `Artifact not found: ${parsed.id}`);
+            return { kind: 'artifact', uri: parsed.raw, store: 'artifact', object: artifact };
+        }
+        case 'index': {
+            const record = await stores.index.get(parsed.id);
+            if (!record) throw new ResolveError(parsed.raw, `Index record not found: ${parsed.id}`);
+            return { kind: 'index-record', uri: parsed.raw, store: 'index', object: record };
+        }
+        case 'ledger': {
+            const event = await stores.ledger.getEvent(parsed.id);
+            if (!event) throw new ResolveError(parsed.raw, `Provenance event not found: ${parsed.id}`);
+            return { kind: 'event', uri: parsed.raw, store: 'ledger', object: event };
+        }
+        case 'receipt': {
+            const receipt = await stores.ledger.getReceipt(parsed.id);
+            if (!receipt) throw new ResolveError(parsed.raw, `Receipt not found: ${parsed.id}`);
+            return { kind: 'receipt', uri: parsed.raw, store: 'receipt', object: receipt };
+        }
+    }
+}
+
+/**
  * ClusterResolver — resolves cluster URIs to their owner-store objects.
  *
  * Resolution always goes to the owner store. Never the index.
@@ -53,8 +93,7 @@ export class ClusterResolver {
      * Resolve a single cluster URI to its owner-store object.
      */
     async resolve(uri: string): Promise<ResolvedObject> {
-        const parsed = parseClusterUri(uri);
-        return this.resolveFromParsed(parsed);
+        return resolveFromStores(this.stores, uri);
     }
 
     /**
@@ -90,36 +129,6 @@ export class ClusterResolver {
         } catch (err) {
             if (err instanceof ResolveError) return null;
             throw err;
-        }
-    }
-
-    private async resolveFromParsed(parsed: ClusterUri): Promise<ResolvedObject> {
-        switch (parsed.store) {
-            case 'canonical': {
-                const entity = await this.stores.canonical.get(parsed.id);
-                if (!entity) throw new ResolveError(parsed.raw, `Entity not found: ${parsed.id}`);
-                return { kind: 'entity', uri: parsed.raw, store: 'canonical', object: entity };
-            }
-            case 'artifact': {
-                const artifact = await this.stores.artifact.get(parsed.id);
-                if (!artifact) throw new ResolveError(parsed.raw, `Artifact not found: ${parsed.id}`);
-                return { kind: 'artifact', uri: parsed.raw, store: 'artifact', object: artifact };
-            }
-            case 'index': {
-                const record = await this.stores.index.get(parsed.id);
-                if (!record) throw new ResolveError(parsed.raw, `Index record not found: ${parsed.id}`);
-                return { kind: 'index-record', uri: parsed.raw, store: 'index', object: record };
-            }
-            case 'ledger': {
-                const event = await this.stores.ledger.getEvent(parsed.id);
-                if (!event) throw new ResolveError(parsed.raw, `Provenance event not found: ${parsed.id}`);
-                return { kind: 'event', uri: parsed.raw, store: 'ledger', object: event };
-            }
-            case 'receipt': {
-                const receipt = await this.stores.ledger.getReceipt(parsed.id);
-                if (!receipt) throw new ResolveError(parsed.raw, `Receipt not found: ${parsed.id}`);
-                return { kind: 'receipt', uri: parsed.raw, store: 'receipt', object: receipt };
-            }
         }
     }
 }

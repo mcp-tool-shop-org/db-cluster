@@ -3983,7 +3983,7 @@
               "line": 1940
             }
           ],
-          "hash": "ded399798b6c346ddfc192c8af5d93b473bec972e4333c72ba2702aa624a2017",
+          "hash": "4a9251f9abdb1037fd6d7569665839a93c95ed2a74ae1bb4a91a245be5601524",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/entity.ts",
@@ -5945,54 +5945,57 @@
           "path": "src/provenance/trace-builder.ts"
         },
         {
+          "exports": [
+            "resolveFromStores"
+          ],
           "failurePaths": [
             {
+              "in": "resolveFromStores",
+              "kind": "throw",
+              "line": 57
+            },
+            {
+              "in": "resolveFromStores",
+              "kind": "throw",
+              "line": 62
+            },
+            {
+              "in": "resolveFromStores",
+              "kind": "throw",
+              "line": 67
+            },
+            {
+              "in": "resolveFromStores",
+              "kind": "throw",
+              "line": 72
+            },
+            {
+              "in": "resolveFromStores",
+              "kind": "throw",
+              "line": 77
+            },
+            {
               "in": "resolveAll",
               "kind": "catch",
-              "line": 71
-            },
-            {
-              "in": "resolveAll",
-              "kind": "throw",
-              "line": 78
-            },
-            {
-              "in": "tryResolve",
-              "kind": "catch",
-              "line": 90
-            },
-            {
-              "in": "tryResolve",
-              "kind": "throw",
-              "line": 92
-            },
-            {
-              "in": "resolveFromParsed",
-              "kind": "throw",
-              "line": 100
-            },
-            {
-              "in": "resolveFromParsed",
-              "kind": "throw",
-              "line": 105
-            },
-            {
-              "in": "resolveFromParsed",
-              "kind": "throw",
               "line": 110
             },
             {
-              "in": "resolveFromParsed",
+              "in": "resolveAll",
               "kind": "throw",
-              "line": 115
+              "line": 117
             },
             {
-              "in": "resolveFromParsed",
+              "in": "tryResolve",
+              "kind": "catch",
+              "line": 129
+            },
+            {
+              "in": "tryResolve",
               "kind": "throw",
-              "line": 120
+              "line": 131
             }
           ],
-          "hash": "775a6fb1e8d15b0494288ac4f704e5254f287706cd2af67831cb9d7d57f05cbf",
+          "hash": "f0359b9e4496c45a87c46637e98198749f8bbbc72a5c05bca454cfe30c7818ec",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/entity.ts",
@@ -6420,7 +6423,7 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 119,
+          "reads": 116,
           "where": [
             "caller"
           ],
@@ -6442,7 +6445,7 @@
           "writes": 0
         }
       ],
-      "outsideReads": 121,
+      "outsideReads": 118,
       "outsideWrites": 51,
       "role": "code",
       "testRunners": [
@@ -19059,7 +19062,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "053d4f44c8515a95058eb9db6f8599c310ec2dbf",
+    "commit": "0da8004d699e81b97b02cec2d2ef2466ac811d42",
     "tracked": 464
   },
   "landings": [
