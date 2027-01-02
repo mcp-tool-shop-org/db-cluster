@@ -8,8 +8,10 @@ import type { EvidenceBundle, ResolvedEvidence } from '../types/evidence-bundle.
 import type { ProvenanceGraph, TraceOptions, ProvenanceNode } from '../types/provenance-graph.js';
 import type { Receipt } from '../types/receipt.js';
 import type { Command } from '../types/command.js';
-import { evaluatePolicy, checkVisibility } from '../policy/policy-engine.js';
+import { evaluatePolicy, checkVisibility, matchVisibilityRule } from '../policy/policy-engine.js';
 import type { PolicyEngineOptions } from '../policy/policy-engine.js';
+import { parseClusterUri } from '../uri/cluster-uri.js';
+import { ResolveError, type ResolvedObject } from '../resolver/cluster-resolver.js';
 import {
     redactArtifact,
     redactEntity,
@@ -234,27 +236,70 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         });
     }
 
+    #effectiveVisibilityRules(): VisibilityRule[] {
+        const zoneName = this.context.trustZone ?? this.context.principal.trustZone;
+        const zone = zoneName
+            ? this.policyOptions.trustZones?.find((z) => z.id === zoneName)
+            : undefined;
+        if (zone?.visibilityRules.length) {
+            return [...zone.visibilityRules, ...this.visibilityRules];
+        }
+        return this.visibilityRules;
+    }
+
+    #mergeRedactionRules(...lists: ReadonlyArray<ReadonlyArray<RedactionRule>>): RedactionRule[] {
+        const merged: RedactionRule[] = [];
+        const seen = new Set<string>();
+        for (const list of lists) {
+            for (const rule of list) {
+                if (!seen.has(rule.id)) {
+                    seen.add(rule.id);
+                    merged.push(rule);
+                }
+            }
+        }
+        return merged;
+    }
+
+    #assertWriteApproval(
+        decision: PolicyDecision,
+        opts: { approved: boolean; verb: string; commandId?: string },
+    ): void {
+        if (!decision.requiresApproval || opts.approved) return;
+        throw new PolicyDeniedError({
+            ...decision,
+            decision: 'deny',
+            matchedPolicyId: '__trust_zone_approval_required',
+            matchedPolicyName: `Trust zone '${decision.trustZone}' requires explicit approval`,
+            reason: opts.commandId
+                ? `Trust zone '${decision.trustZone}' requires explicit operator approval before executing '${opts.verb}' on command '${opts.commandId}'.`
+                : `Trust zone '${decision.trustZone}' requires explicit operator approval for '${opts.verb}'; use propose → validate → approve → commit instead of direct writes.`,
+        });
+    }
+
     /**
-     * AGG-B1-1b — re-render every node's `label` through the policy view.
+     * AGG-B1-1b — re-render every node's `label` through the policy view and
+     * unconditionally strip raw `metadata` from every graph node.
      *
-     * The bare ClusterKernel produces a literal label
-     * (`renderProvenanceLabel(labelData, [])`). At this trust boundary the
-     * `entity_name` / `artifact_filename` RedactionTargets must actually fire
-     * — otherwise the AGG-008 typed-redaction machinery is dead config.
-     *
-     * Nodes without `metadata.labelData` (the redacted-placeholder nodes
-     * inserted by `redactGraphNodes` carry `label: '[Access restricted]'`
-     * but no structured labelData) are left untouched.
+     * Even when no redaction rules apply, `node.metadata` carries reflected
+     * owner-truth fields (`actorId`, `name`, `filename`, `labelData`), so it
+     * MUST never cross the policy-enforced trace boundary.
      */
     private rerenderLabelsWithPolicy(
         graph: ProvenanceGraph,
         policyView: ReadonlyArray<RedactionRule>,
+        perNodeRules?: ReadonlyMap<string, ReadonlyArray<RedactionRule>>,
     ): ProvenanceGraph {
-        if (policyView.length === 0) return graph;
         const nodes = graph.nodes.map((node) => {
+            const nodeRules = perNodeRules?.get(node.uri);
+            const effectiveRules = nodeRules && nodeRules.length > 0
+                ? this.#mergeRedactionRules(policyView, nodeRules)
+                : policyView;
             const labelData = node.metadata && (node.metadata as Record<string, unknown>).labelData as LabelData | undefined;
-            const label = labelData ? renderProvenanceLabel(labelData, policyView) : node.label;
-            // The original structured label and auxiliary metadata contain raw owner fields.
+            const label = effectiveRules.length > 0 && labelData
+                ? renderProvenanceLabel(labelData, effectiveRules)
+                : node.label;
+            // Always strip raw structured label and auxiliary owner metadata.
             return { ...node, label, metadata: undefined };
         });
         return { ...graph, nodes };
@@ -630,8 +675,8 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             }
 
             // Final visibility veto — if the source is hidden by visibility
-            // rules, drop the index record too.
-            const vis = checkVisibility(sourceUri, record.sourceStore, this.visibilityRules);
+            // rules (including trust-zone visibility rules), drop the index record too.
+            const vis = checkVisibility(sourceUri, record.sourceStore, this.#effectiveVisibilityRules());
             if (!vis.existenceVisible) continue;
 
             filteredIndexRecords.push(this.#projectIndex(record, [
@@ -843,26 +888,49 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         const decision = this.enforce('trace_provenance', { resourceUri: uri });
         const graph = await this.kernel.traceObject(uri, options);
         const rules = this.collectRedactionRules(decision);
+        const effectiveVis = this.#effectiveVisibilityRules();
+        const trustZone = this.context.trustZone ?? this.context.principal.trustZone;
+        const perNodeRules = new Map<string, RedactionRule[]>();
 
-        // Apply visibility: hide nodes the principal cannot see
+        // Apply per-node visibility (including trust-zone rules + kind scope)
+        // AND per-node trace_provenance policy checks across cross-store nodes.
         let redacted = redactGraphNodes(graph, (node: ProvenanceNode) => {
             if (!node.uri) return true;
-            const vis = checkVisibility(node.uri, node.ownerStore ?? undefined, this.visibilityRules);
-            return vis.existenceVisible;
+            const rawStore = node.ownerStore ?? undefined;
+            const evalStore = rawStore === 'receipt' ? 'ledger' : rawStore;
+            const metaKind = typeof node.metadata?.kind === 'string' ? node.metadata.kind : undefined;
+            const vis = checkVisibility(node.uri, evalStore, effectiveVis, metaKind);
+            if (!vis.existenceVisible) return false;
+            const ownerStore =
+                evalStore === 'canonical' || evalStore === 'artifact' || evalStore === 'index' || evalStore === 'ledger'
+                    ? evalStore
+                    : undefined;
+            const nodeDecision = evaluatePolicy({
+                principal: this.context.principal,
+                capability: 'trace_provenance',
+                trustZone,
+                ownerStore,
+                resourceUri: node.uri,
+                entityKind: metaKind,
+            }, this.policyOptions);
+            if (nodeDecision.decision !== 'allow') return false;
+            const nodeRules = this.collectRedactionRules(nodeDecision);
+            if (nodeRules.length > 0) {
+                perNodeRules.set(node.uri, nodeRules);
+            }
+            return true;
         });
 
-        // Apply actor redaction if rules target provenance_actors
-        if (rules.length > 0) {
-            redacted = redactProvenanceActors(redacted, rules);
-            // AGG-B1-1b: re-render every visible node's `label` through the
-            // policy view so the `entity_name` / `artifact_filename`
-            // RedactionTargets actually gate the rendered string. Pre-fix
-            // the bare-kernel literal label leaked through.
-            redacted = this.rerenderLabelsWithPolicy(redacted, rules);
+        const allActorRules = this.#mergeRedactionRules(rules, ...perNodeRules.values());
+        if (allActorRules.length > 0) {
+            redacted = redactProvenanceActors(redacted, allActorRules);
         }
+        // Always re-render labels under policy AND strip raw node.metadata
+        // even when no redaction rules apply.
+        redacted = this.rerenderLabelsWithPolicy(redacted, rules, perNodeRules);
 
         // Sanitize warnings to not leak hidden URIs
-        const { warnings, gaps } = sanitizeWarnings(redacted.warnings, redacted.gaps, this.visibilityRules);
+        const { warnings, gaps } = sanitizeWarnings(redacted.warnings, redacted.gaps, effectiveVis);
         return { ...redacted, warnings, gaps };
     }
 
@@ -887,54 +955,37 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         // gate must see a real store. We fail closed here with a typed
         // PolicyDeniedError so the value never reaches the queue.
         const ownerStore = this.assertOwnerStore(input.targetStore, 'propose_mutation');
-        this.enforce('propose_mutation', {
+        const decision = this.enforce('propose_mutation', {
             ownerStore,
             commandVerb: input.verb,
         });
-        return this.kernel.proposeMutation(input);
+        const command = await this.kernel.proposeMutation(input);
+        const rules = this.collectRedactionRules(decision);
+        return rules.length > 0 ? redactCommand(command, rules) : command;
     }
 
     async validateMutation(commandId: string): Promise<Command> {
-        this.enforce('validate_command');
-        return this.kernel.validateMutation(commandId);
+        const decision = this.enforce('validate_command');
+        const command = await this.kernel.validateMutation(commandId);
+        const rules = this.collectRedactionRules(decision);
+        return rules.length > 0 ? redactCommand(command, rules) : command;
     }
 
     async approveMutation(commandId: string, approvedBy: string, note?: string): Promise<Command> {
-        this.enforce('approve_command');
-        return this.kernel.approveMutation(commandId, approvedBy, note);
+        const decision = this.enforce('approve_command');
+        const command = await this.kernel.approveMutation(commandId, approvedBy, note);
+        const rules = this.collectRedactionRules(decision);
+        return rules.length > 0 ? redactCommand(command, rules) : command;
     }
 
     async rejectMutation(commandId: string, rejectedBy: string, reason: string): Promise<Command> {
-        this.enforce('reject_command');
-        return this.kernel.rejectMutation(commandId, rejectedBy, reason);
+        const decision = this.enforce('reject_command');
+        const command = await this.kernel.rejectMutation(commandId, rejectedBy, reason);
+        const rules = this.collectRedactionRules(decision);
+        return rules.length > 0 ? redactCommand(command, rules) : command;
     }
 
     async commitMutation(commandId: string, actorId: string): Promise<CommitMutationResult> {
-        // KERNEL-003 (Wave S2-A2): the commit gate used to be store-blind AND
-        // verb-blind — `enforce('commit_command', { commandVerb: undefined })`
-        // passed no `ownerStore`, so a store-scoped commit policy (e.g. "this
-        // principal may commit only to canonical") could not be expressed: a
-        // store-constrained `allow` refuses to match an underspecified request
-        // and the principal fell through to default-deny on EVERY commit. That
-        // failed CLOSED (no bypass) but made store/verb-scoped commit policies
-        // inexpressible.
-        //
-        // Fix: re-derive the command's `targetStore` + `verb` (the command is
-        // already in the queue at this point) and run the gate with them, so
-        // store/verb-scoped commit policies become expressible.
-        //
-        // Ordering discipline (preserves the existing existence-oracle posture
-        // and the "principal who cannot commit at all is denied even for a
-        // nonexistent id" contract — see test/policy-kernel.test.ts Proof 6):
-        //   1. Fetch the command to learn its store/verb.
-        //   2a. If found → refined enforce with ownerStore + commandVerb, then
-        //       delegate (the delegated kernel still applies lifecycle
-        //       validation — policy never weakens it).
-        //   2b. If NOT found → a store-blind enforce so a principal with NO
-        //       commit grant still surfaces PolicyDeniedError (not a NotFound
-        //       existence oracle); if that gate allows (e.g. an allow-all
-        //       principal), delegate so the kernel raises the canonical
-        //       CommandNotFoundError.
         let command: Command | undefined;
         try {
             command = await this.kernel.inspectCommand(commandId);
@@ -949,11 +1000,23 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             throw err;
         }
 
-        this.enforce('commit_command', {
+        const decision = this.enforce('commit_command', {
             ownerStore: command.targetStore,
             commandVerb: command.verb,
         });
-        return this.kernel.commitMutation(commandId, actorId);
+        this.#assertWriteApproval(decision, {
+            approved: command.status === 'approved',
+            verb: command.verb,
+            commandId,
+        });
+        const result = await this.kernel.commitMutation(commandId, actorId);
+        const rules = this.collectRedactionRules(decision);
+        if (rules.length === 0) return result;
+        return {
+            ...result,
+            command: redactCommand(result.command, rules),
+            receipt: redactReceipt(result.receipt, rules),
+        };
     }
 
     async compensateMutation(
@@ -962,29 +1025,6 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         reason: string,
         compensatingPayload?: Record<string, unknown>,
     ) {
-        // KERNEL-003 (Wave S2-A2 fix-up): mirror commitMutation's store/verb
-        // re-derivation. Pre-fix this gate was store/verb-blind —
-        // `enforce('compensate_command')` passed no `ownerStore`, so a
-        // store-scoped compensate policy (e.g. "this principal may compensate
-        // only in canonical") was inexpressible: a store-constrained `allow`
-        // refused to match the underspecified request and the principal fell
-        // through to default-deny on EVERY compensate. That failed CLOSED (no
-        // bypass) but made store-scoped compensate policies impossible.
-        //
-        // Fix: re-derive the ORIGINAL command's `targetStore` (the compensating
-        // command the kernel creates inherits `original.targetStore`, so the
-        // gate's store axis must be the original's store) and run the gate with
-        // `commandVerb: 'compensate'`, mirroring commitMutation.
-        //
-        // Ordering discipline preserves the existing existence-oracle posture
-        // (same contract as commitMutation — see test/policy-kernel.test.ts):
-        //   2a. Found → refined enforce with ownerStore + commandVerb, then
-        //       delegate (the kernel still applies its committed-status guard;
-        //       policy never weakens it).
-        //   2b. NOT found → a store-blind enforce so a principal with NO
-        //       compensate grant still surfaces PolicyDeniedError (not a
-        //       NotFound existence oracle); if that gate allows (allow-all
-        //       principal) delegate so the kernel raises NotFoundError.
         let original: Command | undefined;
         try {
             original = await this.kernel.inspectCommand(originalCommandId);
@@ -996,11 +1036,26 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             throw err;
         }
 
-        this.enforce('compensate_command', {
+        const decision = this.enforce('compensate_command', {
             ownerStore: original.targetStore,
             commandVerb: 'compensate',
         });
-        return this.kernel.compensateMutation(originalCommandId, compensatedBy, reason, compensatingPayload);
+        // Compensating writes auto-commit a new command with no approval stage;
+        // refuse when the active trust zone requires operator approval on writes.
+        this.#assertWriteApproval(decision, {
+            approved: false,
+            verb: 'compensate',
+            commandId: originalCommandId,
+        });
+        const result = await this.kernel.compensateMutation(originalCommandId, compensatedBy, reason, compensatingPayload);
+        const rules = this.collectRedactionRules(decision);
+        if (rules.length === 0) return result;
+        return {
+            ...result,
+            compensatingCommand: redactCommand(result.compensatingCommand, rules),
+            originalCommand: redactCommand(result.originalCommand, rules),
+            receipt: redactReceipt(result.receipt, rules),
+        };
     }
 
     // ─── Receipt verbs ───────────────────────────────────────────────
@@ -1165,21 +1220,19 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
 
     /**
      * Returns the same IndexExplanation shape ClusterKernel.explainIndex
-     * returns, but with `sourceObject` redacted per the matched policy.
-     *
-     * KERNEL-011 closed canonical + artifact redaction. KERNEL-R005 extends
-     * the redaction to ledger source-store events: prior to that fix the
-     * full {@link ProvenanceEvent} including `detail` was returned
-     * unredacted to read_derivative-only callers — leaking actor IDs and
-     * the original command payload through the index explanation surface.
+     * returns, enforcing BOTH `explain_retrieval` on the index AND the source
+     * store's own read policy + redaction rules before surfacing `sourceObject`.
      */
     async explainIndex(recordId: string): Promise<IndexExplanation> {
         const decision = this.enforce('explain_retrieval', { ownerStore: 'index' });
         const explanation = await this.kernel.explainIndex(recordId);
 
-        // Visibility veto on the source itself
         const sourceUri = `cluster://${explanation.sourceStore}/${explanation.sourceId}`;
-        const vis = checkVisibility(sourceUri, explanation.sourceStore, this.visibilityRules);
+        const entityKind = explanation.sourceStore === 'canonical' && explanation.sourceObject
+            ? (explanation.sourceObject as Entity).kind
+            : undefined;
+        // Visibility veto on the source itself (including trust-zone visibility rules + kind scope)
+        const vis = checkVisibility(sourceUri, explanation.sourceStore, this.#effectiveVisibilityRules(), entityKind);
         if (!vis.existenceVisible) {
             return {
                 ...explanation,
@@ -1189,19 +1242,51 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             };
         }
 
-        const rules = this.collectRedactionRules(decision);
         let sourceObject = explanation.sourceObject;
-        if (sourceObject && rules.length > 0) {
-            // Per-source-type redaction.
-            if (explanation.sourceStore === 'canonical') {
-                sourceObject = redactEntity(sourceObject as Entity, rules);
-            } else if (explanation.sourceStore === 'artifact') {
-                sourceObject = redactArtifact(sourceObject as Artifact, rules);
-            } else if (explanation.sourceStore === 'ledger') {
-                // KERNEL-R005: ledger sources flow through the dedicated
-                // ProvenanceEvent redactor — strips actor IDs and command
-                // payload while keeping audit-essential fields.
-                sourceObject = redactProvenanceEvent(sourceObject as ProvenanceEvent, rules);
+        if (sourceObject) {
+            const sourceStore = explanation.sourceStore;
+            const trustZone = this.context.trustZone ?? this.context.principal.trustZone;
+            const sourceCapability: Capability | null =
+                sourceStore === 'canonical' || sourceStore === 'artifact'
+                    ? 'read_owner_truth'
+                    : sourceStore === 'ledger'
+                        ? 'trace_provenance'
+                        : null;
+            if (!sourceCapability) {
+                sourceObject = null;
+            } else {
+                const sourceDecision = evaluatePolicy({
+                    principal: this.context.principal,
+                    capability: sourceCapability,
+                    trustZone,
+                    ownerStore: sourceStore as 'canonical' | 'artifact' | 'ledger',
+                    resourceUri: sourceUri,
+                    entityKind,
+                }, this.policyOptions);
+                if (sourceDecision.decision !== 'allow') {
+                    // Caller lacks permission to read the underlying source object —
+                    // withhold both content and existence/staleness oracle.
+                    return {
+                        ...explanation,
+                        sourceObject: null,
+                        sourceExists: false,
+                        stale: false,
+                    };
+                } else {
+                    const rules = this.#mergeRedactionRules(
+                        this.collectRedactionRules(decision),
+                        this.collectRedactionRules(sourceDecision),
+                    );
+                    if (rules.length > 0) {
+                        if (sourceStore === 'canonical') {
+                            sourceObject = redactEntity(sourceObject as Entity, rules);
+                        } else if (sourceStore === 'artifact') {
+                            sourceObject = redactArtifact(sourceObject as Artifact, rules);
+                        } else if (sourceStore === 'ledger') {
+                            sourceObject = redactProvenanceEvent(sourceObject as ProvenanceEvent, rules);
+                        }
+                    }
+                }
             }
         }
 
@@ -1211,17 +1296,19 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
     async listStaleRecords(options?: import('./cluster-kernel.js').ListStaleRecordsOptions): Promise<StaleRecord[]> {
         this.enforce('explain_retrieval', { ownerStore: 'index' });
         const records = await this.kernel.listStaleRecords(options);
+        const effectiveVis = this.#effectiveVisibilityRules();
 
         // Filter stale records to not expose hidden source URIs
         return records.filter((r) => {
             const uri = `cluster://${r.sourceStore}/${r.sourceId}`;
-            const vis = checkVisibility(uri, r.sourceStore, this.visibilityRules);
+            const vis = checkVisibility(uri, r.sourceStore, effectiveVis);
             return vis.existenceVisible;
         });
     }
 
     async rebuildIndex(actorId: string) {
-        this.enforce('commit_command', { commandVerb: 'reindex' });
+        const decision = this.enforce('commit_command', { commandVerb: 'reindex' });
+        this.#assertWriteApproval(decision, { approved: false, verb: 'reindex' });
         return this.kernel.rebuildIndex(actorId);
     }
 
@@ -1234,29 +1321,138 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
         return this.kernel.indexStatus();
     }
 
+    // ─── Resolution verb (policed across all 5 stores) ───────────────
+
+    async resolveObject(uri: string): Promise<ResolvedObject> {
+        const parsed = parseClusterUri(uri);
+        const storeGate: { capability: Capability; ownerStore: 'canonical' | 'artifact' | 'index' | 'ledger' } =
+            parsed.store === 'canonical'
+                ? { capability: 'read_owner_truth', ownerStore: 'canonical' }
+                : parsed.store === 'artifact'
+                    ? { capability: 'read_owner_truth', ownerStore: 'artifact' }
+                    : parsed.store === 'index'
+                        ? { capability: 'read_derivative', ownerStore: 'index' }
+                        : parsed.store === 'receipt'
+                            ? { capability: 'read_receipts', ownerStore: 'ledger' }
+                            : { capability: 'trace_provenance', ownerStore: 'ledger' };
+
+        // Coarse pre-fetch gate (closes existence oracle for denied callers).
+        this.enforce(storeGate.capability, { ownerStore: storeGate.ownerStore });
+
+        let resolved: ResolvedObject;
+        try {
+            resolved = await this.kernel.resolveObject(uri);
+        } catch (err) {
+            if (err instanceof ResolveError && this.hasAnyPerResourceRule(storeGate.capability)) {
+                throw new PolicyDeniedError({
+                    decision: 'deny',
+                    matchedPolicyId: '__refined_deny',
+                    matchedPolicyName: 'Refined deny (per-resource gate)',
+                    capability: storeGate.capability,
+                    reason: 'Per-resource policy denied access.',
+                    principalId: this.context.principal.id,
+                    trustZone: this.context.trustZone ?? this.context.principal.trustZone,
+                    resourceUri: uri,
+                    requiresApproval: false,
+                });
+            }
+            throw err;
+        }
+
+        const entityKind = resolved.store === 'canonical' ? resolved.object.kind : undefined;
+        const decision = this.enforce(storeGate.capability, {
+            ownerStore: storeGate.ownerStore,
+            resourceUri: uri,
+            entityKind,
+        });
+
+        // Visibility veto (trust-zone + explicit visibility rules).
+        const effectiveVis = this.#effectiveVisibilityRules();
+        const matchedVis = matchVisibilityRule(uri, storeGate.ownerStore, effectiveVis, entityKind);
+        if (matchedVis && !matchedVis.existenceVisible) {
+            if (matchedVis.emitPlaceholder) {
+                throw new PolicyDeniedError({
+                    decision: 'deny',
+                    matchedPolicyId: '__visibility_deny',
+                    matchedPolicyName: 'Hidden by visibility rule',
+                    capability: storeGate.capability,
+                    reason: `Visibility rule '${matchedVis.id}' hides ${uri}.`,
+                    principalId: this.context.principal.id,
+                    trustZone: this.context.trustZone ?? this.context.principal.trustZone,
+                    resourceUri: uri,
+                    requiresApproval: false,
+                });
+            }
+            throw new ResolveError(uri, `Object not found: ${parsed.id}`);
+        }
+
+        let rules = this.collectRedactionRules(decision);
+
+        // Index records mirror their underlying source — require source read permission
+        // and visibility too (mirrors findSources KERNEL-003).
+        if (resolved.store === 'index') {
+            const srcStore = resolved.object.sourceStore;
+            const srcUri = `cluster://${srcStore}/${resolved.object.sourceId}`;
+            const srcCap: Capability =
+                srcStore === 'canonical' || srcStore === 'artifact'
+                    ? 'read_owner_truth'
+                    : 'trace_provenance';
+            const srcDecision = this.enforce(srcCap, {
+                ownerStore: srcStore,
+                resourceUri: srcUri,
+            });
+            const srcVis = matchVisibilityRule(srcUri, srcStore, effectiveVis);
+            if (srcVis && !srcVis.existenceVisible) {
+                if (srcVis.emitPlaceholder) {
+                    throw new PolicyDeniedError({
+                        decision: 'deny',
+                        matchedPolicyId: '__visibility_deny',
+                        matchedPolicyName: 'Hidden by visibility rule',
+                        capability: srcCap,
+                        reason: `Visibility rule '${srcVis.id}' hides ${srcUri}.`,
+                        principalId: this.context.principal.id,
+                        trustZone: this.context.trustZone ?? this.context.principal.trustZone,
+                        resourceUri: srcUri,
+                        requiresApproval: false,
+                    });
+                }
+                throw new ResolveError(uri, `Index record not found: ${parsed.id}`);
+            }
+            rules = this.#mergeRedactionRules(rules, this.collectRedactionRules(srcDecision));
+        }
+
+        if (rules.length === 0) return resolved;
+
+        switch (resolved.store) {
+            case 'canonical':
+                return { ...resolved, object: redactEntity(resolved.object, rules) };
+            case 'artifact':
+                return { ...resolved, object: redactArtifact(resolved.object, rules) };
+            case 'receipt':
+                return { ...resolved, object: redactReceipt(resolved.object, rules) };
+            case 'ledger':
+                return { ...resolved, object: redactProvenanceEvent(resolved.object, rules) };
+            case 'index':
+                return { ...resolved, object: this.#projectIndex(resolved.object, rules) };
+        }
+    }
+
     // ─── Helper write verbs (KERNEL-001 fix) ─────────────────────────
 
-    /**
-     * Wrap ClusterKernel.ingestArtifact behind the policy gate.
-     *
-     * Prior to KERNEL-001 there was NO wrapper for these helpers, which meant
-     * any caller holding the public `ClusterKernel` export could write to the
-     * artifact / canonical / ledger stores with zero policy check and zero
-     * redaction. These wrappers route through `enforce()` first.
-     *
-     * The {@link PolicyEnforcedKernel} no longer exposes a backdoor accessor
-     * for the underlying kernel — every surface MUST call these wrappers
-     * (KERNEL-R003 ≡ SURFACE-R001).
-     */
     async ingestArtifact(input: IngestArtifactInput) {
         const decision = this.enforce('commit_command', {
             ownerStore: 'artifact',
             commandVerb: 'ingest_artifact',
         });
+        this.#assertWriteApproval(decision, { approved: false, verb: 'ingest_artifact' });
         const result = await this.kernel.ingestArtifact(input);
         const rules = this.collectRedactionRules(decision);
         return rules.length > 0
-            ? { ...result, artifact: redactArtifact(result.artifact, rules) }
+            ? {
+                ...result,
+                artifact: redactArtifact(result.artifact, rules),
+                receipt: redactReceipt(result.receipt, rules),
+            }
             : result;
     }
 
@@ -1265,69 +1461,156 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
             ownerStore: 'canonical',
             commandVerb: 'create_entity',
         });
+        this.#assertWriteApproval(decision, { approved: false, verb: 'create_entity' });
         const result = await this.kernel.createEntity(input);
         const rules = this.collectRedactionRules(decision);
         return rules.length > 0
-            ? { ...result, entity: redactEntity(result.entity, rules) }
+            ? {
+                ...result,
+                entity: redactEntity(result.entity, rules),
+                receipt: redactReceipt(result.receipt, rules),
+            }
             : result;
     }
 
     async linkEvidence(input: LinkEvidenceInput) {
-        this.enforce('commit_command', {
+        const decision = this.enforce('commit_command', {
             ownerStore: 'canonical',
             commandVerb: 'link_evidence',
         });
-        return this.kernel.linkEvidence(input);
+        this.#assertWriteApproval(decision, { approved: false, verb: 'link_evidence' });
+        const result = await this.kernel.linkEvidence(input);
+        const rules = this.collectRedactionRules(decision);
+        return rules.length > 0
+            ? { ...result, receipt: redactReceipt(result.receipt, rules) }
+            : result;
     }
 
     // ─── Provenance / trace verbs (KERNEL-001 fix) ───────────────────
 
-    /**
-     * Subject-scoped provenance trace. Caller must hold `trace_provenance`.
-     *
-     * KERNEL-R2-004: previously returned the raw `ProvenanceEvent[]` with
-     * no per-event redaction, so a caller with `trace_provenance` allowed
-     * (capability) but matched against a policy that carried a
-     * `provenance_actors` redaction rule would still see raw `actorId`
-     * fields. Graph-level surfaces (`traceObject` / `traceBundle`) already
-     * call `redactProvenanceActors` on the graph nodes; the flat event
-     * list was the leak. We now apply `redactProvenanceEvent` per event
-     * so `provenance_actors`, `command_payload`, and `receipt_details`
-     * rules from the matched policy / trust zone all fire here too.
-     */
     async traceProvenance(subjectId: string): Promise<ProvenanceEvent[]> {
-        const decision = this.enforce('trace_provenance', {
-            resourceUri: `cluster://canonical/${subjectId}`,
-        });
-        const events = await this.kernel.traceProvenance(subjectId);
-        const rules = this.collectRedactionRules(decision);
-        if (rules.length === 0) return events;
-        return events.map((ev) => redactProvenanceEvent(ev, rules));
+        let events: ProvenanceEvent[];
+        try {
+            events = await this.kernel.traceProvenance(subjectId);
+        } catch (err) {
+            // Enforce policy BEFORE surfacing ProvenanceMissingError so denied
+            // callers cannot probe whether a subject has provenance events.
+            this.enforce('trace_provenance', {
+                resourceUri: `cluster://canonical/${subjectId}`,
+            });
+            throw err;
+        }
+        const trustZone = this.context.trustZone ?? this.context.principal.trustZone;
+        const effectiveVis = this.#effectiveVisibilityRules();
+        const allowed: ProvenanceEvent[] = [];
+        let firstDenied: PolicyDecision | undefined;
+
+        for (const ev of events) {
+            const evUri = `cluster://${ev.subjectStore}/${ev.subjectId}`;
+            const evDecision = evaluatePolicy({
+                principal: this.context.principal,
+                capability: 'trace_provenance',
+                trustZone,
+                ownerStore: ev.subjectStore,
+                resourceUri: evUri,
+            }, this.policyOptions);
+            if (evDecision.decision !== 'allow') {
+                firstDenied ??= evDecision;
+                continue;
+            }
+            const matchedVis = matchVisibilityRule(evUri, ev.subjectStore, effectiveVis);
+            if (matchedVis && !matchedVis.existenceVisible) {
+                continue;
+            }
+            const evRules = this.collectRedactionRules(evDecision);
+            allowed.push(evRules.length > 0 ? redactProvenanceEvent(ev, evRules) : ev);
+        }
+
+        if (allowed.length === 0 && firstDenied !== undefined) {
+            throw new PolicyDeniedError(firstDenied);
+        }
+        return allowed;
     }
 
     /**
-     * Multi-URI bundle trace. Same gate + redaction model as
-     * {@link traceObject}, applied bundle-wide.
+     * Multi-URI bundle trace. Same per-node policy + visibility + redaction
+     * model as {@link traceObject}, applied bundle-wide.
      */
     async traceBundle(bundle: EvidenceBundle, options?: Partial<TraceOptions>): Promise<ProvenanceGraph> {
-        const decision = this.enforce('trace_provenance');
+        const trustZone = this.context.trustZone ?? this.context.principal.trustZone;
+        const coarseDecision = evaluatePolicy({
+            principal: this.context.principal,
+            capability: 'trace_provenance',
+            trustZone,
+        }, this.policyOptions);
+
+        let rules: RedactionRule[];
+        if (coarseDecision.decision === 'allow') {
+            rules = this.collectRedactionRules(coarseDecision);
+        } else {
+            // Allow store-scoped trace grants/denies to proceed when at least one
+            // resolved subject in the bundle is permitted; per-node filtering below
+            // replaces every disallowed node with a placeholder.
+            const anyAllowed =
+                bundle.resolvedEntities.some((e) => evaluatePolicy({
+                    principal: this.context.principal,
+                    capability: 'trace_provenance',
+                    trustZone,
+                    ownerStore: 'canonical',
+                    resourceUri: e.uri,
+                    entityKind: e.object.kind,
+                }, this.policyOptions).decision === 'allow')
+                || bundle.resolvedArtifacts.some((a) => evaluatePolicy({
+                    principal: this.context.principal,
+                    capability: 'trace_provenance',
+                    trustZone,
+                    ownerStore: 'artifact',
+                    resourceUri: a.uri,
+                }, this.policyOptions).decision === 'allow');
+            if (!anyAllowed) {
+                throw new PolicyDeniedError(coarseDecision);
+            }
+            rules = [];
+        }
+
         const graph = await this.kernel.traceBundle(bundle, options);
-        const rules = this.collectRedactionRules(decision);
+        const effectiveVis = this.#effectiveVisibilityRules();
+        const perNodeRules = new Map<string, RedactionRule[]>();
 
         let redacted = redactGraphNodes(graph, (node: ProvenanceNode) => {
             if (!node.uri) return true;
-            const vis = checkVisibility(node.uri, node.ownerStore ?? undefined, this.visibilityRules);
-            return vis.existenceVisible;
+            const rawStore = node.ownerStore ?? undefined;
+            const evalStore = rawStore === 'receipt' ? 'ledger' : rawStore;
+            const metaKind = typeof node.metadata?.kind === 'string' ? node.metadata.kind : undefined;
+            const vis = checkVisibility(node.uri, evalStore, effectiveVis, metaKind);
+            if (!vis.existenceVisible) return false;
+            const ownerStore =
+                evalStore === 'canonical' || evalStore === 'artifact' || evalStore === 'index' || evalStore === 'ledger'
+                    ? evalStore
+                    : undefined;
+            const nodeDecision = evaluatePolicy({
+                principal: this.context.principal,
+                capability: 'trace_provenance',
+                trustZone,
+                ownerStore,
+                resourceUri: node.uri,
+                entityKind: metaKind,
+            }, this.policyOptions);
+            if (nodeDecision.decision !== 'allow') return false;
+            const nodeRules = this.collectRedactionRules(nodeDecision);
+            if (nodeRules.length > 0) {
+                perNodeRules.set(node.uri, nodeRules);
+            }
+            return true;
         });
 
-        if (rules.length > 0) {
-            redacted = redactProvenanceActors(redacted, rules);
-            // AGG-B1-1b: re-render labels through the policy view (parity
-            // with traceObject above).
-            redacted = this.rerenderLabelsWithPolicy(redacted, rules);
+        const allActorRules = this.#mergeRedactionRules(rules, ...perNodeRules.values());
+        if (allActorRules.length > 0) {
+            redacted = redactProvenanceActors(redacted, allActorRules);
         }
+        redacted = this.rerenderLabelsWithPolicy(redacted, rules, perNodeRules);
 
-        const { warnings, gaps } = sanitizeWarnings(redacted.warnings, redacted.gaps, this.visibilityRules);
+        const { warnings, gaps } = sanitizeWarnings(redacted.warnings, redacted.gaps, effectiveVis);
         return { ...redacted, warnings, gaps };
     }
 
@@ -1344,8 +1627,8 @@ export class PolicyEnforcedKernel implements ClusterKernelInterface {
 
     // ─── Visibility check (exposed for callers that need it) ─────────
 
-    checkVisibility(resourceUri: string | undefined, ownerStore: string | undefined) {
-        return checkVisibility(resourceUri, ownerStore, this.visibilityRules);
+    checkVisibility(resourceUri: string | undefined, ownerStore: string | undefined, entityKind?: string) {
+        return checkVisibility(resourceUri, ownerStore, this.#effectiveVisibilityRules(), entityKind);
     }
 
     /**

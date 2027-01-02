@@ -35,7 +35,7 @@ function StateBoundary({ state, children }) {
     if (!state || typeof state !== 'object' || typeof state.kind !== 'string') {
         // Defensive: treat malformed state as a state-itself error.
         return (
-            <div className="state-error mono text-[11px] text-danger p-3 border border-danger-line bg-danger-soft/40 rounded">
+            <div role="alert" className="state-error mono text-[11px] text-danger p-3 border border-danger-line bg-danger-soft/40 rounded">
                 <p>StateBoundary received malformed state.</p>
                 <p className="text-ink-500 mt-1">Expected {`{ kind: 'loading' | 'empty' | 'error' | 'redacted' | 'ready', ... }`}</p>
             </div>
@@ -127,7 +127,7 @@ function StateBoundary({ state, children }) {
 
         default:
             return (
-                <div className="state-error mono text-[11px] text-danger p-3 border border-danger-line bg-danger-soft/40 rounded">
+                <div role="alert" className="state-error mono text-[11px] text-danger p-3 border border-danger-line bg-danger-soft/40 rounded">
                     StateBoundary: unknown state.kind = {String(state.kind)}
                 </div>
             );

@@ -72,6 +72,7 @@
     :is(button.border,input,select,[aria-pressed],label > .rounded-full) { border:1px solid #8794aa !important }
     :focus-visible { outline:3px solid #fde68a !important; outline-offset:2px }
     [aria-pressed=true],button[aria-expanded=true] { border-color:#fde68a !important; box-shadow:inset 0 0 0 1px #fde68a }
+    nav a[aria-current="page"] { font-weight:600; text-decoration:underline; text-underline-offset:6px; text-decoration-thickness:2px; text-decoration-color:#e8b54a }
     .grid > *, .flex > * { min-width:0 }
     main, header { overflow-wrap:anywhere }
     @media(max-width:1150px) {
@@ -147,7 +148,7 @@
       </div>
       <nav class="ml-auto flex items-center gap-5 text-[12.5px] text-ink-400">
         <a class="hover:text-ink-100 transition" href="#">cluster</a>
-        <a aria-current="page" class="text-ink-100" href="#inspector">inspect</a>
+        <a aria-current="page" class="text-ink-100 font-semibold" href="#inspector">inspect</a>
         <a class="hover:text-ink-100 transition" href="#">find</a>
         <a class="hover:text-ink-100 transition" href="#">trace</a>
         <a class="hover:text-ink-100 transition" href="#">receipts</a>

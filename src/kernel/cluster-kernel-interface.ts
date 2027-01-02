@@ -287,6 +287,17 @@ export interface ClusterKernelInterface {
      */
     listStaleRecords: ClusterKernel['listStaleRecords'];
 
+    /**
+     * Resolve a cluster URI (`cluster://<store>/<id>`) against its owner
+     * store under policy, visibility, and redaction enforcement.
+     *
+     * Throws:
+     *  - {@link ClusterUriError} — malformed URI.
+     *  - {@link ResolveError} — target object does not exist (or is hidden).
+     *  - {@link PolicyDeniedError} (via policy wrapper)
+     */
+    resolveObject: ClusterKernel['resolveObject'];
+
     // ─── Trace verbs ─────────────────────────────────────────────────────
 
     /**

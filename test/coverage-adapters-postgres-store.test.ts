@@ -12,6 +12,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { Pool } from 'pg';
 import { PostgresCanonicalStore } from '../src/adapters/postgres/postgres-canonical-store.js';
+import { ImportConflictError } from '../src/adapters/local/errors.js';
 import {
     CANONICAL_TABLE,
     CREATE_TABLE_SQL,
@@ -274,13 +275,32 @@ describe('PostgresCanonicalStore (fake pool)', () => {
             expect(pool.calls[0].params![1]).toBe(1);
         });
 
-        it('on conflict reads the existing (id, version) back and returns it (idempotent re-import)', async () => {
-            pool.enqueue([], [row({ id: snapshot.id, version: 7, name: 'Already There' })]);
+        it('on conflict reads the existing (id, version) back and returns it when content matches (idempotent re-import)', async () => {
+            pool.enqueue([], [row({
+                id: snapshot.id,
+                version: 7,
+                kind: snapshot.kind,
+                name: snapshot.name,
+                attributes: snapshot.attributes,
+                created_at: new Date(snapshot.createdAt),
+                updated_at: new Date(snapshot.updatedAt),
+            })]);
             const result = await store.importSnapshot(snapshot);
             expect(pool.calls).toHaveLength(2);
             expect(pool.calls[1].sql).toContain('WHERE id = $1 AND version = $2');
             expect(pool.calls[1].params).toEqual([snapshot.id, 7]);
-            expect(result.name).toBe('Already There');
+            expect(result.name).toBe('Imported');
+        });
+
+        it('on conflict with differing content throws ImportConflictError instead of silently returning existing row', async () => {
+            pool.enqueue([], [row({
+                id: snapshot.id,
+                version: 7,
+                kind: snapshot.kind,
+                name: 'Already There',
+                attributes: snapshot.attributes,
+            })]);
+            await expect(store.importSnapshot(snapshot)).rejects.toBeInstanceOf(ImportConflictError);
         });
 
         it('throws when the conflicting row cannot be read back', async () => {

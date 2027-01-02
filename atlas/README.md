@@ -1,25 +1,24 @@
 # db-cluster: how it works
 
-Mapped at 2027-01-02 from commit bf2babe by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 053d4f4 by Atlas 1.28.0.
 
 ## What this is
 
-9 parts, mostly TypeScript (298 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
+9 parts, mostly TypeScript (299 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
 
-## What changed since 2026-12-30 (279af33)
+## What changed since 2027-01-02 (bf2babe)
 
-- CI now also runs test/stitch-wf-db-cluster-health.test.ts.
-- Release now also runs test/stitch-wf-db-cluster-health.test.ts.
-- dashboard/ClusterTruthInspector.jsx is now also read by test/stitch-wf-db-cluster-health.test.ts.
-- dashboard/index.html is now also read by test/stitch-wf-db-cluster-health.test.ts.
-- site/src/components/Search.astro is now read by test/stitch-wf-db-cluster-health.test.ts.
-- And 1 more new writer or reader of a place.
-- 1 file added and 11 changed content, across 5 parts.
+- CI now also runs test/wave-g8-security-a11y.test.ts.
+- Release now also runs test/wave-g8-security-a11y.test.ts.
+- dashboard/ClusterTruthInspector.jsx is now also read by test/wave-g8-security-a11y.test.ts.
+- dashboard/index.html is now also read by test/wave-g8-security-a11y.test.ts.
+- dashboard/lib/state-boundary.jsx is now also read by test/wave-g8-security-a11y.test.ts.
+- 1 file added and 11 changed content, across 3 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push to main except when only LICENSE changes; or by hand. Runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, scripts/merge-child-coverage.mjs and 169 more; builds src/; checks examples/. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
-2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 166 more; builds src/; checks examples/.
+1. **CI.** On a pull request; on a push to main except when only LICENSE changes; or by hand. Runs scripts/check-manifest.mjs, scripts/doc-drift.mjs, scripts/merge-child-coverage.mjs and 170 more; builds src/; checks examples/. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
+2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 167 more; builds src/; checks examples/.
 3. **Smoke Install.** On a pull request touching 1 path; when a tag matching `v*` is pushed; or by hand. Runs scripts/smoke-install.mjs; builds src/.
 4. **Docker Publish.** When a tag matching `v*` is pushed; or by hand. Runs src/cli.ts; builds src/; packs LICENSE, README.md, docs/ and 3 more into an image.
 5. **Release Gate.** On a push to main except when only **/*.md, .gitignore or LICENSE change; when a tag matching `v*` is pushed; or by hand. Runs scripts/check-manifest.mjs, scripts/completeness-checks.mjs, scripts/doc-drift.mjs and 3 more; builds src/.
@@ -31,7 +30,7 @@ Mapped at 2027-01-02 from commit bf2babe by Atlas 1.28.0.
 
 ## What happens through CI
 
-1. The workflow runs scripts/check-manifest.mjs, scripts/doc-drift.mjs and scripts/merge-child-coverage.mjs in scripts and 169 files in test; it builds src/ in src; it checks examples/ in examples.
+1. The workflow runs scripts/check-manifest.mjs, scripts/doc-drift.mjs and scripts/merge-child-coverage.mjs in scripts and 170 files in test; it builds src/ in src; it checks examples/ in examples.
 2. On a pull request, it also runs src/cli.ts; packs LICENSE, README.md, docs/ and 3 more into an image.
 3. That reaches dashboard (1 file).
 4. It writes to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cluster, which are not tracked.
@@ -43,7 +42,7 @@ CI writes only to .doc-drift-extract/ and examples/dogfood-project-memory/.db-cl
 
 ## The other doors
 
-**Release** runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 166 more, builds src/, checks examples/, reaches dashboard and scripts, writes to examples/dogfood-project-memory/.db-cluster, which is not tracked, publishes to npm, and creates a GitHub release.
+**Release** runs test/actor-required-regression.test.ts, test/adapters.test.ts, test/backend-env-surfaces.test.ts and 167 more, builds src/, checks examples/, reaches dashboard and scripts, writes to examples/dogfood-project-memory/.db-cluster, which is not tracked, publishes to npm, and creates a GitHub release.
 
 **Smoke Install** runs scripts/smoke-install.mjs and builds src/.
 
@@ -109,7 +108,7 @@ Read those in order to follow one pull request end to end.
 - 1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.
 - 5 writes and 18 reads use paths built at run time and are not named here.
 - 6 writes go to places this repository does not track, so they are not listed as generated.
-- 54 writes and 136 reads go to a path their caller passes, not to this repository.
+- 54 writes and 137 reads go to a path their caller passes, not to this repository.
 - 6 writes and 3 reads go to a temporary directory, not to this repository.
 - 2 reads go to the directory the command is run in, not to this repository.
 - 1 write goes to a temporary directory or a path its caller passes, not to this repository.
