@@ -16,7 +16,7 @@ import { extractHeadings, extractKeyTerms } from './tokenizer.js';
  * (`ContentReadIntegrityError` / `InvalidContentHashError`). Both mean the
  * stored content cannot be trusted — never index it.
  */
-function isContentIntegrityError(err: unknown): boolean {
+export function isContentIntegrityError(err: unknown): boolean {
     if (!err || typeof err !== 'object') return false;
     const name = (err as { name?: unknown }).name;
     const code = (err as { code?: unknown }).code;

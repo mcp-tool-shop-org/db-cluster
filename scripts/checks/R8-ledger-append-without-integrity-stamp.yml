@@ -28,6 +28,8 @@ rule:
     has:
       any:
         - pattern: computeIntegrityHash($$$)
+        - pattern: stampEventIntegrity($$$)
+        - pattern: stampReceiptIntegrity($$$)
         - pattern: this.stampEventIntegrity($$$)
         - pattern: this.stampReceiptIntegrity($$$)
       stopBy: end

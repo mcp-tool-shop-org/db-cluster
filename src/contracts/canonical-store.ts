@@ -145,6 +145,13 @@ export interface CanonicalStore {
      *                incoming content differs.
      */
     importSnapshot(entity: Entity): Promise<Entity>;
+
+    /**
+     * Optional batch import that persists multiple entity snapshots in one
+     * atomic write/transaction with the same conflict semantics as
+     * {@link importSnapshot}.
+     */
+    importSnapshotBatch?(entities: readonly Entity[]): Promise<Entity[]>;
 }
 
 export interface EntityFilter {

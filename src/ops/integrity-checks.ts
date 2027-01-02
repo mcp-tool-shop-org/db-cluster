@@ -80,8 +80,8 @@ export function createIntegrityCheckContext(sampleLimit = 100): IntegrityCheckCo
 }
 
 /**
- * Shared tamper-evidence verification and HealthCheck builder used by both
- * `checkProvenance` and `checkReceipts` (eliminates duplicated hash checks).
+ * Shared tamper-evidence verification and HealthCheck builder for provenance
+ * events and receipts (eliminates duplicated hash checks).
  */
 export function buildTamperEvidenceCheck(
     records: readonly IntegrityRecord[],
@@ -595,6 +595,7 @@ export async function checkCommandReceiptBijection(
  *
  * @param stores  ClusterStores bundle.
  * @param limit   Max events to sample (caller's existing sample limit).
+ * @returns       {@link HealthCheck} describing provenance reference integrity.
  */
 export async function checkProvenanceReferencesValid(
     stores: ClusterStores,
@@ -678,6 +679,7 @@ export async function checkProvenanceReferencesValid(
  *
  * @param stores  ClusterStores bundle.
  * @param limit   Max receipts to sample (caller's existing sample limit).
+ * @returns       {@link HealthCheck} describing receipt provenance integrity.
  */
 export async function checkReceiptsProvenanceValid(
     stores: ClusterStores,

@@ -656,9 +656,9 @@ describe('Wave C1-Amend — Stores regression nets', () => {
             expect(docBlock).toContain('@returns');
         });
 
-        it('checkReceipts() has @throws / @param / @returns JSDoc', () => {
-            const src = readFileSync('src/ops/receipt-check.ts', 'utf-8');
-            const exportIdx = src.indexOf('export async function checkReceipts');
+        it('checkReceiptsProvenanceValid() has @param / @returns JSDoc', () => {
+            const src = readFileSync('src/ops/integrity-checks.ts', 'utf-8');
+            const exportIdx = src.indexOf('export async function checkReceiptsProvenanceValid');
             expect(exportIdx).toBeGreaterThan(0);
             const beforeExport = src.slice(0, exportIdx);
             const lastDocStart = beforeExport.lastIndexOf('/**');
@@ -668,9 +668,9 @@ describe('Wave C1-Amend — Stores regression nets', () => {
             expect(docBlock).toContain('@returns');
         });
 
-        it('checkProvenance() has @throws / @param / @returns JSDoc', () => {
-            const src = readFileSync('src/ops/provenance-check.ts', 'utf-8');
-            const exportIdx = src.indexOf('export async function checkProvenance');
+        it('checkProvenanceReferencesValid() has @param / @returns JSDoc', () => {
+            const src = readFileSync('src/ops/integrity-checks.ts', 'utf-8');
+            const exportIdx = src.indexOf('export async function checkProvenanceReferencesValid');
             expect(exportIdx).toBeGreaterThan(0);
             const beforeExport = src.slice(0, exportIdx);
             const lastDocStart = beforeExport.lastIndexOf('/**');

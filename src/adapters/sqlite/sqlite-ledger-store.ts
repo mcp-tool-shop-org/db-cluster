@@ -9,12 +9,18 @@ import type {
 } from '../../contracts/ledger-store.js';
 import {
     LedgerCycleDetectedError,
-    LedgerIntegrityError,
     InvalidRotateTimestampError,
     RotateBoundaryInFutureError,
     assertContentMatch,
 } from '../local/errors.js';
-import { computeIntegrityHash } from '../../types/integrity.js';
+import {
+    stampEventIntegrity,
+    stampReceiptIntegrity,
+    verifyEventIntegrity,
+    verifyReceiptIntegrity,
+    reconcileImportedEventIntegrity,
+    reconcileImportedReceiptIntegrity,
+} from '../ledger-integrity.js';
 import { SqliteDb } from './sqlite-db.js';
 import {
     LEDGER_EVENTS_TABLE,
@@ -115,12 +121,12 @@ export class SqliteLedgerStore implements LedgerStore {
         // appends cannot interleave the chain. stampEventIntegrity assembles the
         // domain record (prevHash omitted when undefined) and computes the hash.
         return this.db.transaction(() => {
-            const full = this.stampEventIntegrity({
+            const full = stampEventIntegrity({
                 ...event,
                 id,
                 timestamp,
                 owner: 'ledger',
-            });
+            }, this.tailEventHash());
             this.insertEvent(full);
             return full;
         });
@@ -134,7 +140,7 @@ export class SqliteLedgerStore implements LedgerStore {
             .get(id);
         if (!row) return null;
         const record = this.rowToEvent(row);
-        this.verifyEventIntegrity(record);
+        verifyEventIntegrity(record);
         return record;
     }
 
@@ -232,11 +238,11 @@ export class SqliteLedgerStore implements LedgerStore {
         const id = randomUUID();
         const committedAt = new Date().toISOString();
         return this.db.transaction(() => {
-            const full = this.stampReceiptIntegrity({
+            const full = stampReceiptIntegrity({
                 ...receipt,
                 id,
                 committedAt,
-            });
+            }, this.tailReceiptHash());
             this.insertReceipt(full);
             return full;
         });
@@ -250,7 +256,7 @@ export class SqliteLedgerStore implements LedgerStore {
             .get(id);
         if (!row) return null;
         const record = this.rowToReceipt(row);
-        this.verifyReceiptIntegrity(record);
+        verifyReceiptIntegrity(record);
         return record;
     }
 
@@ -306,7 +312,7 @@ export class SqliteLedgerStore implements LedgerStore {
             ...event,
             owner: 'ledger',
         };
-        this.reconcileImportedEventIntegrity(snapshot);
+        reconcileImportedEventIntegrity(snapshot);
         const existingRow = this.db.connection
             .prepare<[string], LedgerEventRow>(
                 `SELECT ${EVENT_COLUMNS} FROM ${LEDGER_EVENTS_TABLE} WHERE id = ?`,
@@ -337,7 +343,7 @@ export class SqliteLedgerStore implements LedgerStore {
 
     private importReceiptInTx(receipt: Receipt): Receipt {
         const snapshot: Receipt = { ...receipt };
-        this.reconcileImportedReceiptIntegrity(snapshot);
+        reconcileImportedReceiptIntegrity(snapshot);
         const existingRow = this.db.connection
             .prepare<[string], LedgerReceiptRow>(
                 `SELECT ${RECEIPT_COLUMNS} FROM ${LEDGER_RECEIPTS_TABLE} WHERE id = ?`,
@@ -446,120 +452,6 @@ export class SqliteLedgerStore implements LedgerStore {
             // path). Set whenever anything was archived (>0).
             archiveFile: `sqlite:${LEDGER_EVENTS_ARCHIVE_TABLE}/${archiveId}`,
         };
-    }
-
-    // ---- PROV-004 tamper-evidence helpers -------------------------------
-    //
-    // ALL stamping routes through computeIntegrityHash (src/types/integrity.ts)
-    // — the single source of truth shared with the verifier. NEVER hand-roll a
-    // hash here. The object passed to computeIntegrityHash is the DOMAIN record
-    // (no `seq`; absent optionals omitted, never null) so a record this store
-    // writes hashes identically to one LocalLedgerStore writes.
-
-    /**
-     * Stamp `prevHash` + `integrityHash` on an event that carries every field
-     * EXCEPT the two tamper-evidence fields. MUST run inside the append
-     * transaction so `prevHash` reads the integrity_hash of the CURRENT tail
-     * event (`ORDER BY seq DESC LIMIT 1`) — `undefined` for the genesis event.
-     * `prevHash` is OMITTED from the assembled record when undefined so the
-     * genesis record's serialization (and therefore its hash) matches local's.
-     */
-    private stampEventIntegrity(
-        event: Omit<ProvenanceEvent, 'integrityHash' | 'prevHash'>,
-    ): ProvenanceEvent {
-        const prevHash = this.tailEventHash();
-        const assembled: ProvenanceEvent = {
-            ...event,
-            // prevHash included ONLY when defined (genesis omits it). Spreading a
-            // conditional object keeps the key absent rather than set-to-undefined,
-            // though computeIntegrityHash drops undefined keys either way.
-            ...(prevHash !== undefined ? { prevHash } : {}),
-            integrityHash: '',
-        };
-        assembled.integrityHash = computeIntegrityHash(
-            assembled as unknown as Record<string, unknown>,
-        );
-        return assembled;
-    }
-
-    /** Receipts are a SEPARATE chain from events; same discipline. */
-    private stampReceiptIntegrity(
-        receipt: Omit<Receipt, 'integrityHash' | 'prevHash'>,
-    ): Receipt {
-        const prevHash = this.tailReceiptHash();
-        const assembled: Receipt = {
-            ...receipt,
-            ...(prevHash !== undefined ? { prevHash } : {}),
-            integrityHash: '',
-        };
-        assembled.integrityHash = computeIntegrityHash(
-            assembled as unknown as Record<string, unknown>,
-        );
-        return assembled;
-    }
-
-    /**
-     * Recompute the integrity hash on a reconstructed event and throw
-     * {@link LedgerIntegrityError} on mismatch (verify-on-read, PROV-004).
-     * computeIntegrityHash strips integrityHash itself before hashing, so we
-     * compare against the stored value directly.
-     */
-    private verifyEventIntegrity(event: ProvenanceEvent): void {
-        const recomputed = computeIntegrityHash(
-            event as unknown as Record<string, unknown>,
-        );
-        if (recomputed !== event.integrityHash) {
-            throw new LedgerIntegrityError(
-                'event',
-                event.id,
-                String(event.integrityHash),
-                recomputed,
-            );
-        }
-    }
-
-    private verifyReceiptIntegrity(receipt: Receipt): void {
-        const recomputed = computeIntegrityHash(
-            receipt as unknown as Record<string, unknown>,
-        );
-        if (recomputed !== receipt.integrityHash) {
-            throw new LedgerIntegrityError(
-                'receipt',
-                receipt.id,
-                String(receipt.integrityHash),
-                recomputed,
-            );
-        }
-    }
-
-    /**
-     * Restore-path integrity reconciliation for an imported event (PROV-004):
-     * verify a present hash (a tampered backup throws), compute + set it when
-     * absent (legacy backup). The snapshot's `prevHash` is preserved verbatim
-     * either way.
-     */
-    private reconcileImportedEventIntegrity(event: ProvenanceEvent): void {
-        const hasHash =
-            typeof event.integrityHash === 'string' && event.integrityHash.length > 0;
-        if (hasHash) {
-            this.verifyEventIntegrity(event);
-            return;
-        }
-        event.integrityHash = computeIntegrityHash(
-            event as unknown as Record<string, unknown>,
-        );
-    }
-
-    private reconcileImportedReceiptIntegrity(receipt: Receipt): void {
-        const hasHash =
-            typeof receipt.integrityHash === 'string' && receipt.integrityHash.length > 0;
-        if (hasHash) {
-            this.verifyReceiptIntegrity(receipt);
-            return;
-        }
-        receipt.integrityHash = computeIntegrityHash(
-            receipt as unknown as Record<string, unknown>,
-        );
     }
 
     // ---- import content-equality normalization --------------------------

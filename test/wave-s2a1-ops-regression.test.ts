@@ -44,8 +44,7 @@ import type { ProvenanceEvent } from '../src/types/provenance-event.js';
 import type { Receipt } from '../src/types/receipt.js';
 import { computeIntegrityHash } from '../src/types/integrity.js';
 import { verify } from '../src/ops/verify.js';
-import { checkProvenance } from '../src/ops/provenance-check.js';
-import { checkReceipts } from '../src/ops/receipt-check.js';
+import { buildTamperEvidenceCheck, type IntegrityRecord } from '../src/ops/integrity-checks.js';
 import { rebuildIndex } from '../src/ops/rebuild.js';
 import { indexArtifactContent } from '../src/indexing/content-indexer.js';
 import type { ClusterHealth } from '../src/types/health.js';
@@ -209,7 +208,7 @@ describe('Wave S2-A1 ops regression — PROV-003 / PROV-001', () => {
         expect(check!.status).not.toBe('healthy');
     });
 
-    it('PROV-003 (b) — checkProvenance reports NON-healthy on a hand-edited event', async () => {
+    it('PROV-003 (b) — buildTamperEvidenceCheck reports NON-healthy on a hand-edited event', async () => {
         await seedHealthyCluster();
 
         const lines = readFileSync(eventsPath(), 'utf-8').split('\n').filter((l) => l.trim());
@@ -221,18 +220,17 @@ describe('Wave S2-A1 ops regression — PROV-003 / PROV-001', () => {
             prev = e.integrityHash;
         }
         events[0].detail = { ...events[0].detail, injected: 'evil' };
-        writeFileSync(
-            eventsPath(),
-            events.map((e) => JSON.stringify(e)).join('\n') + '\n',
-        );
 
-        const tamperedCluster = createLocalCluster(TEST_DIR);
-        const result = await checkProvenance(tamperedCluster);
-        const bad = result.checks.find((c) => c.status !== 'healthy');
-        expect(bad).toBeTruthy();
+        const result = buildTamperEvidenceCheck(
+            events as unknown as IntegrityRecord[],
+            'provenance',
+        );
+        expect(result.check).toBeTruthy();
+        expect(result.check!.status).not.toBe('healthy');
+        expect(result.errors.length).toBeGreaterThan(0);
     });
 
-    it('PROV-003 (b) — checkReceipts reports NON-healthy on a hand-edited receipt', async () => {
+    it('PROV-003 (b) — buildTamperEvidenceCheck reports NON-healthy on a hand-edited receipt', async () => {
         await seedHealthyCluster();
 
         const lines = readFileSync(receiptsPath(), 'utf-8').split('\n').filter((l) => l.trim());
@@ -244,15 +242,14 @@ describe('Wave S2-A1 ops regression — PROV-003 / PROV-001', () => {
             prev = r.integrityHash;
         }
         receipts[0].affectedIds = ['injected-id'];
-        writeFileSync(
-            receiptsPath(),
-            receipts.map((r) => JSON.stringify(r)).join('\n') + '\n',
-        );
 
-        const tamperedCluster = createLocalCluster(TEST_DIR);
-        const result = await checkReceipts(tamperedCluster);
-        const bad = result.checks.find((c) => c.status !== 'healthy');
-        expect(bad).toBeTruthy();
+        const result = buildTamperEvidenceCheck(
+            receipts as unknown as IntegrityRecord[],
+            'receipt',
+        );
+        expect(result.check).toBeTruthy();
+        expect(result.check!.status).not.toBe('healthy');
+        expect(result.errors.length).toBeGreaterThan(0);
     });
 
     // ----- (c) prevHash chain break / reorder -----------------------------

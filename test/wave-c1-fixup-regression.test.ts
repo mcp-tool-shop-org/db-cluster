@@ -475,16 +475,11 @@ describe('Tier 3 — V1-C1-005 suggestedCommand on verify/check producers', () =
         expect(src).toMatch(/suggestedCommand:\s*'db-cluster/);
     });
 
-    it('src/ops/provenance-check.ts populates suggestedCommand on the stale branch', () => {
-        const path = resolve(ROOT, 'src/ops/provenance-check.ts');
+    it('src/ops/integrity-checks.ts populates suggestedCommand on stale provenance & receipt branches', () => {
+        const path = resolve(ROOT, 'src/ops/integrity-checks.ts');
         const src = readFileSync(path, 'utf-8');
-        expect(src).toMatch(/suggestedCommand:\s*'db-cluster/);
-    });
-
-    it('src/ops/receipt-check.ts populates suggestedCommand on the stale branch', () => {
-        const path = resolve(ROOT, 'src/ops/receipt-check.ts');
-        const src = readFileSync(path, 'utf-8');
-        expect(src).toMatch(/suggestedCommand:\s*'db-cluster/);
+        expect(src).toMatch(/suggestedCommand:\s*'db-cluster verify/);
+        expect(src).toMatch(/suggestedCommand:\s*'db-cluster receipts'/);
     });
 });
 

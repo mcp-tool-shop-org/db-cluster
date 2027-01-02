@@ -1056,7 +1056,7 @@
           "path": "scripts/checks/R7-update-mutation-without-previous.yml"
         },
         {
-          "hash": "a2e6abb89999ca2dd0495accf897682c7e31cae1c4fbd2d0f7d587868b4380d4",
+          "hash": "1615001d22d0b92249f236706213d84d7ca9fa9ff96ac798e78e47a211501dd7",
           "path": "scripts/checks/R8-ledger-append-without-integrity-stamp.yml"
         },
         {
@@ -1621,11 +1621,11 @@
           "path": "site/dashboard.config.cjs"
         },
         {
-          "hash": "ab411b90c6a28941f9d53db8a26cd9d30748204c573deb522e36fa436859276c",
+          "hash": "d66784d8215855beef5b6eb9e1d22a744af17fb6c3977bbe57f8333d7c4ef855",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "278a8b8b28197883384e7a69f744a35fb13538811aadc62298439ec737248364",
+          "hash": "7a2d5634917935f2622de938dba56e369073170337f3a43c60bab2e21cf2b297",
           "path": "site/package.json"
         },
         {
@@ -2110,6 +2110,42 @@
         },
         {
           "exports": [
+            "reconcileImportedEventIntegrity",
+            "reconcileImportedReceiptIntegrity",
+            "stampEventIntegrity",
+            "stampReceiptIntegrity",
+            "verifyEventIntegrity",
+            "verifyReceiptIntegrity"
+          ],
+          "failurePaths": [
+            {
+              "in": "verifyEventIntegrity",
+              "kind": "throw",
+              "line": 62
+            },
+            {
+              "in": "verifyReceiptIntegrity",
+              "kind": "throw",
+              "line": 80
+            }
+          ],
+          "hash": "a2c337be61a579c02f202911417e1cbd66ff69ed539401d9fc3e80bb76b8a843",
+          "importOrder": [
+            "src/types/provenance-event.ts",
+            "src/types/receipt.ts",
+            "src/types/integrity.ts",
+            "src/adapters/local/errors.ts"
+          ],
+          "importsFiles": [
+            "src/adapters/local/errors.ts",
+            "src/types/integrity.ts",
+            "src/types/provenance-event.ts",
+            "src/types/receipt.ts"
+          ],
+          "path": "src/adapters/ledger-integrity.ts"
+        },
+        {
+          "exports": [
             "assertContentMatch",
             "isValidContentHash"
           ],
@@ -2334,175 +2370,165 @@
             {
               "in": "constructor",
               "kind": "catch",
-              "line": 176
+              "line": 182
             },
             {
               "in": "constructor",
               "kind": "catch",
-              "line": 180
+              "line": 186
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 236
+              "line": 242
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 251
+              "line": 257
             },
             {
               "in": "recordTailCorruption",
               "kind": "catch",
-              "line": 281
+              "line": 288
             },
             {
               "in": "trace",
               "kind": "throw",
-              "line": 397
+              "line": 405
             },
             {
               "in": "rotateCommitted",
               "kind": "throw",
-              "line": 617
+              "line": 626
             },
             {
               "in": "rotateCommitted",
               "kind": "throw",
-              "line": 628
+              "line": 637
             },
             {
               "in": "rotateCommitted",
               "kind": "catch",
-              "line": 727
+              "line": 736
             },
             {
               "in": "rotateCommitted",
               "kind": "throw",
-              "line": 740
+              "line": 749
             },
             {
               "in": "loadArray",
               "kind": "catch",
-              "line": 766
+              "line": 775
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 767
+              "line": 776
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 783
+              "line": 792
             },
             {
               "in": "loadArray",
               "kind": "catch",
-              "line": 787
+              "line": 796
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 788
+              "line": 797
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 819
+              "line": 828
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 834
+              "line": 843
             },
             {
               "in": "loadArray",
               "kind": "catch",
-              "line": 839
+              "line": 848
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 854
+              "line": 863
             },
             {
               "in": "loadArray",
               "kind": "throw",
-              "line": 860
+              "line": 869
             },
             {
               "in": "recoverInterruptedRotation",
               "kind": "throw",
-              "line": 915
+              "line": 924
             },
             {
               "in": "recoverInterruptedRotation",
               "kind": "catch",
-              "line": 918
+              "line": 927
             },
             {
               "in": "dedupActiveAgainstArchive",
               "kind": "catch",
-              "line": 949
+              "line": 958
             },
             {
               "in": "readNdjsonIds",
               "kind": "catch",
-              "line": 972
+              "line": 981
             },
             {
               "in": "removeFileBestEffort",
               "kind": "catch",
-              "line": 990
-            },
-            {
-              "in": "verifyEventIntegrity",
-              "kind": "throw",
-              "line": 1064
-            },
-            {
-              "in": "verifyReceiptIntegrity",
-              "kind": "throw",
-              "line": 1078
+              "line": 999
             },
             {
               "in": "appendLinesAsync",
               "kind": "catch",
-              "line": 1132
+              "line": 1016
             },
             {
               "in": "appendLinesAsync",
               "kind": "catch",
-              "line": 1139
+              "line": 1023
             },
             {
               "in": "appendLinesAsync",
               "kind": "throw",
-              "line": 1142
+              "line": 1026
             },
             {
               "in": "fsyncBestEffortAsync",
               "kind": "catch",
-              "line": 1160
+              "line": 1044
             },
             {
               "in": "fsyncBestEffortAsync",
               "kind": "catch",
-              "line": 1166
+              "line": 1050
             },
             {
               "in": "fsyncBestEffort",
               "kind": "catch",
-              "line": 1213
+              "line": 1097
             },
             {
               "in": "fsyncBestEffort",
               "kind": "catch",
-              "line": 1219
+              "line": 1103
             }
           ],
-          "hash": "4dae884d9de63f0a9a3b354f3b8fa0eb440fd191a68c8f9943a190f9520237fb",
+          "hash": "e733c35db681520d92115c399af508199fc08aa6eac00c41f2dc319f5c80af58",
           "importOrder": [
             "src/adapters/local/write-queue.ts",
             "src/types/provenance-event.ts",
@@ -2510,14 +2536,14 @@
             "src/contracts/ledger-store.ts",
             "src/adapters/local/errors.ts",
             "src/adapters/local/tmp-cleanup.ts",
-            "src/types/integrity.ts"
+            "src/adapters/ledger-integrity.ts"
           ],
           "importsFiles": [
+            "src/adapters/ledger-integrity.ts",
             "src/adapters/local/errors.ts",
             "src/adapters/local/tmp-cleanup.ts",
             "src/adapters/local/write-queue.ts",
             "src/contracts/ledger-store.ts",
-            "src/types/integrity.ts",
             "src/types/provenance-event.ts",
             "src/types/receipt.ts"
           ],
@@ -2954,55 +2980,45 @@
             {
               "in": "trace",
               "kind": "throw",
-              "line": 219
+              "line": 225
             },
             {
               "in": "rotate",
               "kind": "throw",
-              "line": 365
+              "line": 371
             },
             {
               "in": "rotate",
               "kind": "throw",
-              "line": 369
-            },
-            {
-              "in": "verifyEventIntegrity",
-              "kind": "throw",
-              "line": 512
-            },
-            {
-              "in": "verifyReceiptIntegrity",
-              "kind": "throw",
-              "line": 526
+              "line": 375
             },
             {
               "in": "rowToEvent",
               "kind": "throw",
-              "line": 700
+              "line": 592
             },
             {
               "in": "rowToReceipt",
               "kind": "throw",
-              "line": 732
+              "line": 624
             }
           ],
-          "hash": "617899d7f4c709e0449559e6e0c820ca36b641e90f181f93b922c1c690ae10cd",
+          "hash": "cb967629f4e04e4f46a2486b61d87b28048b30da6eb773eda7e193da5b12e6b3",
           "importOrder": [
             "src/types/provenance-event.ts",
             "src/types/receipt.ts",
             "src/contracts/ledger-store.ts",
             "src/adapters/local/errors.ts",
-            "src/types/integrity.ts",
+            "src/adapters/ledger-integrity.ts",
             "src/adapters/sqlite/sqlite-db.ts",
             "src/adapters/sqlite/schema.ts"
           ],
           "importsFiles": [
+            "src/adapters/ledger-integrity.ts",
             "src/adapters/local/errors.ts",
             "src/adapters/sqlite/schema.ts",
             "src/adapters/sqlite/sqlite-db.ts",
             "src/contracts/ledger-store.ts",
-            "src/types/integrity.ts",
             "src/types/provenance-event.ts",
             "src/types/receipt.ts"
           ],
@@ -3445,7 +3461,7 @@
           "path": "src/contracts/artifact-store.ts"
         },
         {
-          "hash": "d68e1647a3967b2dbf06354c02988154fd0c79dae09efeb0cf9433c7e82f2ee3",
+          "hash": "1f6df3195aa7cc7d7d429d702a227a3282f17e71f606c311d928857c99bb91e6",
           "importsFiles": [
             "src/types/entity.ts"
           ],
@@ -3475,7 +3491,7 @@
           "path": "src/contracts/index.ts"
         },
         {
-          "hash": "06a0e1c900adc127bb50416a1575675b1d193a0c8538893691eeebad19f96e53",
+          "hash": "06696eb8919e9375a8ab489891d5e8289b9c6847bae99c0b66bc16cbe34e6a0e",
           "importsFiles": [
             "src/types/provenance-event.ts",
             "src/types/receipt.ts"
@@ -3609,7 +3625,8 @@
         {
           "exports": [
             "buildArtifactIndexText",
-            "indexArtifactContent"
+            "indexArtifactContent",
+            "isContentIntegrityError"
           ],
           "failurePaths": [
             {
@@ -3633,7 +3650,7 @@
               "line": 142
             }
           ],
-          "hash": "d4a3089a9be532650f81da0e13065ac9f9005698e0599d02fa73f12704f89770",
+          "hash": "f06f96a9bafb7c59f9e0746911e5c4997d205a481e6b81ecf712b1d145f82850",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/artifact.ts",
@@ -5119,42 +5136,42 @@
             {
               "in": "backup",
               "kind": "throw",
-              "line": 254
+              "line": 258
             },
             {
               "in": "tick",
               "kind": "catch",
-              "line": 287
+              "line": 288
             },
             {
               "in": "backup",
               "kind": "catch",
-              "line": 337
+              "line": 338
             },
             {
               "in": "backup",
               "kind": "catch",
-              "line": 348
+              "line": 349
             },
             {
               "in": "backup",
               "kind": "catch",
-              "line": 377
+              "line": 378
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 429
+              "line": 430
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 432
+              "line": 433
             },
             {
               "in": "tick",
               "kind": "catch",
-              "line": 459
+              "line": 460
             },
             {
               "in": "restore",
@@ -5164,50 +5181,50 @@
             {
               "in": "restore",
               "kind": "catch",
-              "line": 511
+              "line": 508
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 534
+              "line": 528
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 582
+              "line": 576
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 596
+              "line": 589
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 614
+              "line": 607
             },
             {
               "in": "restore",
               "kind": "throw",
-              "line": 632
+              "line": 622
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 650
+              "line": 640
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 697
+              "line": 684
             },
             {
               "in": "restore",
               "kind": "catch",
-              "line": 729
+              "line": 716
             }
           ],
-          "hash": "699eb549afa71ba89fce9b4e2ee841271fa82f7d732a9bbe69782064f8671e90",
+          "hash": "c2e2c01e2821c687026886e66c0d011309707257cebcdc82f1a22cbeb5978c94",
           "importsFiles": [
             "src/adapters/local/errors.ts",
             "src/contracts/index.ts",
@@ -5241,7 +5258,7 @@
             {
               "calls": [
                 {
-                  "line": 372,
+                  "line": 373,
                   "name": "buildRandomTmpPath",
                   "target": {
                     "file": "src/util/tmp-paths.ts"
@@ -5256,7 +5273,7 @@
             {
               "calls": [
                 {
-                  "line": 497,
+                  "line": 494,
                   "name": "assertContentMatch",
                   "target": {
                     "file": "src/adapters/local/errors.ts"
@@ -5271,31 +5288,21 @@
                   "via": "validateLedgerHash"
                 },
                 {
-                  "line": 640,
+                  "line": 630,
                   "name": "assertContentMatch",
                   "target": {
                     "file": "src/adapters/local/errors.ts"
                   }
                 },
                 {
-                  "line": 667,
+                  "line": 655,
                   "name": "rebuildIndex",
                   "target": {
                     "file": "src/ops/rebuild.ts"
                   }
                 },
                 {
-                  "line": 677,
-                  "name": "saveBatch",
-                  "target": null
-                },
-                {
-                  "line": 680,
-                  "name": "save",
-                  "target": null
-                },
-                {
-                  "line": 724,
+                  "line": 711,
                   "name": "buildRandomTmpPath",
                   "target": {
                     "file": "src/util/tmp-paths.ts"
@@ -5380,7 +5387,7 @@
               "line": 597
             }
           ],
-          "hash": "df6abd2e63d17bbfaa2bb3a3d395231f2c224126c2e0925b26f3a2e458219d93",
+          "hash": "82c703b7c0fd66075b32af694ae3c636a3fcbf1d3ad834206a4eed4ab2502a84",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/health.ts",
@@ -5464,15 +5471,15 @@
             {
               "in": "checkProvenanceReferencesValid",
               "kind": "catch",
-              "line": 645
+              "line": 646
             },
             {
               "in": "checkReceiptsProvenanceValid",
               "kind": "catch",
-              "line": 723
+              "line": 725
             }
           ],
-          "hash": "43360600a45e3634f5700efd752255124bd04af052bf060c8fc98015cde8a887",
+          "hash": "154f9c9ae1e064bf9759685c159916a4c2c30bf42affb50d39365f7345729e42",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/health.ts",
@@ -5519,23 +5526,6 @@
         },
         {
           "exports": [
-            "checkProvenance"
-          ],
-          "hash": "0b803055dc0512e3d7618a32b6408eda9e2b181d7946e2b1a13289ca62613ca3",
-          "importOrder": [
-            "src/contracts/index.ts",
-            "src/types/health.ts",
-            "src/ops/integrity-checks.ts"
-          ],
-          "importsFiles": [
-            "src/contracts/index.ts",
-            "src/ops/integrity-checks.ts",
-            "src/types/health.ts"
-          ],
-          "path": "src/ops/provenance-check.ts"
-        },
-        {
-          "exports": [
             "checkStale",
             "rebuildIndex"
           ],
@@ -5543,35 +5533,35 @@
             {
               "in": "tick",
               "kind": "catch",
-              "line": 122
+              "line": 100
             },
             {
               "in": "rebuildIndex",
               "kind": "catch",
-              "line": 137
+              "line": 115
             },
             {
               "in": "rebuildIndex",
               "kind": "throw",
-              "line": 173
+              "line": 151
             },
             {
               "in": "rebuildIndex",
               "kind": "catch",
-              "line": 199
+              "line": 177
             },
             {
               "in": "rebuildIndex",
               "kind": "catch",
-              "line": 225
+              "line": 203
             },
             {
               "in": "checkStale",
               "kind": "catch",
-              "line": 293
+              "line": 271
             }
           ],
-          "hash": "edf63675074f073e51676965392e3280413516faa0358588f6e153d64215896f",
+          "hash": "22a6254002c55606b38cb364e99e966510e9ce7eb77e26225acfc5aedd4e137e",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/index-record.ts",
@@ -5583,23 +5573,6 @@
             "src/types/index-record.ts"
           ],
           "path": "src/ops/rebuild.ts"
-        },
-        {
-          "exports": [
-            "checkReceipts"
-          ],
-          "hash": "cf9a032f2de7899b537bb929194feeb271da21d78900b9792c10dd12c76899c8",
-          "importOrder": [
-            "src/contracts/index.ts",
-            "src/types/health.ts",
-            "src/ops/integrity-checks.ts"
-          ],
-          "importsFiles": [
-            "src/contracts/index.ts",
-            "src/ops/integrity-checks.ts",
-            "src/types/health.ts"
-          ],
-          "path": "src/ops/receipt-check.ts"
         },
         {
           "exports": [
@@ -5912,14 +5885,6 @@
           "path": "src/policy/store-output-sanitizers.ts"
         },
         {
-          "hash": "719aaf258c2c05ceb0134e25e310ffe73940cf9d0b5fc14c6a3ac56f3af4989b",
-          "importsFiles": [
-            "src/provenance/trace-builder.ts"
-          ],
-          "path": "src/provenance/index.ts",
-          "reexportsOnly": true
-        },
-        {
           "exports": [
             "renderProvenanceLabel"
           ],
@@ -6024,14 +5989,6 @@
             "src/resolver/cluster-resolver.ts"
           ],
           "path": "src/resolver/index.ts",
-          "reexportsOnly": true
-        },
-        {
-          "hash": "33738a09474df5e0f19f01fa6e0e191371d2f793365f15547e70f6167c7c2751",
-          "importsFiles": [
-            "src/retrieval/retrieval-planner.ts"
-          ],
-          "path": "src/retrieval/index.ts",
           "reexportsOnly": true
         },
         {
@@ -6451,7 +6408,7 @@
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 164,
+      "testedBy": 165,
       "unresolvedSites": 0
     },
     {
@@ -10187,7 +10144,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "975861b2c95232f61b70f0b477b20703f546c285550c9e72b07836f59ec20cfc",
+          "hash": "903aee8549804b6ec2b825eb09193881ce0077b3e76a6ceeb883312aad620ffe",
           "importNames": [
             {
               "form": "import",
@@ -10221,8 +10178,7 @@
             "src/ops/doctor.ts",
             "src/ops/verify.ts",
             "src/ops/rebuild.ts",
-            "src/ops/provenance-check.ts",
-            "src/ops/receipt-check.ts",
+            "src/ops/integrity-checks.ts",
             "src/ops/backup.ts",
             "src/ops/health.ts"
           ],
@@ -10233,9 +10189,8 @@
             "src/ops/backup.ts",
             "src/ops/doctor.ts",
             "src/ops/health.ts",
-            "src/ops/provenance-check.ts",
+            "src/ops/integrity-checks.ts",
             "src/ops/rebuild.ts",
-            "src/ops/receipt-check.ts",
             "src/ops/verify.ts"
           ],
           "packages": [
@@ -12222,6 +12177,62 @@
           "testFramework": "vitest"
         },
         {
+          "hash": "5a4b5fa9c1b9c0ed6f0aaba8f2248bca103ebacd0a185396a98285db81ce046a",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 1,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "afterEach"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "src/adapters/ledger-integrity.ts",
+            "src/adapters/local/errors.ts",
+            "src/indexing/content-indexer.ts",
+            "src/adapters/local/index.ts",
+            "src/kernel/cluster-kernel.ts",
+            "src/ops/backup.ts",
+            "src/types/provenance-event.ts",
+            "src/types/receipt.ts",
+            "src/types/command.ts"
+          ],
+          "importsFiles": [
+            "src/adapters/ledger-integrity.ts",
+            "src/adapters/local/errors.ts",
+            "src/adapters/local/index.ts",
+            "src/indexing/content-indexer.ts",
+            "src/kernel/cluster-kernel.ts",
+            "src/ops/backup.ts",
+            "src/types/command.ts",
+            "src/types/provenance-event.ts",
+            "src/types/receipt.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "test/wave-ab-contracts-integrity.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "df5599dfd5d788d5361831c35ce8e6940d390cd164dc9263a15560779d0965f7",
           "importNames": [
             {
@@ -12600,7 +12611,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "27043828be48cdb470001b06e7e3a3785d26db5b8f340600a575f5abf5f9e548",
+          "hash": "5dc083280bb39126fb4a65f55cfbb2761359205c9b3319518d368ee204511ca9",
           "importNames": [
             {
               "form": "import",
@@ -12642,8 +12653,7 @@
             "src/dashboard/ops-model.ts",
             "src/kernel/cluster-kernel.ts",
             "src/mcp/server.ts",
-            "src/ops/provenance-check.ts",
-            "src/ops/receipt-check.ts",
+            "src/ops/integrity-checks.ts",
             "src/ops/verify.ts",
             "src/types/component-state.ts"
           ],
@@ -12717,7 +12727,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "3e860f1a35489b8290f85ec3555f67c36bf080b9ab588b469c264ee331d781fd",
+          "hash": "c0e4bb0b7742cba160dcfa802b678f0fd206a30fa51ee7f675baf6ae9016e74e",
           "importNames": [
             {
               "form": "import",
@@ -12765,9 +12775,8 @@
             "src/contracts/canonical-store.ts",
             "src/contracts/index-store.ts",
             "src/contracts/ledger-store.ts",
-            "src/ops/migrations.ts",
-            "src/ops/provenance-check.ts",
-            "src/ops/receipt-check.ts"
+            "src/ops/integrity-checks.ts",
+            "src/ops/migrations.ts"
           ],
           "packages": [
             {
@@ -13479,7 +13488,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "9e2fc244071abab9ab966cdf20dcea053a75e0261f20ed84b5264c7f8fc2480d",
+          "hash": "3b9a94aced47bfc9f928a7fb8400bca191a3a7a7332d8ef1ff40d926159003fe",
           "importNames": [
             {
               "form": "import",
@@ -13515,8 +13524,7 @@
             "src/types/receipt.ts",
             "src/types/integrity.ts",
             "src/ops/verify.ts",
-            "src/ops/provenance-check.ts",
-            "src/ops/receipt-check.ts",
+            "src/ops/integrity-checks.ts",
             "src/ops/rebuild.ts",
             "src/indexing/content-indexer.ts",
             "src/types/health.ts"
@@ -13527,9 +13535,8 @@
             "src/indexing/content-indexer.ts",
             "src/kernel/cluster-kernel.ts",
             "src/kernel/command-queue.ts",
-            "src/ops/provenance-check.ts",
+            "src/ops/integrity-checks.ts",
             "src/ops/rebuild.ts",
-            "src/ops/receipt-check.ts",
             "src/ops/verify.ts",
             "src/types/health.ts",
             "src/types/integrity.ts",
@@ -15341,12 +15348,12 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         },
         {
           "boundary": "test",
           "depth": 0,
-          "files": 171
+          "files": 172
         },
         {
           "boundary": "dashboard",
@@ -16259,6 +16266,13 @@
         {
           "job": "test",
           "matched": true,
+          "path": "test/wave-ab-contracts-integrity.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "test",
+          "matched": true,
           "path": "test/wave-b1-cidocs-regression.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -16652,7 +16666,7 @@
           }
         }
       ],
-      "runsCount": 182,
+      "runsCount": 183,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -16669,7 +16683,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 170,
+          "files": 171,
           "job": "test",
           "junit": true,
           "runner": "vitest",
@@ -16759,7 +16773,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         }
       ],
       "readers": [],
@@ -17119,7 +17133,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         }
       ],
       "readers": [],
@@ -17356,12 +17370,12 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         },
         {
           "boundary": "test",
           "depth": 0,
-          "files": 171
+          "files": 172
         },
         {
           "boundary": "dashboard",
@@ -18209,6 +18223,13 @@
         {
           "job": "release",
           "matched": true,
+          "path": "test/wave-ab-contracts-integrity.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "release",
+          "matched": true,
           "path": "test/wave-b1-cidocs-regression.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -18592,7 +18613,7 @@
           "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 172,
+      "runsCount": 173,
       "secrets": [
         "GITHUB_TOKEN"
       ],
@@ -18619,7 +18640,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 170,
+          "files": 171,
           "job": "release",
           "runner": "vitest",
           "step": "Test",
@@ -18802,7 +18823,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 102
+          "files": 99
         }
       ],
       "readers": [],
@@ -18874,7 +18895,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 86
+          "files": 87
         }
       ],
       "readers": [],
@@ -18939,7 +18960,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 79
+          "files": 80
         }
       ],
       "readers": [],
@@ -18984,7 +19005,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 79
+          "files": 80
         }
       ],
       "readers": [],
@@ -19062,8 +19083,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "0da8004d699e81b97b02cec2d2ef2466ac811d42",
-    "tracked": 464
+    "commit": "1c1c6e84887ed290519f423c66e426807361edfa",
+    "tracked": 462
   },
   "landings": [
     {
@@ -21598,6 +21619,24 @@
     {
       "readers": [
         {
+          "by": "test/wave-c1-fixup-regression.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "test/wave-c1-stores-regression.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "src/ops/integrity-checks.ts",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "test/wave-c1-stores-regression.test.ts",
           "call": "readFileSync",
           "confidence": "ast",
@@ -21610,14 +21649,8 @@
     {
       "readers": [
         {
-          "by": "test/wave-c1-fixup-regression.test.ts",
-          "call": "readFileSync",
-          "confidence": "ast",
-          "fromTests": true
-        },
-        {
-          "by": "test/wave-c1-stores-regression.test.ts",
-          "call": "readFileSync",
+          "by": "test/wave-ab-contracts-integrity.test.ts",
+          "call": "existsSync",
           "confidence": "ast",
           "fromTests": true
         }
@@ -21645,14 +21678,8 @@
     {
       "readers": [
         {
-          "by": "test/wave-c1-fixup-regression.test.ts",
-          "call": "readFileSync",
-          "confidence": "ast",
-          "fromTests": true
-        },
-        {
-          "by": "test/wave-c1-stores-regression.test.ts",
-          "call": "readFileSync",
+          "by": "test/wave-ab-contracts-integrity.test.ts",
+          "call": "existsSync",
           "confidence": "ast",
           "fromTests": true
         }
@@ -21714,6 +21741,30 @@
         }
       ],
       "target": "src/policy/redactor.ts",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "test/wave-ab-contracts-integrity.test.ts",
+          "call": "existsSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "src/provenance/index.ts",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "test/wave-ab-contracts-integrity.test.ts",
+          "call": "existsSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "src/retrieval/index.ts",
       "writers": []
     },
     {
@@ -22583,6 +22634,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 185,
+  "testFiles": 186,
   "unassigned": []
 }
