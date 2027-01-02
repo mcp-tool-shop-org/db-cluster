@@ -72,66 +72,26 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 1,
+      "added": 0,
       "assigned": 0,
-      "changed": 11,
+      "changed": 2,
       "moved": 0,
-      "parts": 3,
+      "parts": 1,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI now also runs test/wave-g8-security-a11y.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "test/wave-g8-security-a11y.test.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Release now also runs test/wave-g8-security-a11y.test.ts.",
-        "subjects": [
-          ".github/workflows/release.yml",
-          "test/wave-g8-security-a11y.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dashboard/ClusterTruthInspector.jsx is now also read by test/wave-g8-security-a11y.test.ts.",
-        "subjects": [
-          "dashboard/ClusterTruthInspector.jsx",
-          "test/wave-g8-security-a11y.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dashboard/index.html is now also read by test/wave-g8-security-a11y.test.ts.",
-        "subjects": [
-          "dashboard/index.html",
-          "test/wave-g8-security-a11y.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "dashboard/lib/state-boundary.jsx is now also read by test/wave-g8-security-a11y.test.ts.",
-        "subjects": [
-          "dashboard/lib/state-boundary.jsx",
-          "test/wave-g8-security-a11y.test.ts"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "1 file added and 11 changed content, across 3 parts.",
+        "sentence": "Nothing structural changed since 2027-01-02; 2 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "bf2babe8c322dfeb1d66d3764b6a46f7de01d47d",
-      "generatedAt": "2027-01-02T02:35:17.498Z"
+      "commit": "053d4f44c8515a95058eb9db6f8599c310ec2dbf",
+      "generatedAt": "2027-01-02T06:33:02.020Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -155,7 +115,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "053d4f44c8515a95058eb9db6f8599c310ec2dbf",
+  "commit": "0da8004d699e81b97b02cec2d2ef2466ac811d42",
   "defaultBranch": "main",
   "derived": "9 parts, mostly TypeScript (299 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
@@ -950,12 +910,12 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2027-01-02T06:33:02.020Z",
+  "generatedAt": "2027-01-02T06:49:10.855Z",
   "limits": [
     "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
     "5 writes and 18 reads use paths built at run time and are not named here.",
     "6 writes go to places this repository does not track, so they are not listed as generated.",
-    "54 writes and 137 reads go to a path their caller passes, not to this repository.",
+    "54 writes and 134 reads go to a path their caller passes, not to this repository.",
     "6 writes and 3 reads go to a temporary directory, not to this repository.",
     "2 reads go to the directory the command is run in, not to this repository.",
     "1 write goes to a temporary directory or a path its caller passes, not to this repository.",

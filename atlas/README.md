@@ -1,19 +1,14 @@
 # db-cluster: how it works
 
-Mapped at 2027-01-02 from commit 053d4f4 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 0da8004 by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, mostly TypeScript (299 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.
 
-## What changed since 2027-01-02 (bf2babe)
+## What changed since 2027-01-02 (053d4f4)
 
-- CI now also runs test/wave-g8-security-a11y.test.ts.
-- Release now also runs test/wave-g8-security-a11y.test.ts.
-- dashboard/ClusterTruthInspector.jsx is now also read by test/wave-g8-security-a11y.test.ts.
-- dashboard/index.html is now also read by test/wave-g8-security-a11y.test.ts.
-- dashboard/lib/state-boundary.jsx is now also read by test/wave-g8-security-a11y.test.ts.
-- 1 file added and 11 changed content, across 3 parts.
+Nothing structural changed since 2027-01-02; 2 files changed content.
 
 ## What comes in
 
@@ -108,7 +103,7 @@ Read those in order to follow one pull request end to end.
 - 1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.
 - 5 writes and 18 reads use paths built at run time and are not named here.
 - 6 writes go to places this repository does not track, so they are not listed as generated.
-- 54 writes and 137 reads go to a path their caller passes, not to this repository.
+- 54 writes and 134 reads go to a path their caller passes, not to this repository.
 - 6 writes and 3 reads go to a temporary directory, not to this repository.
 - 2 reads go to the directory the command is run in, not to this repository.
 - 1 write goes to a temporary directory or a path its caller passes, not to this repository.

@@ -35,7 +35,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "dashboard",
-      "qualifyingSourceCommits": 2,
+      "qualifyingSourceCommits": 3,
       "rebaseline": null
     },
     {
@@ -140,7 +140,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "src",
-      "qualifyingSourceCommits": 16,
+      "qualifyingSourceCommits": 17,
       "rebaseline": null
     },
     {
@@ -158,7 +158,7 @@
       "confidence": "full",
       "highWater": null,
       "name": "test",
-      "qualifyingSourceCommits": 33,
+      "qualifyingSourceCommits": 34,
       "rebaseline": null
     }
   ],
@@ -376,8 +376,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 16,
-        "lines": 663,
+        "commits": 17,
+        "lines": 692,
         "path": "atlas/README.md"
       },
       {
@@ -386,18 +386,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 16,
-        "lines": 3675,
+        "commits": 17,
+        "lines": 3736,
         "path": "atlas/page.json"
       },
       {
-        "commits": 16,
-        "lines": 9726,
+        "commits": 17,
+        "lines": 9817,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 16,
-        "lines": 45958,
+        "commits": 17,
+        "lines": 46329,
         "path": "atlas/structure.json"
       },
       {
@@ -406,8 +406,8 @@
         "path": "codecov.yml"
       },
       {
-        "commits": 3,
-        "lines": 228,
+        "commits": 4,
+        "lines": 257,
         "path": "dashboard/ClusterTruthInspector.jsx"
       },
       {
@@ -436,13 +436,13 @@
         "path": "dashboard/dashboard.css"
       },
       {
-        "commits": 2,
-        "lines": 77,
+        "commits": 3,
+        "lines": 80,
         "path": "dashboard/index.html"
       },
       {
-        "commits": 1,
-        "lines": 2,
+        "commits": 2,
+        "lines": 6,
         "path": "dashboard/lib/state-boundary.jsx"
       },
       {
@@ -741,8 +741,8 @@
         "path": "src/adapters/local/write-queue.ts"
       },
       {
-        "commits": 1,
-        "lines": 74,
+        "commits": 2,
+        "lines": 91,
         "path": "src/adapters/postgres/postgres-canonical-store.ts"
       },
       {
@@ -831,8 +831,13 @@
         "path": "src/integrations/repo-knowledge/ingest.ts"
       },
       {
-        "commits": 6,
-        "lines": 406,
+        "commits": 1,
+        "lines": 11,
+        "path": "src/kernel/cluster-kernel-interface.ts"
+      },
+      {
+        "commits": 7,
+        "lines": 423,
         "path": "src/kernel/cluster-kernel.ts"
       },
       {
@@ -856,8 +861,8 @@
         "path": "src/kernel/index.ts"
       },
       {
-        "commits": 3,
-        "lines": 76,
+        "commits": 4,
+        "lines": 679,
         "path": "src/kernel/policy-enforced-kernel.ts"
       },
       {
@@ -921,8 +926,8 @@
         "path": "src/ops/verify.ts"
       },
       {
-        "commits": 1,
-        "lines": 4,
+        "commits": 2,
+        "lines": 68,
         "path": "src/policy/policy-engine.ts"
       },
       {
@@ -951,8 +956,8 @@
         "path": "src/retrieval/retrieval-planner.ts"
       },
       {
-        "commits": 4,
-        "lines": 118,
+        "commits": 5,
+        "lines": 130,
         "path": "src/sdk/cluster-sdk.ts"
       },
       {
@@ -1101,8 +1106,8 @@
         "path": "test/coverage-adapters-local-ledger.test.ts"
       },
       {
-        "commits": 4,
-        "lines": 1017,
+        "commits": 5,
+        "lines": 1043,
         "path": "test/coverage-adapters-postgres-store.test.ts"
       },
       {
@@ -1356,8 +1361,8 @@
         "path": "test/phase9-proof.test.ts"
       },
       {
-        "commits": 3,
-        "lines": 994,
+        "commits": 4,
+        "lines": 1012,
         "path": "test/policy-kernel-scoping.test.ts"
       },
       {
@@ -1497,6 +1502,11 @@
       },
       {
         "commits": 1,
+        "lines": 769,
+        "path": "test/wave-g8-security-a11y.test.ts"
+      },
+      {
+        "commits": 1,
         "lines": 27,
         "path": "test/wave-s2a1-contracts-regression.test.ts"
       },
@@ -1576,9 +1586,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2027-01-02T06:33:02.020Z",
+  "generatedAt": "2027-01-02T06:49:10.855Z",
   "generatedFrom": {
-    "commit": "053d4f44c8515a95058eb9db6f8599c310ec2dbf"
+    "commit": "0da8004d699e81b97b02cec2d2ef2466ac811d42"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -1592,43 +1602,43 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 12,
-      "shared": 12,
+      "either": 13,
+      "shared": 13,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 12,
-      "shared": 12,
+      "either": 13,
+      "shared": 13,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 12,
-      "shared": 12,
+      "either": 13,
+      "shared": 13,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 12,
-      "shared": 12,
+      "either": 13,
+      "shared": 13,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 12,
-      "shared": 12,
+      "either": 13,
+      "shared": 13,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 12,
-      "shared": 12,
+      "either": 13,
+      "shared": 13,
       "strength": 1
     },
     {
@@ -1691,16 +1701,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2027-01-01T21:41:12-05:00",
+    "headDate": "2027-01-02T01:39:04-05:00",
     "inScopeFiles": 469,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 87,
+    "qualifyingCommits": 88,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-06T02:41:12.000Z",
+    "since": "2026-07-06T06:39:04.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

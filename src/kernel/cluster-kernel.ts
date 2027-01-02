@@ -39,7 +39,7 @@ import { redactErrorMessage } from '../policy/redactor.js';
 import { CommandQueue } from './command-queue.js';
 import { RetrievalPlanner } from '../retrieval/retrieval-planner.js';
 import { TraceBuilder } from '../provenance/trace-builder.js';
-import { ClusterResolver, type ResolvedObject } from '../resolver/cluster-resolver.js';
+import { resolveFromStores, type ResolvedObject } from '../resolver/cluster-resolver.js';
 import type { ClusterKernelInterface } from './cluster-kernel-interface.js';
 import { mapConcurrent } from '../util/concurrency.js';
 
@@ -2366,8 +2366,7 @@ export class ClusterKernel implements ClusterKernelInterface {
      *   const resolved = await kernel.resolveObject('cluster://canonical/ent-1');
      */
     async resolveObject(uri: string): Promise<ResolvedObject> {
-        const resolver = new ClusterResolver(this.stores);
-        return resolver.resolve(uri);
+        return resolveFromStores(this.stores, uri);
     }
 }
 
