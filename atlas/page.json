@@ -76,65 +76,60 @@
       "assigned": 0,
       "changed": 11,
       "moved": 0,
-      "parts": 5,
+      "parts": 3,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "door",
-        "sentence": "CI now also runs test/stitch-wf-db-cluster-health.test.ts.",
+        "sentence": "CI now also runs test/wave-g8-security-a11y.test.ts.",
         "subjects": [
           ".github/workflows/ci.yml",
-          "test/stitch-wf-db-cluster-health.test.ts"
+          "test/wave-g8-security-a11y.test.ts"
         ]
       },
       {
         "kind": "door",
-        "sentence": "Release now also runs test/stitch-wf-db-cluster-health.test.ts.",
+        "sentence": "Release now also runs test/wave-g8-security-a11y.test.ts.",
         "subjects": [
           ".github/workflows/release.yml",
-          "test/stitch-wf-db-cluster-health.test.ts"
+          "test/wave-g8-security-a11y.test.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "dashboard/ClusterTruthInspector.jsx is now also read by test/stitch-wf-db-cluster-health.test.ts.",
+        "sentence": "dashboard/ClusterTruthInspector.jsx is now also read by test/wave-g8-security-a11y.test.ts.",
         "subjects": [
           "dashboard/ClusterTruthInspector.jsx",
-          "test/stitch-wf-db-cluster-health.test.ts"
+          "test/wave-g8-security-a11y.test.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "dashboard/index.html is now also read by test/stitch-wf-db-cluster-health.test.ts.",
+        "sentence": "dashboard/index.html is now also read by test/wave-g8-security-a11y.test.ts.",
         "subjects": [
           "dashboard/index.html",
-          "test/stitch-wf-db-cluster-health.test.ts"
+          "test/wave-g8-security-a11y.test.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "site/src/components/Search.astro is now read by test/stitch-wf-db-cluster-health.test.ts.",
+        "sentence": "dashboard/lib/state-boundary.jsx is now also read by test/wave-g8-security-a11y.test.ts.",
         "subjects": [
-          "site/src/components/Search.astro",
-          "test/stitch-wf-db-cluster-health.test.ts"
+          "dashboard/lib/state-boundary.jsx",
+          "test/wave-g8-security-a11y.test.ts"
         ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 1 more new writer or reader of a place.",
-        "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "1 file added and 11 changed content, across 5 parts.",
+        "sentence": "1 file added and 11 changed content, across 3 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "279af336b96bb034f1a0defbbd703f57be709f16",
-      "generatedAt": "2026-12-30T01:19:40.170Z"
+      "commit": "bf2babe8c322dfeb1d66d3764b6a46f7de01d47d",
+      "generatedAt": "2027-01-02T02:35:17.498Z"
     },
     "unchanged": false
   },
@@ -160,9 +155,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "bf2babe8c322dfeb1d66d3764b6a46f7de01d47d",
+  "commit": "053d4f44c8515a95058eb9db6f8599c310ec2dbf",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly TypeScript (298 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
+  "derived": "9 parts, mostly TypeScript (299 files), JavaScript (22), Astro (3), CSS (3) and HTML (1). Work enters through 10 doors; the busiest is CI, which reaches 6 parts. It publishes to npm and a container image. It deploys a site to GitHub Pages. People run db-cluster and db-cluster-mcp. People import @mcptoolshop/db-cluster.",
   "doors": [
     {
       "builds": [
@@ -222,7 +217,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 170
+          "files": 171
         },
         {
           "boundary": "dashboard",
@@ -365,6 +360,7 @@
         "test/wave-c1-tests-exit-codes.test.ts",
         "test/wave-c1-tests-jsdoc-examples.test.ts",
         "test/wave-c1-tests-mcp-envelope.test.ts",
+        "test/wave-g8-security-a11y.test.ts",
         "test/wave-phase-10-cli-color.test.ts",
         "test/wave-s2a1-contracts-regression.test.ts",
         "test/wave-s2a1-fixup-ops-regression.test.ts",
@@ -404,8 +400,8 @@
         "test/wave6-policy-proof.test.ts",
         "test/wave6-proof.test.ts"
       ],
-      "runsCount": 172,
-      "runsMore": 169,
+      "runsCount": 173,
+      "runsMore": 170,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -445,7 +441,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 170
+          "files": 171
         },
         {
           "boundary": "dashboard",
@@ -590,6 +586,7 @@
         "test/wave-c1-tests-exit-codes.test.ts",
         "test/wave-c1-tests-jsdoc-examples.test.ts",
         "test/wave-c1-tests-mcp-envelope.test.ts",
+        "test/wave-g8-security-a11y.test.ts",
         "test/wave-phase-10-cli-color.test.ts",
         "test/wave-s2a1-contracts-regression.test.ts",
         "test/wave-s2a1-fixup-ops-regression.test.ts",
@@ -629,8 +626,8 @@
         "test/wave6-policy-proof.test.ts",
         "test/wave6-proof.test.ts"
       ],
-      "runsCount": 169,
-      "runsMore": 166,
+      "runsCount": 170,
+      "runsMore": 167,
       "sends": [
         "publishes to npm",
         "creates a GitHub release"
@@ -953,12 +950,12 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2027-01-02T02:35:17.498Z",
+  "generatedAt": "2027-01-02T06:33:02.020Z",
   "limits": [
     "1 import could not be resolved: `test/wave-a3-surface-regression.test.ts` imports a path built at run time.",
     "5 writes and 18 reads use paths built at run time and are not named here.",
     "6 writes go to places this repository does not track, so they are not listed as generated.",
-    "54 writes and 136 reads go to a path their caller passes, not to this repository.",
+    "54 writes and 137 reads go to a path their caller passes, not to this repository.",
     "6 writes and 3 reads go to a temporary directory, not to this repository.",
     "2 reads go to the directory the command is run in, not to this repository.",
     "1 write goes to a temporary directory or a path its caller passes, not to this repository.",
@@ -990,12 +987,12 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 184,
+  "testFiles": 185,
   "testedBy": {
     "dashboard": 3,
     "examples": 0,
     "scripts": 19,
-    "src": 163
+    "src": 164
   },
   "testedCodeParts": 4,
   "unnamedWrites": 5,

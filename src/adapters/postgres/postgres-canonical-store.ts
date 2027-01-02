@@ -24,6 +24,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { Entity } from '../../types/entity.js';
 import type { CanonicalStore, EntityFilter } from '../../contracts/canonical-store.js';
+import { assertContentMatch } from '../local/errors.js';
 import { CANONICAL_TABLE } from './schema.js';
 
 /** Column list shared by every SELECT/INSERT … RETURNING so the row shape
@@ -209,6 +210,22 @@ export class PostgresCanonicalStore implements CanonicalStore {
                 `version=${version} but the conflicting row could not be read back.`,
             );
         }
+        const incoming: Entity = {
+            id: entity.id,
+            kind: entity.kind,
+            name: entity.name,
+            attributes: entity.attributes,
+            version,
+            owner: 'canonical',
+            createdAt: entity.createdAt,
+            updatedAt: entity.updatedAt,
+        };
+        assertContentMatch(
+            'canonical',
+            `${entity.id}@${version}`,
+            existing as unknown as Record<string, unknown>,
+            incoming as unknown as Record<string, unknown>,
+        );
         return existing;
     }
 

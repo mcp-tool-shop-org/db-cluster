@@ -241,31 +241,69 @@ export function explainPolicyDecision(decision: PolicyDecision): string {
 // ─── Visibility check ──────────────────────────────────────────────────────
 
 /**
+ * Find the first visibility rule matching a resource, enforcing store, URI,
+ * and entity-kind constraints.
+ *
+ * When `scope.kinds` is specified and `entityKind` is omitted:
+ * - For hiding rules (`existenceVisible: false`), `treatMissingKindAsMatchForHide`
+ *   controls whether to fail closed (match conservatively).
+ * - For disclosing rules (`existenceVisible: true`), a missing `entityKind`
+ *   never matches (fail closed — never grant visibility without kind proof).
+ */
+export function matchVisibilityRule(
+    resourceUri: string | undefined,
+    ownerStore: string | undefined,
+    visibilityRules: VisibilityRule[],
+    entityKind?: string,
+    options?: { conservativeHideOnMissingKind?: boolean },
+): VisibilityRule | undefined {
+    if (!resourceUri && !ownerStore) {
+        return undefined;
+    }
+    const conservativeHide = options?.conservativeHideOnMissingKind ?? false;
+    for (const rule of visibilityRules) {
+        if (scopeMatchesResource(rule.scope, resourceUri, ownerStore, entityKind, rule.existenceVisible, conservativeHide)) {
+            return rule;
+        }
+    }
+    return undefined;
+}
+
+/**
  * Determine whether a denied object's existence should be disclosed.
  */
 export function checkVisibility(
     resourceUri: string | undefined,
     ownerStore: string | undefined,
     visibilityRules: VisibilityRule[],
+    entityKind?: string,
 ): { existenceVisible: boolean; emitPlaceholder: boolean } {
     if (!resourceUri && !ownerStore) {
         return { existenceVisible: false, emitPlaceholder: false };
     }
 
-    for (const rule of visibilityRules) {
-        if (scopeMatchesResource(rule.scope, resourceUri, ownerStore)) {
-            return {
-                existenceVisible: rule.existenceVisible,
-                emitPlaceholder: rule.emitPlaceholder,
-            };
-        }
+    const matched = matchVisibilityRule(resourceUri, ownerStore, visibilityRules, entityKind, {
+        conservativeHideOnMissingKind: true,
+    });
+    if (matched) {
+        return {
+            existenceVisible: matched.existenceVisible,
+            emitPlaceholder: matched.emitPlaceholder,
+        };
     }
 
     // Default: existence hidden, no placeholder
     return { existenceVisible: false, emitPlaceholder: false };
 }
 
-function scopeMatchesResource(scope: Scope, resourceUri: string | undefined, ownerStore: string | undefined): boolean {
+function scopeMatchesResource(
+    scope: Scope,
+    resourceUri: string | undefined,
+    ownerStore: string | undefined,
+    entityKind?: string,
+    existenceVisible?: boolean,
+    conservativeHideOnMissingKind = true,
+): boolean {
     // Check store match
     if (ownerStore) {
         const stores: readonly string[] = scope.stores;
@@ -276,6 +314,16 @@ function scopeMatchesResource(scope: Scope, resourceUri: string | undefined, own
     // Check URI match
     if (resourceUri && scope.uris && scope.uris.length > 0) {
         if (!scope.uris.some((u) => resourceUri.startsWith(u))) {
+            return false;
+        }
+    }
+    // Check kind match (enforce scope.kinds instead of ignoring it)
+    if (scope.kinds && scope.kinds.length > 0) {
+        if (entityKind !== undefined) {
+            if (!scope.kinds.includes(entityKind)) {
+                return false;
+            }
+        } else if (existenceVisible === true || !conservativeHideOnMissingKind) {
             return false;
         }
     }

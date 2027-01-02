@@ -66,20 +66,20 @@
             {
               "in": "ProposeMutationPanel",
               "kind": "catch",
-              "line": 513
+              "line": 516
             },
             {
               "in": "tryPayload",
               "kind": "catch",
-              "line": 600
+              "line": 603
             },
             {
               "in": "ClusterTruthInspector",
               "kind": "catch",
-              "line": 725
+              "line": 744
             }
           ],
-          "hash": "87abd476b2f35e721c54ee6d34a646a6ddd58258586b30e5f970e9c775240664",
+          "hash": "5b8ce2f40ac475149864f3075295041fec6833dcb1499bf7fcacebdd4e9fc30a",
           "path": "dashboard/ClusterTruthInspector.jsx"
         },
         {
@@ -107,7 +107,7 @@
           "path": "dashboard/demo-data.js"
         },
         {
-          "hash": "008eede474a42000e462d4e15c95e8357e2cc4a3c10dc7405fc021ae354aa9fc",
+          "hash": "97ad131c10cdb534c5d7cccf59eeebb1247bdf29a183b0f6ee4de9a9e4c5ca9f",
           "path": "dashboard/index.html"
         },
         {
@@ -125,7 +125,7 @@
           "path": "dashboard/lib/apply-redaction.js"
         },
         {
-          "hash": "439e5b88f5ecd0abcdab334f63964fdc356a8a0cfb6e4d7da5b7efe42f8631d2",
+          "hash": "d09ef951a4f6a3533f1e710e8c3550e9b3381b82ea19097b5a241a027191c9f1",
           "path": "dashboard/lib/state-boundary.jsx"
         },
         {
@@ -2624,15 +2624,15 @@
             {
               "in": "update",
               "kind": "throw",
-              "line": 147
+              "line": 148
             },
             {
               "in": "importSnapshot",
               "kind": "throw",
-              "line": 207
+              "line": 208
             }
           ],
-          "hash": "447a709e42acfcb7eb8ff59961c85883bdc87c5f6a058a190a23494fa223eb2e",
+          "hash": "16a2c315412d7f45185705625b847b04dd8976b2df7e9d73b85daa59fe76222d",
           "importNames": [
             {
               "form": "import",
@@ -2651,11 +2651,13 @@
           "importOrder": [
             "src/types/entity.ts",
             "src/contracts/canonical-store.ts",
+            "src/adapters/local/errors.ts",
             "src/adapters/postgres/schema.ts",
             "src/adapters/postgres/migrations/001_create_canonical_entities.ts",
             "src/adapters/postgres/migrations/002_add_entity_version.ts"
           ],
           "importsFiles": [
+            "src/adapters/local/errors.ts",
             "src/adapters/postgres/migrations/001_create_canonical_entities.ts",
             "src/adapters/postgres/migrations/002_add_entity_version.ts",
             "src/adapters/postgres/schema.ts",
@@ -3732,7 +3734,7 @@
           "path": "src/integrations/repo-knowledge/update-workflow.ts"
         },
         {
-          "hash": "06eac2aa515b4321a4953eccde84263a1d0a5ac9443145bee66b7544490f9222",
+          "hash": "e35722f6b8216d13b21ca291708a5dc4b4464d70e44748528d13daf5e4967928",
           "importsFiles": [
             "src/kernel/cluster-kernel.ts"
           ],
@@ -3743,245 +3745,245 @@
             {
               "in": "getStagingDir",
               "kind": "throw",
-              "line": 286
+              "line": 287
             },
             {
               "in": "getStagingDir",
               "kind": "catch",
-              "line": 302
+              "line": 303
             },
             {
               "in": "sweepStagingOrphans",
               "kind": "catch",
-              "line": 324
+              "line": 325
             },
             {
               "in": "sweepStagingOrphans",
               "kind": "catch",
-              "line": 333
+              "line": 334
             },
             {
               "in": "sweepStagingOrphans",
               "kind": "catch",
-              "line": 339
+              "line": 340
             },
             {
               "in": "deleteStagingFile",
               "kind": "catch",
-              "line": 391
+              "line": 392
             },
             {
               "in": "recordOrphanMutation",
               "kind": "catch",
-              "line": 454
+              "line": 455
             },
             {
               "in": "recordOrphanMutation",
               "kind": "catch",
-              "line": 480
+              "line": 481
             },
             {
               "in": "ingestArtifact",
               "kind": "catch",
-              "line": 587
+              "line": 588
             },
             {
               "in": "ingestArtifact",
               "kind": "throw",
-              "line": 594
+              "line": 595
             },
             {
               "in": "createEntity",
               "kind": "catch",
-              "line": 679
+              "line": 680
             },
             {
               "in": "createEntity",
               "kind": "throw",
-              "line": 687
+              "line": 688
             },
             {
               "in": "linkEvidence",
               "kind": "throw",
-              "line": 722
+              "line": 723
             },
             {
               "in": "linkEvidence",
               "kind": "throw",
-              "line": 725
+              "line": 726
             },
             {
               "in": "linkEvidence",
               "kind": "catch",
-              "line": 778
+              "line": 779
             },
             {
               "in": "linkEvidence",
               "kind": "throw",
-              "line": 786
+              "line": 787
             },
             {
               "in": "inspectEntity",
               "kind": "throw",
-              "line": 885
+              "line": 886
             },
             {
               "in": "proposeMutation",
               "kind": "throw",
-              "line": 1007
+              "line": 1008
             },
             {
               "in": "proposeMutation",
               "kind": "throw",
-              "line": 1019
+              "line": 1020
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1104
+              "line": 1105
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1118
+              "line": 1119
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1121
+              "line": 1122
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1125
+              "line": 1126
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1129
+              "line": 1130
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1257
+              "line": 1258
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1261
+              "line": 1262
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1268
+              "line": 1269
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1280
+              "line": 1281
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1329
+              "line": 1330
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1332
+              "line": 1333
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1366
+              "line": 1367
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1419
+              "line": 1420
             },
             {
               "in": "#commitMutationLocked",
               "kind": "catch",
-              "line": 1428
+              "line": 1429
             },
             {
               "in": "#commitMutationLocked",
               "kind": "throw",
-              "line": 1437
+              "line": 1438
             },
             {
               "in": "validateMutation",
               "kind": "throw",
-              "line": 1499
+              "line": 1500
             },
             {
               "in": "validateMutation",
               "kind": "throw",
-              "line": 1501
+              "line": 1502
             },
             {
               "in": "validateMutation",
               "kind": "catch",
-              "line": 1508
+              "line": 1509
             },
             {
               "in": "validateMutation",
               "kind": "throw",
-              "line": 1512
+              "line": 1513
             },
             {
               "in": "approveMutation",
               "kind": "throw",
-              "line": 1535
+              "line": 1536
             },
             {
               "in": "rejectMutation",
               "kind": "throw",
-              "line": 1575
+              "line": 1576
             },
             {
               "in": "#compensateMutationLocked",
               "kind": "throw",
-              "line": 1650
+              "line": 1651
             },
             {
               "in": "#compensateMutationLocked",
               "kind": "throw",
-              "line": 1653
+              "line": 1654
             },
             {
               "in": "#compensateMutationLocked",
               "kind": "catch",
-              "line": 1714
+              "line": 1715
             },
             {
               "in": "#compensateMutationLocked",
               "kind": "throw",
-              "line": 1729
+              "line": 1730
             },
             {
               "in": "inspectCommand",
               "kind": "throw",
-              "line": 1746
+              "line": 1747
             },
             {
               "in": "rebuildIndex",
               "kind": "catch",
-              "line": 1860
+              "line": 1861
             },
             {
               "in": "rebuildIndex",
               "kind": "throw",
-              "line": 1867
+              "line": 1868
             },
             {
               "in": "explainIndex",
               "kind": "throw",
-              "line": 1939
+              "line": 1940
             }
           ],
-          "hash": "1f7da0675a45488892aad44460b4440cfe626a1592640c7bc6177749407c5f41",
+          "hash": "ded399798b6c346ddfc192c8af5d93b473bec972e4333c72ba2702aa624a2017",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/entity.ts",
@@ -4000,6 +4002,7 @@
             "src/kernel/command-queue.ts",
             "src/retrieval/retrieval-planner.ts",
             "src/provenance/trace-builder.ts",
+            "src/resolver/cluster-resolver.ts",
             "src/kernel/cluster-kernel-interface.ts",
             "src/util/concurrency.ts"
           ],
@@ -4013,6 +4016,7 @@
             "src/kernel/receipts.ts",
             "src/policy/redactor.ts",
             "src/provenance/trace-builder.ts",
+            "src/resolver/cluster-resolver.ts",
             "src/retrieval/retrieval-planner.ts",
             "src/types/artifact.ts",
             "src/types/command.ts",
@@ -4206,70 +4210,130 @@
             {
               "in": "enforce",
               "kind": "throw",
-              "line": 200
+              "line": 202
             },
             {
               "in": "assertOwnerStore",
               "kind": "throw",
-              "line": 223
+              "line": 225
+            },
+            {
+              "in": "#assertWriteApproval",
+              "kind": "throw",
+              "line": 269
             },
             {
               "in": "inspectEntity",
               "kind": "catch",
-              "line": 347
+              "line": 392
             },
             {
               "in": "inspectEntity",
               "kind": "throw",
-              "line": 353
+              "line": 398
             },
             {
               "in": "inspectEntity",
               "kind": "throw",
-              "line": 365
+              "line": 410
             },
             {
               "in": "getEntityVersion",
               "kind": "throw",
-              "line": 436
+              "line": 481
             },
             {
               "in": "commitMutation",
               "kind": "catch",
-              "line": 941
+              "line": 992
             },
             {
               "in": "commitMutation",
               "kind": "throw",
-              "line": 949
+              "line": 1000
             },
             {
               "in": "compensateMutation",
               "kind": "catch",
-              "line": 991
+              "line": 1031
             },
             {
               "in": "compensateMutation",
               "kind": "throw",
-              "line": 996
+              "line": 1036
             },
             {
               "in": "inspectCommand",
               "kind": "catch",
-              "line": 1040
+              "line": 1095
             },
             {
               "in": "inspectCommand",
               "kind": "throw",
-              "line": 1042
+              "line": 1097
             },
             {
               "in": "inspectCommand",
               "kind": "throw",
-              "line": 1054
+              "line": 1109
+            },
+            {
+              "in": "resolveObject",
+              "kind": "catch",
+              "line": 1345
+            },
+            {
+              "in": "resolveObject",
+              "kind": "throw",
+              "line": 1347
+            },
+            {
+              "in": "resolveObject",
+              "kind": "throw",
+              "line": 1359
+            },
+            {
+              "in": "resolveObject",
+              "kind": "throw",
+              "line": 1374
+            },
+            {
+              "in": "resolveObject",
+              "kind": "throw",
+              "line": 1386
+            },
+            {
+              "in": "resolveObject",
+              "kind": "throw",
+              "line": 1407
+            },
+            {
+              "in": "resolveObject",
+              "kind": "throw",
+              "line": 1419
+            },
+            {
+              "in": "traceProvenance",
+              "kind": "catch",
+              "line": 1495
+            },
+            {
+              "in": "traceProvenance",
+              "kind": "throw",
+              "line": 1501
+            },
+            {
+              "in": "traceProvenance",
+              "kind": "throw",
+              "line": 1530
+            },
+            {
+              "in": "traceBundle",
+              "kind": "throw",
+              "line": 1571
             }
           ],
-          "hash": "1370dc0ec0eaeba899da9db3eb1ef2c60db5c808434573c05d10be00f670d7ab",
+          "hash": "7825bd01fc9330c581266317f7ce04eb09f2e7a23a437311f9ad37fef237fc75",
           "importOrder": [
             "src/contracts/index.ts",
             "src/types/policy.ts",
@@ -4282,6 +4346,8 @@
             "src/types/receipt.ts",
             "src/types/command.ts",
             "src/policy/policy-engine.ts",
+            "src/uri/cluster-uri.ts",
+            "src/resolver/cluster-resolver.ts",
             "src/policy/redactor.ts",
             "src/provenance/trace-builder.ts",
             "src/kernel/cluster-kernel.ts",
@@ -4296,6 +4362,7 @@
             "src/policy/policy-engine.ts",
             "src/policy/redactor.ts",
             "src/provenance/trace-builder.ts",
+            "src/resolver/cluster-resolver.ts",
             "src/types/artifact.ts",
             "src/types/command.ts",
             "src/types/entity.ts",
@@ -4304,7 +4371,8 @@
             "src/types/policy.ts",
             "src/types/provenance-event.ts",
             "src/types/provenance-graph.ts",
-            "src/types/receipt.ts"
+            "src/types/receipt.ts",
+            "src/uri/cluster-uri.ts"
           ],
           "path": "src/kernel/policy-enforced-kernel.ts"
         },
@@ -5633,6 +5701,7 @@
             "evaluatePolicy",
             "explainPolicyDecision",
             "matchPolicy",
+            "matchVisibilityRule",
             "sortPoliciesByPriority"
           ],
           "failurePaths": [
@@ -5642,7 +5711,7 @@
               "line": 190
             }
           ],
-          "hash": "b33eb88e3497a88e82d6e7c72e4a1d0d646a4758bdd76ca2841fcc298a52dd6f",
+          "hash": "885856f846cf321e604313ec981495d3f0dfe8bff1f8dc45560c8e16acbd4912",
           "importsFiles": [
             "src/types/policy.ts",
             "src/uri/cluster-uri.ts"
@@ -6002,10 +6071,15 @@
             {
               "in": "getReceipt",
               "kind": "catch",
-              "line": 781
+              "line": 784
+            },
+            {
+              "in": "getReceipt",
+              "kind": "throw",
+              "line": 786
             }
           ],
-          "hash": "c4f83432e2e7b8135a2582b511461d504212cba366e0695da45053cdb424dd50",
+          "hash": "955fbc63ae397a2a4fe7e6dcc5c66720e590178c0bcf170897142ed2850dc28c",
           "importNames": [
             {
               "form": "import",
@@ -6346,7 +6420,7 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 118,
+          "reads": 119,
           "where": [
             "caller"
           ],
@@ -6368,13 +6442,13 @@
           "writes": 0
         }
       ],
-      "outsideReads": 120,
+      "outsideReads": 121,
       "outsideWrites": 51,
       "role": "code",
       "testRunners": [
         "vitest"
       ],
-      "testedBy": 163,
+      "testedBy": 164,
       "unresolvedSites": 0
     },
     {
@@ -7045,7 +7119,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "f91b70725fbe216736c97e598a0fbd44c8d1faba9ed4f9cf7ef978b6c33db3ba",
+          "hash": "3227d6f870d202fce5c6145d71be71efe5d5b3c62a923197eb8fd5e7dea4164f",
           "importNames": [
             {
               "form": "import",
@@ -7082,7 +7156,14 @@
               "typeOnly": true
             }
           ],
+          "importOrder": [
+            "src/adapters/postgres/postgres-canonical-store.ts",
+            "src/adapters/local/errors.ts",
+            "src/adapters/postgres/schema.ts",
+            "src/types/entity.ts"
+          ],
           "importsFiles": [
+            "src/adapters/local/errors.ts",
             "src/adapters/postgres/postgres-canonical-store.ts",
             "src/adapters/postgres/schema.ts",
             "src/types/entity.ts"
@@ -10199,7 +10280,7 @@
           "testFramework": "vitest"
         },
         {
-          "hash": "b92b1ef2270578bac10c9882490c9c9a5f940af180ea6342d639f70672ad0969",
+          "hash": "f3943955471366836dc59b1b07be9799188de767af2d965b32695f829ee710e5",
           "importNames": [
             {
               "form": "import",
@@ -13018,6 +13099,82 @@
           "testFramework": "vitest"
         },
         {
+          "hash": "dcbf6d3274fa5d43564c11fea1e892027f0d0a82920f7f9dc3e2d0c8ad149a30",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 14,
+              "names": [
+                {
+                  "name": "describe"
+                },
+                {
+                  "name": "it"
+                },
+                {
+                  "name": "expect"
+                },
+                {
+                  "name": "afterEach"
+                }
+              ],
+              "purl": "pkg:npm/vitest",
+              "specifier": "vitest",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "src/adapters/local/index.ts",
+            "src/kernel/cluster-kernel.ts",
+            "src/kernel/errors.ts",
+            "src/kernel/policy-enforced-kernel.ts",
+            "src/kernel/provenance.ts",
+            "src/policy/policy-engine.ts",
+            "src/policy/default-policies.ts",
+            "src/policy/redactor.ts",
+            "src/resolver/cluster-resolver.ts",
+            "src/sdk/cluster-sdk.ts",
+            "src/contracts/index.ts",
+            "src/types/artifact.ts",
+            "src/types/entity.ts",
+            "src/types/index-record.ts",
+            "src/types/provenance-event.ts",
+            "src/types/receipt.ts",
+            "src/types/policy.ts"
+          ],
+          "importsFiles": [
+            "src/adapters/local/index.ts",
+            "src/contracts/index.ts",
+            "src/kernel/cluster-kernel.ts",
+            "src/kernel/errors.ts",
+            "src/kernel/policy-enforced-kernel.ts",
+            "src/kernel/provenance.ts",
+            "src/policy/default-policies.ts",
+            "src/policy/policy-engine.ts",
+            "src/policy/redactor.ts",
+            "src/resolver/cluster-resolver.ts",
+            "src/sdk/cluster-sdk.ts",
+            "src/types/artifact.ts",
+            "src/types/entity.ts",
+            "src/types/index-record.ts",
+            "src/types/policy.ts",
+            "src/types/provenance-event.ts",
+            "src/types/receipt.ts"
+          ],
+          "names": [
+            "dashboard/ClusterTruthInspector.jsx",
+            "dashboard/lib/state-boundary.jsx"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/vitest"
+            }
+          ],
+          "path": "test/wave-g8-security-a11y.test.ts",
+          "testFramework": "vitest"
+        },
+        {
           "hash": "beefba797c5ab395acfc35524f7b89c1319108604e98e6f6a24dd3a329ce24a7",
           "importNames": [
             {
@@ -15186,7 +15343,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 170
+          "files": 171
         },
         {
           "boundary": "dashboard",
@@ -16211,6 +16368,13 @@
         {
           "job": "test",
           "matched": true,
+          "path": "test/wave-g8-security-a11y.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "test",
+          "matched": true,
           "path": "test/wave-phase-10-cli-color.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -16485,7 +16649,7 @@
           }
         }
       ],
-      "runsCount": 181,
+      "runsCount": 182,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -16502,7 +16666,7 @@
         {
           "config": "vitest.config.ts",
           "coverage": true,
-          "files": 169,
+          "files": 170,
           "job": "test",
           "junit": true,
           "runner": "vitest",
@@ -17194,7 +17358,7 @@
         {
           "boundary": "test",
           "depth": 0,
-          "files": 170
+          "files": 171
         },
         {
           "boundary": "dashboard",
@@ -18154,6 +18318,13 @@
         {
           "job": "release",
           "matched": true,
+          "path": "test/wave-g8-security-a11y.test.ts",
+          "runKind": "executes",
+          "via": "vitest vitest.config.ts"
+        },
+        {
+          "job": "release",
+          "matched": true,
           "path": "test/wave-phase-10-cli-color.test.ts",
           "runKind": "executes",
           "via": "vitest vitest.config.ts"
@@ -18418,7 +18589,7 @@
           "via": "vitest vitest.config.ts"
         }
       ],
-      "runsCount": 171,
+      "runsCount": 172,
       "secrets": [
         "GITHUB_TOKEN"
       ],
@@ -18445,7 +18616,7 @@
       "tests": [
         {
           "config": "vitest.config.ts",
-          "files": 169,
+          "files": 170,
           "job": "release",
           "runner": "vitest",
           "step": "Test",
@@ -18888,8 +19059,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "bf2babe8c322dfeb1d66d3764b6a46f7de01d47d",
-    "tracked": 463
+    "commit": "053d4f44c8515a95058eb9db6f8599c310ec2dbf",
+    "tracked": 464
   },
   "landings": [
     {
@@ -19186,6 +19357,12 @@
           "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "test/wave-g8-security-a11y.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "dashboard/ClusterTruthInspector.jsx",
@@ -19455,6 +19632,12 @@
           "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true
+        },
+        {
+          "by": "test/wave-g8-security-a11y.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "dashboard/index.html",
@@ -19514,6 +19697,12 @@
         },
         {
           "by": "test/wave-c1-tests-dashboard-render.test.ts",
+          "call": "readFileSync",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "test/wave-g8-security-a11y.test.ts",
           "call": "readFileSync",
           "confidence": "ast",
           "fromTests": true
@@ -22391,6 +22580,6 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 184,
+  "testFiles": 185,
   "unassigned": []
 }

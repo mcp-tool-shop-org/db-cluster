@@ -1,5 +1,5 @@
 import { ClusterKernel } from '../kernel/cluster-kernel.js';
-import { ClusterResolver } from '../resolver/index.js';
+import { ClusterResolver, ResolveError } from '../resolver/index.js';
 import type { Pool } from 'pg';
 import { createCluster } from '../adapters/factory.js';
 import type { ClusterConfig } from '../adapters/factory.js';
@@ -76,6 +76,7 @@ type KernelLike = Pick<
     | 'listArtifactVersions'
     | 'listCommands'
     | 'traceProvenance'
+    | 'resolveObject'
 >;
 
 export interface PolicyExplainInput {
@@ -482,7 +483,9 @@ export class ClusterSDK {
      *         no object with that id.
      */
     async resolve(uri: string): Promise<SanitizedResolvedObject> {
-        const resolved = await this.resolver.resolve(uri);
+        const resolved = this.policyEnforced
+            ? await this.kernel.resolveObject(uri)
+            : await this.resolver.resolve(uri);
         return sanitizeResolvedObject(resolved);
     }
 
@@ -778,8 +781,9 @@ export class ClusterSDK {
             const resolved = await this.resolve(`cluster://receipt/${id}`);
             if (resolved.store !== 'receipt' || !resolved.object) return null;
             return resolved.object as Receipt;
-        } catch {
-            return null;
+        } catch (err) {
+            if (err instanceof ResolveError) return null;
+            throw err;
         }
     }
 

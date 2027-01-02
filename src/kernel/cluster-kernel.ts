@@ -39,6 +39,7 @@ import { redactErrorMessage } from '../policy/redactor.js';
 import { CommandQueue } from './command-queue.js';
 import { RetrievalPlanner } from '../retrieval/retrieval-planner.js';
 import { TraceBuilder } from '../provenance/trace-builder.js';
+import { ClusterResolver, type ResolvedObject } from '../resolver/cluster-resolver.js';
 import type { ClusterKernelInterface } from './cluster-kernel-interface.js';
 import { mapConcurrent } from '../util/concurrency.js';
 
@@ -2351,6 +2352,22 @@ export class ClusterKernel implements ClusterKernelInterface {
         }
 
         return parts.join('\n');
+    }
+
+    /**
+     * Resolve a cluster URI (`cluster://<store>/<id>`) directly against its
+     * owner store.
+     *
+     * @param uri - Cluster URI to resolve.
+     * @returns Resolved owner-store object envelope.
+     * @throws {ClusterUriError} when the URI is malformed.
+     * @throws {ResolveError} when the target object does not exist.
+     * @example
+     *   const resolved = await kernel.resolveObject('cluster://canonical/ent-1');
+     */
+    async resolveObject(uri: string): Promise<ResolvedObject> {
+        const resolver = new ClusterResolver(this.stores);
+        return resolver.resolve(uri);
     }
 }
 

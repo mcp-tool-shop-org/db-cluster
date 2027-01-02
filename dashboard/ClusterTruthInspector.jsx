@@ -411,6 +411,8 @@ function ProvenanceTimeline({ focal, expanded, onToggle, receipts }) {
         const isProposed = e.action === 'mutation_proposed';
         return (
           <div key={e.id}
+               aria-current={onFocal ? 'true' : undefined}
+               style={onFocal ? { borderLeft: '3px solid #7fcf9f' } : undefined}
                className={`relative pl-7 pr-2 py-2 rounded ${onFocal ? 'bg-ink-875' : 'hover:bg-ink-875/60'} border border-transparent ${onFocal ? 'border-ink-800' : ''}`}>
             {/* spine */}
             {i < events.length - 1 && (
@@ -420,10 +422,11 @@ function ProvenanceTimeline({ focal, expanded, onToggle, receipts }) {
             <span className={`absolute left-[5px] top-[10px] w-[11px] h-[11px] rounded-full border ${onFocal ? 'bg-ledger border-ledger' : isProposed ? 'bg-ink-900 border-warn' : 'bg-ink-900 border-ink-650'}`}>
               <span className="absolute inset-1 rounded-full bg-ink-925"></span>
             </span>
-            <div className="flex items-center gap-2 mb-0.5">
-              <span className={`mono text-[10.5px] ${onFocal ? 'text-ledger' : 'text-ink-300'}`}>
+            <div className="flex items-center flex-wrap gap-2 mb-0.5">
+              <span className={`mono text-[10.5px] ${onFocal ? 'text-ledger font-semibold' : 'text-ink-300'}`}>
                 <span aria-hidden="true" className="opacity-60 mr-1">{ACTION_GLYPH[e.action] || '·'}</span>{e.action}
               </span>
+              {onFocal && <Badge kind="ok">focal</Badge>}
               {isProposed && <Badge kind="warn">proposed</Badge>}
               {e.action === 'mutation_committed' && <Badge kind="ok">committed</Badge>}
             </div>
@@ -645,6 +648,22 @@ function ClusterTruthInspector() {
   const [openDrawer, setOpenDrawer] = React.useState(null); // null | 'explain' | 'propose'
   const [traceExpanded, setTraceExpanded] = React.useState(false);
   const [notice, setNotice] = React.useState('');
+  const noticeTimerRef = React.useRef(null);
+  const announceNotice = (msg) => {
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    setNotice('');
+    noticeTimerRef.current = setTimeout(() => {
+      setNotice(msg);
+      noticeTimerRef.current = setTimeout(() => setNotice(''), 4000);
+    }, 10);
+  };
+  React.useEffect(() => {
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    setNotice('');
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
+  }, [uri]);
   const drawerTriggerRef = React.useRef(null);
   const prevDrawerRef = React.useRef(null);
   const toggleDrawer = (drawer, event) => {
@@ -721,12 +740,12 @@ function ClusterTruthInspector() {
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(focal.uri);
-                  setNotice('URI copied.');
-                } catch { setNotice('Copy failed. Select the URI manually.'); }
+                  announceNotice('URI copied.');
+                } catch { announceNotice('Copy failed. Select the URI manually.'); }
               }}
               title="copy stable cluster URI"
             >copy uri</button>
-            <span role="status">{notice}</span>
+            <span role="status" aria-live="polite" aria-atomic="true">{notice}</span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">

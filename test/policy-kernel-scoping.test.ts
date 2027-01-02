@@ -842,7 +842,7 @@ describe('explainIndex shows the source a record mirrors, as that caller may see
     it('a hidden source is reported absent, not shown', async () => {
         const f = await seed();
         const hideEntity: VisibilityRule = { id: 'hide-entity', scope: { stores: ['*'], uris: [f.entityUri] }, existenceVisible: false, emitPlaceholder: false };
-        const k = policed(f, [allow('explain', ['explain_retrieval'])], { visibilityRules: [hideEntity, ALL_VISIBLE] });
+        const k = policed(f, [allow('explain', ['explain_retrieval', 'read_owner_truth'])], { visibilityRules: [hideEntity, ALL_VISIBLE] });
         const explanation = await k.explainIndex((await recordFor(f, 'handbook')).id);
         expect(explanation.sourceObject).toBeNull();
         expect(explanation.sourceExists).toBe(false);
@@ -851,11 +851,23 @@ describe('explainIndex shows the source a record mirrors, as that caller may see
         expect((visible.sourceObject as Artifact).id).toBe(f.artifact.id);
     });
 
+    it('without source-store read capability, explainIndex withholds sourceObject', async () => {
+        const f = await seed();
+        const k = policed(f, [allow('explain-only', ['explain_retrieval'])], { visibilityRules: [ALL_VISIBLE] });
+        const explanation = await k.explainIndex((await recordFor(f, 'handbook')).id);
+        expect(explanation.sourceObject).toBeNull();
+        expect(explanation.sourceExists).toBe(false);
+    });
+
     it('each kind of source is redacted with its own redactor', async () => {
         const f = await seed();
         const event = await recordProvenance(f.stores.ledger, 'audit_note', 'operator', f.entity.id, 'canonical', {});
         const eventRecord = await f.stores.index.index({ sourceId: event.id, sourceStore: 'ledger', text: 'audit note', metadata: {} });
-        const explain = (rule: RedactionRule) => policed(f, [allow('explain', ['explain_retrieval'], {}, 20, rule)], { visibilityRules: [ALL_VISIBLE] });
+        const explain = (rule: RedactionRule) => policed(
+            f,
+            [allow('explain', ['explain_retrieval', 'read_owner_truth', 'trace_provenance'], {}, 20, rule)],
+            { visibilityRules: [ALL_VISIBLE] },
+        );
 
         const entity = (await explain(strip('entity_attributes')).explainIndex((await recordFor(f, 'handbook')).id)).sourceObject as Entity;
         expect(entity.id).toBe(f.entity.id);
@@ -872,7 +884,7 @@ describe('explainIndex shows the source a record mirrors, as that caller may see
     it('a record whose source is gone is explained as stale, with nothing to redact', async () => {
         const f = await seed();
         const ghost = await f.stores.index.index({ sourceId: 'ghost-entity', sourceStore: 'canonical', text: 'concept: Phantom', metadata: {} });
-        const k = policed(f, [allow('explain', ['explain_retrieval'], {}, 20, strip('entity_attributes'))], { visibilityRules: [ALL_VISIBLE] });
+        const k = policed(f, [allow('explain', ['explain_retrieval', 'read_owner_truth'], {}, 20, strip('entity_attributes'))], { visibilityRules: [ALL_VISIBLE] });
         const explanation = await k.explainIndex(ghost.id);
         expect(explanation).toMatchObject({ sourceExists: false, sourceObject: null, stale: true });
     });
